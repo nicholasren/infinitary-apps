@@ -504,6 +504,33 @@ describe("a run's card answering the rows it drew", () => {
     ]);
   });
 
+  it("sends a pick from each dropdown and radio group sharing a name", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN, {
+      ...question(0),
+      body: '<label>Reply <select name="reply" data-inf-options-only><option value="short">Short</option><option value="long">Long</option></select></label><label>Follow-up <select name="reply" data-inf-options-only><option value="thanks">Thanks</option><option value="ask">Ask for logs</option></select></label><fieldset data-inf-options-only><legend>Label</legend><label><input type="radio" name="reply" value="bug"> Bug</label><label><input type="radio" name="reply" value="idea"> Idea</label></fieldset>',
+    });
+    const row = drawnOf(h, one.cardId);
+    const card = runCardOf(h.cards());
+    const reply = aliasOf(row, "reply");
+    const answer = {
+      name: reply,
+      values: ["long", "ask", "bug"],
+      labels: ["Long", "Ask for logs", "Bug"],
+      changed: true,
+    };
+    h.supervisor.cardActions.act(
+      RUN_CARD,
+      "send",
+      "chrome",
+      { answers: [...readingOf(card).filter((each) => each.name !== reply), answer] },
+      { id: "gesture-picks", lifecycleId: card?.lifecycleId, offerId: card?.offerId },
+    );
+    expect(h.supervisor.cards.resolutionOf(one.cardId)?.answers).toEqual([
+      { ...answer, name: "reply" },
+    ]);
+  });
+
   it("leaves a question whose name a box and a typed field share on its own card", async () => {
     const h = await crew(1);
     const one = await h.ask(0, RUN, {

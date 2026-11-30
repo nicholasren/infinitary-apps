@@ -29,8 +29,11 @@ export type RowField = {
   labels: string[];
   /** It has a Something else row, whose words ride the answer as `written`. */
   writeIn: boolean;
-  /** How many typed controls share its name: the frame sends a value from each one filled. */
-  inputs: number;
+  /**
+   * How many of its controls send a value each on their own: each typed
+   * control filled, each single select, and its radios together.
+   */
+  sources: number;
 };
 
 export type RowForm = {
@@ -121,7 +124,7 @@ export function rowForm(card: Identity & { body: string }): RowForm {
       if (known.kind !== kind) known.kind = picks(known.kind) && picks(kind) ? "multiple" : "mixed";
       return known;
     }
-    const made: RowField = { alias, kind, values: [], labels: [], writeIn: false, inputs: 0 };
+    const made: RowField = { alias, kind, values: [], labels: [], writeIn: false, sources: 0 };
     fields.set(alias, made);
     return made;
   };
@@ -160,6 +163,9 @@ export function rowForm(card: Identity & { body: string }): RowForm {
   return { body, aliases, fields: [...fields.values()] };
 }
 
+/** The fields whose radios are counted: one group sends one pick, however many radios it holds. */
+const radioGroups = new WeakSet<RowField>();
+
 /** What one named control asks, read as the frame's `answerOf` reads it. */
 function read(
   node: Node,
@@ -170,11 +176,12 @@ function read(
   const attribs = node.attribs ?? {};
   // A typed control's `maxlength` binds neither a prefilled value nor a number field, so none is read.
   if (node.name === "textarea") {
-    field(name, "text").inputs++;
+    field(name, "text").sources++;
     return;
   }
   if (node.name === "select") {
     const asked = field(name, "multiple" in attribs ? "multiple" : "single");
+    if (!("multiple" in attribs)) asked.sources++;
     const options = (function all(at: Node): Node[] {
       return (at.children ?? []).flatMap((child) =>
         child.name === "option" ? [child] : all(child),
@@ -197,6 +204,10 @@ function read(
   if (IGNORED_INPUTS.has(type)) return;
   if (type === "radio" || type === "checkbox") {
     const asked = field(name, type === "radio" ? "single" : "multiple");
+    if (type === "radio" && !radioGroups.has(asked)) {
+      radioGroups.add(asked);
+      asked.sources++;
+    }
     if ("data-inf-write-in" in attribs) {
       asked.writeIn = true;
       return;
@@ -212,7 +223,7 @@ function read(
     held.labels.push("");
     return;
   }
-  field(name, "text").inputs++;
+  field(name, "text").sources++;
 }
 
 /** A start tag written again from its parsed attributes, its names and ids under their aliases. */

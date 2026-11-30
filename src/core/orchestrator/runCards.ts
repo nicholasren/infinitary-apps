@@ -80,14 +80,15 @@ export function rowOwnAnswers(
 /**
  * Whether one answer is a reading its field could send: a value from no
  * more of its controls than carry it - one per filled typed control, one
- * per ticked box, so boxes alike send a value twice - at most one for a
- * single pick, and words written only where the field has a Something else
- * row. A held pick says yes or no to held work: one value, each once.
+ * per ticked box, so boxes alike send a value twice - a pick from each
+ * single select and radio group under its name at most, and words written
+ * only where the field has a Something else row. A held pick says yes or
+ * no to held work: one value, each once.
  */
 export function validAnswer(field: RowField, answer: CardAnswer, held: boolean): boolean {
   if (field.kind === "mixed") return false;
   if (answer.written !== undefined && !field.writeIn) return false;
-  if (field.kind === "text") return answer.values.length <= (held ? 1 : field.inputs);
+  if (field.kind === "text") return answer.values.length <= (held ? 1 : field.sources);
   const offered = (values: readonly string[], value: string) =>
     values.filter((each) => each === value).length;
   const room = held
@@ -95,7 +96,9 @@ export function validAnswer(field: RowField, answer: CardAnswer, held: boolean):
     : (value: string) => offered(field.values, value);
   if (!answer.values.every((value) => offered(answer.values, value) <= room(value))) return false;
   if (field.kind !== "single") return true;
-  return held ? answer.values.length + (answer.written ? 1 : 0) === 1 : answer.values.length <= 1;
+  return held
+    ? answer.values.length + (answer.written ? 1 : 0) === 1
+    : answer.values.length <= field.sources;
 }
 
 /** The two buttons' host operation argument: which answer, and for which rule. */
@@ -639,7 +642,7 @@ function mostAnswers(card: Card, drawn: DrawnRow | undefined): number[] {
   for (const field of drawn?.fields ?? []) {
     const most =
       field.kind === "text"
-        ? field.inputs * (CARD_ANSWER_TEXT_MAX * UTF8_MOST + 3)
+        ? field.sources * (CARD_ANSWER_TEXT_MAX * UTF8_MOST + 3)
         : field.values.reduce(
             (sum, value, index) => sum + quoted(value) + quoted(field.labels[index] ?? value),
             0,
