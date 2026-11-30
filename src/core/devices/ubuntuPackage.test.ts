@@ -399,7 +399,6 @@ describe("root's step that receives the package", () => {
       const said = ran.stdout.split("\n");
       expect(ran.status).toBe(code);
       expect(ran.wasInstalled()).toBe(installed);
-      // Only the one that could not be removed is left, and that is said.
       expect(ran.left()).toHaveLength(1);
       expect(said).toContain(STAGE_KEPT_LINE);
       expect(said.includes(LINGER_OFF_LINE)).toBe(lingerSaid);

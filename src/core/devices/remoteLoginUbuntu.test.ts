@@ -566,12 +566,18 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
   });
 
-  // The connection drops once a package went in, while the installer or the restart runs there.
+  // The connection drops while the installer runs, before it says it installed, while root
+  // still holds its folders; or while the work starts again after a confirmed install, once
+  // root has removed them.
   it.each([
-    ["its installer", "apt-get", 1],
-    ["its restart", "work-update", 0],
+    ["while its installer runs, and logs root's removal as unconfirmed", "apt-get", 1],
+    [
+      "while it starts again after a confirmed install, and logs nothing of root's removal",
+      "work-update",
+      0,
+    ],
   ] as const)(
-    "says an update whose connection was lost during %s may already have updated it, and logs a removal root could not confirm",
+    "says an update whose connection was lost %s may already have updated it",
     async (_, during, unconfirmed) => {
       const sshd = await server();
       const them = otherUser();
