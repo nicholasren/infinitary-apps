@@ -61,8 +61,8 @@ public struct PhoneSentPictureRead: Decodable, Sendable, Equatable {
 }
 
 extension ReadOnlySession {
-    /// One picture the captain sent, by its record and number from 1; nil when the computer refuses it, as an older one
-    /// does, which the row draws as gone.
+    /// One picture the captain sent, by its record and number from 1; nil when the read failed, which the row reads again
+    /// the next time it appears.
     public func sentPicture(_ sent: PhoneSentPictures, number: Int) async -> PhoneSentPictureRead? {
         guard let owner = try? sent.owner.foundation else { return nil }
         return try? await request(.sentPicture, args: [owner, number], as: PhoneSentPictureRead.self)

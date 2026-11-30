@@ -355,7 +355,7 @@ The action row ends with **Chat** at its right edge, after the default: the desi
 In a card too short for the body and the field, the field gives way first: the middle keeps `--space-4` of room, so the body stays in sight, and the field's row shrinks and scrolls.
 Enter or Chat sends its words as a reply; any other button carries them with the captain's choice, and the footer's picked count never counts them.
 While a file, picture or queued note waits, every choice and a note's own Done, Got it or Close stay lit, and one line at the row's left in `--text-xs` `--fg-3` names what goes with the press, `1 picture and 2 notes go with your choice`; the press sends them all with the choice (INF-5608), and the press that closes an open note editor only queues that note.
-The app's own cards, the welcome, a task's record and a panel card draw no field; a past card draws what went with its choice under its dimmed buttons: the words as one quiet `--text-sm` `--fg-3` line, "Sent with your choice: …", then the notes as a sent reply draws them and the pictures by name in the same tone, and nothing when none went.
+The app's own cards, the welcome, a task's record and a panel card draw no field; a past card draws what went with its choice under its dimmed buttons: the words as one quiet `--text-sm` `--fg-3` line, "Sent with your choice: …", then the notes as a sent reply draws them, each picture as a thumbnail that opens in the picture viewer and each text file as a row with its name and size (`SentRows`, docs/composer.md "Pictures you sent"), and nothing when none went; a past card whose home kept no link to its pictures names them in the same tone.
 
 ## Past card (FI3-579, direction A)
 

@@ -996,7 +996,7 @@ INF-924 made that box and the reply row one field, on the captain's Approve and 
 - **Closing, revisions and past cards.**
   Putting a decision away retains its unsent field and picks without asking a question.
   A revision keeps the words, because they belong to the card's id; a restart keeps them where the first mate's computer keeps drafts ("Unsent picks follow you").
-  A past card shows what went with its choice under its dimmed buttons: the words as one quiet line ("Sent with your choice:", `PAST_CARD_WORDS_LEAD`), the notes as a sent reply draws them and the pictures by name (`PastCard.carried`, left out for a reader whose hello does not list `choice-attachments`), and nothing when none went.
+  A past card shows what went with its choice under its dimmed buttons: the words as one quiet line ("Sent with your choice:", `PAST_CARD_WORDS_LEAD`), the notes as a sent reply draws them, each picture as a thumbnail that opens in the picture viewer and each text file as a row with its name and size (`PastCard.carried`, left out for a reader whose hello does not list `choice-attachments`; `sent` and `files` need `sent-pictures` and `sent-files`, and a reader without them gets the pictures by name), and nothing when none went.
 
 ### Unsent picks follow you
 

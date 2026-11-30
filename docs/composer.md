@@ -318,18 +318,20 @@ The core finds the record, checks the copy against its recorded digest, size and
 
 Every place the captain's words show draws the pictures under them the same way (`SentRows.tsx`): the conversation, a card's thread, a past card's carried choice and the Crewmate tab on the Mac, and the conversation, a card's thread and a past card on the phone (`PhoneSentRows.swift`).
 Each picture is a thumbnail about 60px tall at the small radius, read once its row comes into view; it is a button, so Tab reaches it, and Enter or a press opens it in the picture viewer titled "Pictures you sent", where the arrows page through the line's pictures and Esc closes it and returns to the thumbnail.
-A picture whose copy reads `gone` or `changed`, or that the computer refuses, draws a dashed tile with its name and "Its saved copy is gone", never an error.
+A picture that finishes reading while the viewer is open joins its pages in the order sent, and the viewer stays on the picture it shows.
+A picture whose copy reads `gone` or `changed` draws a dashed tile with its name and "Its saved copy is gone", never an error; a read that failed leaves the thumbnail unread, read again the next time its row comes into view.
+The Mac keeps the pictures it has read for the window's life, up to about 48 MB, dropping the least recently shown first.
 The line's own words show without the line the record keeps to name its pictures (`[attached 2 pictures]`), and a line that sent only pictures shows "A picture" where one line has room.
 A past card whose home kept no link to its pictures (`carried.sent` absent) names them as before.
 
 ## Files you sent
 
-A text file the captain sends, pasted or dropped, shows under their words as a row with its name and size, never its text: "Pasted text" for a long paste, the file's own name for a dropped file.
+A text file the captain sends, pasted or dropped, shows under their words as a row with its name and size, never its text: "Pasted text" for a long paste, the file's own name for a dropped file, even one named like a paste.
 The first mate and the crewmate still read the preview, the pointer to the kept copy and, for the first mate, the hint to hand the whole file to a crewmate (`withPastedFiles`); none of that is shown to the captain.
-The record that sent it keeps each file by name and size: a message's ask row beside its pictures (`captain_asks.images_json`), a card line's `card_messages.files_json` and a steer's `files`.
-A view reads them as `SentFile` (`src/shared/attachments.ts`: name, size and `pasted`) on `files`, with the captain's typed words apart on `words`: a card thread's captain line, a conversation round and the strip's last turn, and a Crewmate tab line, whose steer's span ends where their words end.
-A round's `you` keeps the words the first mate read, which an older view and the phone's held copy of a message it sent still match.
-A home lists `sent-files` before a view gets `files` and `words` on a thread line; an older view gets the line as it was.
+The record that sent it keeps each file by name and size: a message's ask row beside its pictures (`captain_asks.images_json`), a card line's `card_messages.files_json` (name, size and `pasted` alone, never where the copy lives), a card choice's `carried.sentFiles` and a steer's `files`.
+A view reads them as `SentFile` (`src/shared/attachments.ts`: name, size and `pasted`) on `files`, with the captain's typed words apart on `words`: a card thread's captain line, a past card's carried choice and its conversation round, a message's round, its live `user_turn` and the strip's last turn, and a Crewmate tab line, whose steer's span ends where their words end, measured again when the timeline redacts a secret in the file.
+A view that draws no row reads the line's text (`you` on a round): their words, then the files by name on one line (`wordsWithFiles`, `[attached pasted-text.txt]`), never the preview and never blank.
+A home lists `sent-files` before a view gets `files` and `words` on a thread line or `files` on a past card; an older view gets the line as it was.
 
 ## Voice
 
