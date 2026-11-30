@@ -54,7 +54,15 @@ describe("the counts a provider's raw events reported", () => {
     ).toEqual({
       present: ["cacheRead", "input", "output"],
       promptTotal: 150_000,
-    });
+    }); // Only Codex's adapter normalizes response.done; the standard and Azure adapters ignore it.
+    for (const api of ["openai-responses", "azure-openai-responses"])
+      expect(read(api, [{ type: "response.done", response: { usage } }])).toEqual({
+        present: [],
+        promptTotal: undefined,
+      });
+    expect(
+      read("azure-openai-responses", [{ type: "response.incomplete", response: { usage } }]),
+    ).toEqual({ present: ["cacheRead", "input", "output"], promptTotal: 150_000 });
   });
 
   it("replaces Bedrock's and Mistral's counts with each snapshot", () => {

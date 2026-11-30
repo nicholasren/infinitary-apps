@@ -6,11 +6,12 @@ import {
   normalizeContext,
 } from "@earendil-works/pi-ai";
 import { streamSimple as streamCompletions } from "@earendil-works/pi-ai/api/openai-completions";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { UsageStore } from "../storage/usageStore";
 import { customApiStream } from "./customApiStream";
 import type { CustomApiTransport } from "./customApiTransport";
+import { setCustomCacheRetention } from "./customCompaction";
 import { piSessionEvents } from "./piEvents";
 import { observeRequests } from "./requestObserver";
 import { holdingRecoverableAttempt, rewriteTimedOutTurn } from "./session";
@@ -274,7 +275,7 @@ describe("the requests a session's runtime sent", () => {
     expect(other.observe).toMatchObject({ reported: { cacheRead: 0 } });
   });
 
-  it("keeps a custom connection's reported zero cache read with no listed price, as a possible re-read", async () => {
+  describe("a custom connection with no listed price or lifetime", () => {
     const custom: Model<"openai-completions"> = {
       ...model,
       provider: "fm-custom-0123456789abcdef",
@@ -286,56 +287,158 @@ describe("the requests a session's runtime sent", () => {
       },
       promptCache: undefined,
     };
-    const frames = [
+    const counts = {
+      prompt_tokens: 150_000,
+      completion_tokens: 600,
+      prompt_tokens_details: { cached_tokens: 0 },
+    };
+
+    /**
+     * A connection whose server streams these frames, sending `retention`
+     * (its protocol's default, none, when unset), registered as its account
+     * owner registers it.
+     */
+    function connection(frames: object[], retention?: "long") {
+      setCustomCacheRetention(custom.provider, retention ? [[custom.id, retention]] : []);
+      const body = frames
+        .map((chunk) => `data: ${JSON.stringify({ id: "r", model: custom.id, ...chunk })}\n\n`)
+        .join("");
+      const transport: CustomApiTransport = {
+        request: async () =>
+          new Response(`${body}data: [DONE]\n\n`, {
+            headers: { "Content-Type": "text/event-stream" },
+          }),
+        assertSafeOutput: () => undefined,
+        close: () => undefined,
+      };
+      return {
+        streamSimple: customApiStream(async () => ({
+          transport,
+          release: () => undefined,
+          generation: {
+            protocol: "openai-completions",
+            model: custom.id,
+            limits: { context: 200_000, output: 4_000 },
+            storage: { kind: "no-store" },
+            // A profile whose catalog entry allows Pi's long cache, as a saved connection captures it.
+            ...(retention
+              ? {
+                  cacheRetention: retention,
+                  capabilities: {
+                    profile: "scratch/cached-model",
+                    reasoning: false,
+                    compat: { maxTokensField: "max_tokens" },
+                    cacheRetentions: ["none", "long"],
+                  },
+                }
+              : {}),
+          },
+        })),
+      } as unknown as ModelRuntime;
+    }
+    const usageChunk = [
       { choices: [{ index: 0, delta: { role: "assistant", content: "Done." } }] },
       { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
-      {
-        choices: [],
-        usage: {
-          prompt_tokens: 150_000,
-          completion_tokens: 600,
-          prompt_tokens_details: { cached_tokens: 0 },
-        },
-      },
-    ]
-      .map((chunk) => `data: ${JSON.stringify({ id: "r", model: custom.id, ...chunk })}\n\n`)
-      .join("");
-    const transport: CustomApiTransport = {
-      request: async () =>
-        new Response(`${frames}data: [DONE]\n\n`, {
-          headers: { "Content-Type": "text/event-stream" },
+      { choices: [], usage: counts },
+    ];
+    afterEach(() => setCustomCacheRetention(custom.provider, []));
+
+    it("calls a cached connection's reported zero cache read a possible re-read, its cost unknown", async () => {
+      const turn = await turnAfterTwelveMinutes(connection(usageChunk, "long"), undefined, custom);
+      expect(turn.request).toEqual({
+        kind: "turn",
+        measured: ["input", "output", "cacheRead"],
+        pauseMs: 12 * MINUTE,
+        reread: true,
+        assumedLifetime: true,
+      });
+      // Settings keeps leaving an unpriced zero out; Observe counts it as measured.
+      expect(turn.row).toEqual({
+        input: 150_000,
+        cacheRead: null,
+        cost: null,
+        measured: "input,output,cacheRead",
+      });
+      expect(turn.observe).toMatchObject({ cacheRead: 0, reported: { cacheRead: 1 } });
+    });
+
+    it("judges no re-read on a connection that sends no cache", async () => {
+      const turn = await turnAfterTwelveMinutes(connection(usageChunk), undefined, custom);
+      expect(turn.request).toEqual({
+        kind: "turn",
+        measured: ["input", "output", "cacheRead"],
+        pauseMs: 12 * MINUTE,
+      });
+    });
+
+    it("leaves usage inside a choice unknown to the session's figures and to the ledger", async () => {
+      const observed = observeRequests(
+        connection(
+          [
+            { choices: [{ index: 0, delta: { role: "assistant", content: "Done." } }] },
+            { choices: [{ index: 0, delta: {}, finish_reason: "stop", usage: counts }] },
+          ],
+          "long",
+        ),
+      );
+      const reply = await observed.runtime.streamSimple(custom, context, {}).result();
+      // As before the ledger's reading: no count known, so Pi estimates the context and the price stays unknown.
+      expect(reply.usage).toMatchObject({ input: 0, output: 0, totalTokens: 0 });
+      expect(reply.usage.cost.total).toBeNaN();
+      const turn = await turnAfterTwelveMinutes(
+        connection(
+          [
+            { choices: [{ index: 0, delta: { role: "assistant", content: "Done." } }] },
+            { choices: [{ index: 0, delta: {}, finish_reason: "stop", usage: counts }] },
+          ],
+          "long",
+        ),
+        undefined,
+        custom,
+      );
+      expect(turn.request).toEqual({ kind: "turn", measured: [], pauseMs: 12 * MINUTE });
+    });
+  });
+
+  it("gives a request the provider refused before streaming no request mark, its record kept", async () => {
+    const refusing = {
+      streamSimple: (served, sent, options) =>
+        streamCompletions(served as Model<"openai-completions">, normalizeContext(sent), {
+          ...options,
+          apiKey: "scratch",
+          fetch: async () =>
+            new Response(JSON.stringify({ error: { message: "Invalid API key." } }), {
+              status: 401,
+              headers: { "content-type": "application/json" },
+            }),
         }),
-      assertSafeOutput: () => undefined,
-      close: () => undefined,
-    };
-    const runtime = {
-      streamSimple: customApiStream(async () => ({
-        transport,
-        release: () => undefined,
-        generation: {
-          protocol: "openai-completions",
-          model: custom.id,
-          limits: { context: 200_000, output: 4_000 },
-          storage: { kind: "no-store" },
-        },
-      })),
-    } as unknown as ModelRuntime;
-    const turn = await turnAfterTwelveMinutes(runtime, undefined, custom);
-    expect(turn.request).toEqual({
-      kind: "turn",
-      measured: ["input", "output", "cacheRead"],
-      pauseMs: 12 * MINUTE,
-      reread: true,
-      assumedLifetime: true,
+    } as ModelRuntime;
+    const observed = observeRequests(refusing);
+    const message = await observed.runtime.streamSimple(model, context, {}).result();
+    expect(message.stopReason).toBe("error");
+    const translate = piSessionEvents("task", () => model.provider, {
+      cacheLifetimeMs: () => 5 * MINUTE,
+      entries: () => [],
+      now: () => message.timestamp,
+      requests: () => observed.requests,
     });
-    // Settings keeps leaving an unpriced zero out; Observe counts it as measured.
-    expect(turn.row).toEqual({
-      input: 150_000,
-      cacheRead: null,
-      cost: null,
-      measured: "input,output,cacheRead",
-    });
-    expect(turn.observe).toMatchObject({ cacheRead: 0, reported: { cacheRead: 1 } });
+    translate({ type: "message_start", message });
+    translate({ type: "message_end", message });
+    const ended = translate({ type: "turn_end", message, toolResults: [] });
+    const usage = ended.find((event) => event.type === "turn_end")?.usage;
+    // Settings records the refusal's zero counts as it always has, with no request mark.
+    expect(usage).toBeDefined();
+    expect(usage?.request).toBeUndefined();
+    // The same refusal as an attempt Pi retried keeps its record and no mark too.
+    const delivered: unknown[] = [];
+    const hold = holdingRecoverableAttempt((event) => delivered.push(event));
+    hold({ type: "turn_end", message, toolResults: [] });
+    hold({ type: "auto_retry_start", attempt: 1 });
+    hold({ type: "auto_retry_end", attempt: 1, success: true });
+    const dropped = delivered.flatMap((event) => translate(event));
+    const record = dropped.find((event) => event.type === "turn_end")?.usage;
+    expect(record).toBeDefined();
+    expect(record?.request).toBeUndefined();
   });
 
   describe("a summary Pi made in two calls", () => {
@@ -350,7 +453,7 @@ describe("the requests a session's runtime sent", () => {
         output: (output * 4) / 1e6,
         cacheRead: 0,
         cacheWrite: 0,
-        total: 0,
+        total: input / 1e6 + (output * 4) / 1e6,
       },
     });
     const reply = (counts: AssistantMessage["usage"], stopReason: "stop" | "error") =>
@@ -431,6 +534,16 @@ describe("the requests a session's runtime sent", () => {
       const rows = db
         .prepare("SELECT input, output, request_kind AS kind FROM usage_events ORDER BY id")
         .all();
+      // The dollar parts Settings splits a priced record's cost into.
+      const parts = db
+        .prepare("SELECT cost_input AS input, cost_output AS output FROM usage_events ORDER BY id")
+        .all();
+      const records = db.prepare("SELECT COUNT(*) AS records FROM usage_events").get() as {
+        records: number;
+      };
+      const each = store
+        .requestsOf("long-task", records.records)
+        ?.kinds.map(({ kind, records, input, output }) => ({ kind, records, input, output }));
       const next = {
         role: "assistant",
         timestamp: Date.now(),
@@ -440,21 +553,21 @@ describe("the requests a session's runtime sent", () => {
       translate({ type: "message_start", message: next });
       const turn = translate({ type: "turn_end", message: next, toolResults: [] });
       const request = turn.find((event) => event.type === "turn_end")?.usage?.request;
-      return { rows, request };
+      return { rows, parts, calls: each, request };
     }
 
-    it("records each call once, never the combined total as well", async () => {
-      const { rows } = await summarize(
+    it("keeps Pi's combined result as the one record Settings counts, and each call for Observe", async () => {
+      const { rows, parts, calls } = await summarize(
         [
           { reply: reply(usage(90_000, 3_000), "stop") },
           { reply: reply(usage(12_000, 800), "stop") },
         ],
         false,
       );
-      expect(rows).toEqual([
-        { input: 90_000, output: 3_000, kind: "summary" },
-        { input: 12_000, output: 800, kind: "summary" },
-      ]);
+      expect(rows).toEqual([{ input: 102_000, output: 3_800, kind: "summary" }]);
+      // Pi's combined result at $1 and $4 per million: 102,000 in and 3,800 out.
+      expect(parts).toEqual([{ input: 0.102, output: 0.0152 }]);
+      expect(calls).toEqual([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
     });
 
     it("keeps the first call when the second fails, and measures the next pause from its end", async () => {
@@ -469,17 +582,20 @@ describe("the requests a session's runtime sent", () => {
       expect(pauseMs).toBeLessThan(MINUTE);
     });
 
-    it("records a summary call that went through with no counts as one row, not the combined total", async () => {
+    it("records a summary call that went through with no counts as one row when the next call fails", async () => {
       const silent = {
         ...reply(usage(0, 0), "stop"),
         usage: undefined,
       } as unknown as AssistantMessage;
-      const { rows } = await summarize([{ reply: silent }], false);
+      const { rows } = await summarize(
+        [{ reply: silent }, { reply: reply(usage(0, 0), "error") }],
+        true,
+      );
       expect(rows).toEqual([{ input: null, output: null, kind: "summary" }]);
     });
 
     it("leaves out a cache warm that finished between the summary's calls", async () => {
-      const { rows } = await summarize(
+      const { rows, calls } = await summarize(
         [
           { reply: reply(usage(90_000, 3_000), "stop") },
           { reply: reply(usage(150_000, 1), "stop"), warm: "finished" },
@@ -487,14 +603,12 @@ describe("the requests a session's runtime sent", () => {
         ],
         false,
       );
-      expect(rows).toEqual([
-        { input: 90_000, output: 3_000, kind: "summary" },
-        { input: 12_000, output: 800, kind: "summary" },
-      ]);
+      expect(rows).toEqual([{ input: 102_000, output: 3_800, kind: "summary" }]);
+      expect(calls).toEqual([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
     });
 
     it("ends the summary while a cache warm is still running", async () => {
-      const { rows } = await summarize(
+      const { rows, calls } = await summarize(
         [
           { reply: reply(usage(90_000, 3_000), "stop") },
           { reply: reply(usage(150_000, 1), "stop"), warm: "running" },
@@ -502,10 +616,8 @@ describe("the requests a session's runtime sent", () => {
         ],
         false,
       );
-      expect(rows).toEqual([
-        { input: 90_000, output: 3_000, kind: "summary" },
-        { input: 12_000, output: 800, kind: "summary" },
-      ]);
+      expect(rows).toEqual([{ input: 102_000, output: 3_800, kind: "summary" }]);
+      expect(calls).toEqual([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
     });
   });
 });

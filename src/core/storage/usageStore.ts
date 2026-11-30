@@ -260,8 +260,9 @@ export class UsageStore {
       `INSERT INTO usage_events (task_id, account_id, provider, model, model_source,
          input, output, cache_read, cache_write, cost, cost_source,
          cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
-         request_kind, pause_ms, reread, assumed_lifetime, woken_by, measured_counts, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         request_kind, pause_ms, reread, assumed_lifetime, woken_by, measured_counts,
+         request_calls, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const request = input.usage.request;
     const turn = request?.kind === "turn" ? request : undefined;
@@ -270,6 +271,7 @@ export class UsageStore {
       source: ModelSource | null,
       counts: Omit<FmModelUsage, "model">,
       measured?: readonly string[],
+      calls?: string,
     ) => {
       written.push({
         taskId: input.taskId,
@@ -307,20 +309,29 @@ export class UsageStore {
         turn?.assumedLifetime ? 1 : null,
         input.wokenBy ?? null,
         measured ? measured.join(",") : null,
+        calls ?? null,
         input.at,
       );
     };
     const served = input.usage.models ?? [];
     const requests = input.usage.requests ?? [];
-    if (served.length === 0 && requests.length > 0) {
-      this.db.transaction(() => {
-        for (const { measured, ...counts } of requests)
-          row(input.model, "requested", counts, measured);
-      })();
-      return written;
-    }
     if (served.length === 0) {
-      row(input.model, "requested", input.usage, request?.measured);
+      // Several requests stay one record of their combined counts, the unit
+      // Settings counts; each request's own counts ride along for Observe.
+      const calls = requests.length
+        ? JSON.stringify(
+            requests.map((counts) => ({
+              input: counts.input ?? null,
+              output: counts.output ?? null,
+              cacheRead: counts.cacheRead ?? null,
+              cacheWrite: counts.cacheWrite ?? null,
+              cost: counts.cost ?? null,
+              costSource: counts.cost === undefined ? null : (counts.costSource ?? null),
+              measured: counts.measured ? counts.measured.join(",") : null,
+            })),
+          )
+        : undefined;
+      row(input.model, "requested", input.usage, request?.measured, calls);
       return written;
     }
     this.db.transaction(() => {
@@ -811,9 +822,20 @@ export class UsageStore {
       .prepare(
         // i18n-exempt: SQL, never shown to a person
         `SELECT COALESCE(request_kind, 'unmarked') AS kind, ${amount}
-         FROM usage_events WHERE task_id = ? GROUP BY 1 ORDER BY 1`,
+         FROM (
+           SELECT request_kind, input, output, cache_read, cache_write, cost, cost_source,
+                  measured_counts
+           FROM usage_events WHERE task_id = ? AND request_calls IS NULL
+           UNION ALL
+           SELECT event.request_kind, json_extract(call.value, '$.input'),
+                  json_extract(call.value, '$.output'), json_extract(call.value, '$.cacheRead'),
+                  json_extract(call.value, '$.cacheWrite'), json_extract(call.value, '$.cost'),
+                  json_extract(call.value, '$.costSource'), json_extract(call.value, '$.measured')
+           FROM usage_events AS event, json_each(event.request_calls) AS call
+           WHERE event.task_id = ? AND event.request_calls IS NOT NULL
+         ) GROUP BY 1 ORDER BY 1`,
       )
-      .all(taskId) as Array<Amount & { kind: ObserveRequests["kinds"][number]["kind"] }>;
+      .all(taskId, taskId) as Array<Amount & { kind: ObserveRequests["kinds"][number]["kind"] }>;
     if (kinds.length === 0) return undefined;
     const rereadsBy = this.db
       .prepare(

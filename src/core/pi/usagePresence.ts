@@ -38,6 +38,26 @@ function count(value: unknown): number | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
+/** Usage from the terminal Responses events Pi's adapter normalizes. */
+function responsesUsage(raw: Raw, done: boolean): Read | undefined {
+  const terminal =
+    raw.type === "response.completed" ||
+    raw.type === "response.incomplete" ||
+    (done && raw.type === "response.done");
+  const usage = terminal ? record(record(raw.response)?.usage) : undefined;
+  if (!usage) return undefined;
+  const details = record(usage.input_tokens_details);
+  return {
+    input: usage.input_tokens,
+    promptTotal: usage.input_tokens,
+    output: usage.output_tokens,
+    cacheRead: details?.cached_tokens,
+    cacheWrite: details?.cache_write_tokens,
+    reasoning: record(usage.output_tokens_details)?.reasoning_tokens,
+    totalTokens: usage.total_tokens,
+  };
+}
+
 /**
  * Each protocol's reader names exactly the raw fields Pi's adapter for it
  * normalizes (pi-ai's api/*.js), so a field another protocol uses never
@@ -60,25 +80,9 @@ const READERS: Record<string, (raw: Raw) => Read | undefined> = {
       totalTokens: usage.total_tokens,
     };
   },
-  "openai-responses": (raw) => {
-    // Pi reads usage only from the terminal events; Codex's `response.done` is one of them.
-    const terminal =
-      raw.type === "response.completed" ||
-      raw.type === "response.incomplete" ||
-      raw.type === "response.done";
-    const usage = terminal ? record(record(raw.response)?.usage) : undefined;
-    if (!usage) return undefined;
-    const details = record(usage.input_tokens_details);
-    return {
-      input: usage.input_tokens,
-      promptTotal: usage.input_tokens,
-      output: usage.output_tokens,
-      cacheRead: details?.cached_tokens,
-      cacheWrite: details?.cache_write_tokens,
-      reasoning: record(usage.output_tokens_details)?.reasoning_tokens,
-      totalTokens: usage.total_tokens,
-    };
-  },
+  "openai-responses": (raw) => responsesUsage(raw, false),
+  // Codex's adapter alone also normalizes its own `response.done`.
+  "openai-codex-responses": (raw) => responsesUsage(raw, true),
   "anthropic-messages": (raw) => {
     const usage =
       raw.type === "message_start"
@@ -153,7 +157,6 @@ const READERS: Record<string, (raw: Raw) => Read | undefined> = {
 };
 for (const [alias, protocol] of [
   ["azure-openai-responses", "openai-responses"],
-  ["openai-codex-responses", "openai-responses"],
   ["google-vertex", "google-generative-ai"],
 ] as const) {
   const reader = READERS[protocol];

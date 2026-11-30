@@ -243,13 +243,13 @@ describe("the Pi coding session's production contract", () => {
     emit(attempt("prompt is too long: 3 tokens > 2 maximum"));
     emit({ type: "compaction_end", reason: "overflow", aborted: false, willRetry: true });
     expect(seen.filter((event) => (event as { type: string }).type === "turn_failed")).toEqual([]);
-    // Each dropped attempt is still a request the ledger marks as a dropped turn, with no counts.
+    // A failed attempt its provider measured nothing for keeps its empty record and no request mark.
     expect(
       seen.filter(
         (event) =>
           (event as { type: string }).type === "turn_end" &&
-          JSON.stringify((event as { usage?: object }).usage) ===
-            JSON.stringify({ request: { kind: "turn", dropped: true } }),
+          (event as { usage?: object }).usage &&
+          Object.keys((event as { usage: object }).usage).length === 0,
       ),
     ).toHaveLength(2);
   });

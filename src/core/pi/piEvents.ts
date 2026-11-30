@@ -432,6 +432,18 @@ function turnRequest(
   return { ...turn, pauseMs, reread: underHalf, ...assumed };
 }
 
+/**
+ * A failed request the provider measured nothing for: refused before it
+ * streamed, with Pi's initialized zero usage, or a custom connection's
+ * attempt whose counts stayed unknown. It keeps its record as before, but no
+ * request mark, so it takes no wake and is no turn of the conversation.
+ */
+function refused(usage: FmUsage, measured: readonly MeasuredCount[] | undefined): boolean {
+  return (
+    !measured?.length && !usage.input && !usage.output && !usage.cacheRead && !usage.cacheWrite
+  );
+}
+
 /** Counts summed over requests: a count any request reported, and a price any request carried. */
 function summedUsage(each: readonly FmUsage[]): FmUsage {
   const sum: FmUsage = {};
@@ -501,6 +513,7 @@ export function piSessionEvents(
       if ((event as { usageOnly?: unknown }).usageOnly === true) {
         if (!seat.usage) return seat;
         const measured = (event as { measured?: MeasuredCount[] }).measured;
+        if (refused(seat.usage, measured)) return seat;
         const request = {
           kind: "turn" as const,
           dropped: true as const,
@@ -520,6 +533,7 @@ export function piSessionEvents(
       // carried no counts at all (a provider that sent no usage chunk).
       const usage = seat.usage ?? (sent && !failedRequest(message) ? {} : undefined);
       if (!usage) return seat;
+      if (failedRequest(message) && refused(usage, measuredCounts(message))) return seat;
       const request = turnRequest(
         message,
         usage,
@@ -550,9 +564,11 @@ export function piSessionEvents(
     return requests.filter((request) => request.seq >= from && request.summary && request.message);
   }
   /**
-   * A summary's usage: each request it made, once, when Pi made several (a
-   * split summary, or a retried call); a call that went through before a
-   * later one failed still counts. Pi's combined result is their sum.
+   * A summary's usage. Pi's combined result stays the record's counts, as
+   * Settings has always read them; each request it made, once, rides beside
+   * it (`requests`) for Observe when Pi made several (a split summary, or a
+   * retried call). A call that went through before a later one failed is the
+   * record itself, since Pi leaves no combined result then.
    */
   function summaryUsage(
     combined: FmUsage | undefined,
@@ -568,8 +584,13 @@ export function piSessionEvents(
         failed && !usage?.input && !usage?.output && !usage?.cacheRead && !usage?.cacheWrite;
       return usage && !empty ? [withMeasured(usage, request.message)] : [];
     });
-    if (each.length <= 1) return each[0] ?? combined;
-    return { ...summedUsage(each), requests: each };
+    if (!combined) return each.length <= 1 ? each[0] : { ...summedUsage(each), requests: each };
+    if (each.length === 0) return combined;
+    if (each.length === 1) {
+      const measured = (each[0] as { measured?: MeasuredCount[] }).measured;
+      return measured ? ({ ...combined, measured } as FmUsage) : combined;
+    }
+    return { ...combined, requests: each };
   }
   return (event) => marked(event, translated(event));
   function translated(event: unknown): SessionEvent[] {

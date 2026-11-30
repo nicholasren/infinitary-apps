@@ -1115,22 +1115,26 @@ describe("UsageStore, what each request was", () => {
     expect(store.requestsOf("long-task", records("long-task"))?.kinds[0]?.records).toBe(2);
   });
 
-  it("records each call of a summary Pi made in several calls, never their sum", () => {
+  it("keeps a summary Pi made in several calls as one record of its combined result, each call for Observe", () => {
     const db = openInMemoryDatabase();
     const store = new UsageStore(db);
     const at = new Date(2026, 10, 29, 18, 0).getTime();
     const model = { provider: "openai-codex", id: "gpt-5.5" };
-    const history = { input: 90_000, output: 3_000, cacheRead: 0, cacheWrite: 0 };
-    const prefix = { input: 12_000, output: 800, cacheRead: 0, cacheWrite: 0 };
+    const history = { input: 90_000, output: 3_000, cacheRead: 0, cacheWrite: 0, cost: 0.102 };
+    const prefix = { input: 12_000, output: 800, cacheRead: 0, cacheWrite: 0, cost: 0.0152 };
     store.record({
       taskId: "long-task",
       model,
       at,
       usage: {
+        // Pi's combined result, priced by category, as Settings has always recorded it.
         input: 102_000,
         output: 3_800,
         cacheRead: 0,
         cacheWrite: 0,
+        cost: 0.1172,
+        costSource: "listed-prices",
+        costParts: { input: 0.102, output: 0.0152 },
         // The prefix call's provider left its cache counts out.
         requests: [
           { ...history, measured: ["input", "output", "cacheRead", "cacheWrite"] },
@@ -1142,19 +1146,13 @@ describe("UsageStore, what each request was", () => {
     expect(
       db
         .prepare(
-          "SELECT input, output, request_kind AS kind, measured_counts AS measured FROM usage_events ORDER BY id",
+          "SELECT input, output, cost, cost_input AS costInput, request_kind AS kind FROM usage_events",
         )
         .all(),
-    ).toEqual([
-      {
-        input: 90_000,
-        output: 3_000,
-        kind: "summary",
-        measured: "input,output,cacheRead,cacheWrite",
-      },
-      { input: 12_000, output: 800, kind: "summary", measured: "input,output" },
-    ]);
-    const kinds = store.requestsOf("long-task", store.byTask("long-task")[0]?.records)?.kinds;
+    ).toEqual([{ input: 102_000, output: 3_800, cost: 0.1172, costInput: 0.102, kind: "summary" }]);
+    const rollup = store.byTask("long-task")[0];
+    expect(rollup).toMatchObject({ records: 1, priced: 1 });
+    const kinds = store.requestsOf("long-task", rollup?.records)?.kinds;
     expect(kinds).toMatchObject([
       {
         kind: "summary",

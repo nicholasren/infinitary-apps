@@ -1,6 +1,10 @@
 import type { CacheRetention, Model } from "@earendil-works/pi-ai";
 import { getProviderEnvValue } from "@earendil-works/pi-ai/utils/provider-env";
-import { isCustomApiProvider } from "@shared/customApi";
+import {
+  customDefaultCacheRetention,
+  customProtocolSchema,
+  isCustomApiProvider,
+} from "@shared/customApi";
 import { customCacheRetention } from "./customCompaction";
 import type { ObservedRequest } from "./piEvents";
 import type { ModelRuntime } from "./types";
@@ -15,16 +19,23 @@ import {
 /**
  * The retention a request sends, resolved as Pi's adapters resolve it: the
  * request's own tier, else `PI_CACHE_RETENTION=long`, else short. A custom
- * connection sends the retention its file states, whatever Pi asked for.
+ * connection sends the retention its file states, else its protocol's
+ * default, whatever Pi asked for.
  */
 export function sentRetention(
-  model: Pick<Model<string>, "provider" | "id">,
+  model: Pick<Model<string>, "provider" | "id" | "api">,
   options:
     | { cacheRetention?: CacheRetention; env?: Parameters<typeof getProviderEnvValue>[1] }
     | undefined,
 ): CacheRetention {
-  if (isCustomApiProvider(model.provider))
-    return customCacheRetention(model.provider, model.id) ?? "short";
+  if (isCustomApiProvider(model.provider)) {
+    // A connection with no stated retention sends its protocol's default, as customApiPi does.
+    const protocol = customProtocolSchema.safeParse(model.api);
+    return (
+      customCacheRetention(model.provider, model.id) ??
+      (protocol.success ? customDefaultCacheRetention(protocol.data) : "short")
+    );
+  }
   if (options?.cacheRetention) return options.cacheRetention;
   return getProviderEnvValue("PI_CACHE_RETENTION", options?.env) === "long" ? "long" : "short";
 }

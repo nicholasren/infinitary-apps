@@ -145237,8 +145237,8 @@ ${startersHtml()}`;
     models: array(usageCountsSchema.extend({ model: string().min(1) })).optional(),
     /**
      * Each model request's own counts, when one event carries several (a
-     * summary Pi made in two calls). The counts above are their sum; the
-     * ledger records a row for each.
+     * summary Pi made in two calls). The counts above stay Pi's combined
+     * result, one record as Settings counts it; Observe counts each request.
      */
     requests: array(usageCountsSchema.extend({ measured: usageMeasuredSchema })).optional()
   });

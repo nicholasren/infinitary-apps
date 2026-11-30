@@ -1594,10 +1594,11 @@ export const MIGRATIONS: readonly Migration[] = [
   // What each Pi request was (docs/usage.md, "What a request was"): its
   // kind, the pause before a turn, whether that turn read its conversation
   // again, whether that was judged against an assumed cache lifetime, the
-  // inbox message that woke the run, and which counts the provider's reply
-  // itself reported. Null on every existing row and on Claude's.
+  // inbox message that woke the run, which counts the provider's reply
+  // itself reported, and each request's own counts when one record holds
+  // several. Null on every existing row and on Claude's.
   // `UsageStore.record` is the only writer; no published view reads them.
-  // Dropping the six columns reverses it.
+  // Dropping the seven columns reverses it.
   (db) => {
     addColumn(db, "usage_events", "request_kind", "TEXT");
     addColumn(db, "usage_events", "pause_ms", "INTEGER");
@@ -1605,6 +1606,7 @@ export const MIGRATIONS: readonly Migration[] = [
     addColumn(db, "usage_events", "assumed_lifetime", "INTEGER");
     addColumn(db, "usage_events", "woken_by", "TEXT");
     addColumn(db, "usage_events", "measured_counts", "TEXT");
+    addColumn(db, "usage_events", "request_calls", "TEXT");
   },
 ];
 

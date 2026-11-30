@@ -55,20 +55,21 @@ Usage subscribers refresh on these completions as well as ordinary replies.
 
 ## What a request was
 
-Each Pi request's usage says what the request was (`FmUsage.request`), and the ledger keeps it in `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime`, `woken_by` and `measured_counts`.
+Each Pi request's usage says what the request was (`FmUsage.request`), and the ledger keeps it in `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime`, `woken_by`, `measured_counts` and `request_calls`.
 The Pi session marks it as its events arrive (`piSessionEvents`, `src/core/pi/piEvents.ts`); every fact is typed, and nothing reads a message's words.
 Every request the session's runtime sends passes `observeRequests` (`src/core/pi/requestObserver.ts`), which keeps the retention it sent, when it ended and its usage.
 Pi writes zero for a count the provider left out, so which counts the provider actually reported come from its raw stream, read per protocol by exactly the fields Pi's adapter for that protocol reads (`usagePresence.ts`); a custom connection and a local model state their own counts without passing their raw replies on.
 Pi replaces a request's counts with each usage snapshot the provider sends, except Anthropic's `message_delta`, which updates the counts it names, and the reading follows the same rule, so only the snapshot Pi kept says what was measured.
-The ledger's count columns keep the figures Settings has always read; `measured_counts` names, for every record of a request (a turn, a dropped attempt, each summary call), the counts the provider's reply itself reported, so a count it left out is never a measured zero in Observe and a reported zero stays one, priced or not.
+The ledger's count columns keep the figures Settings has always read; `measured_counts` names, for every record of a request (a turn, a dropped attempt, a summary), the counts the provider's reply itself reported, so a count it left out is never a measured zero in Observe and a reported zero stays one, priced or not.
 A record whose counts were not read (Claude's, a protocol with no reader, or one written before the column) keeps null there, and Observe falls back to the counts the record holds.
-A request that went through is one record even when its reply carried no counts at all; a request refused before the provider counted anything stays unrecorded.
+A request that went through is one record even when its reply carried no counts at all; a failed request its provider measured nothing for, such as one refused before it streamed or a custom connection's attempt with unknown counts, keeps the record it always had, with no request kind, so it takes no wake.
+A custom connection's own usage, price and context size come from its earlier presence reading, so this measurement never changes them or when the session compacts.
 
 - **Kind.**
   `turn` is a conversation request, from `turn_end`; `summary` is a context-shortening call, from the progress tool's `tool_end`.
   A summary call is known by the request itself: Pi's built-in compaction asks the runtime for retention `none` on every summary call, and no turn or cache warm asks for it, so a warm running beside the summary is never one of its calls.
   That is the retention Pi asked for, not always the one sent: a custom connection sends its own configured retention, which may be `none` on a turn or short on a summary, and the pause is judged against what was sent.
-  A summary Pi makes in several calls (a split turn's history and turn prefix, or a retried call) records a row for each call that reported usage (`FmUsage.requests`), never their combined total, and a call that went through before a later one failed still counts.
+  A summary Pi makes in several calls (a split turn's history and turn prefix, or a retried call) stays one record of Pi's combined result, the unit Settings counts, and keeps each call's own counts and measured list in `request_calls` (`FmUsage.requests`), which Observe counts as one request each; when a later call fails, Pi leaves no combined result, and the call that went through is the record.
   `warm` names a request that only keeps the provider's prompt cache alive; Pi's warm requests reach the ledger only once they are recorded at all.
   A record with no request kind (Claude's, a native decision call's, or Pi's from before the columns) keeps a null kind, which Observe shows as not recorded.
 - **Pause.**
