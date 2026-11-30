@@ -1403,7 +1403,8 @@ export class CardService {
 
   /** Publish a newly reopened card before asking either the local or paired view to focus it. */
   showOpenCard(shown: string): void {
-    // A card a run card lists in its place is shown as that run card.
+    // A card a run card lists is shown as it, the run cards brought in step first.
+    this.runCardRows();
     const cardId = this.runs.showing(shown) ?? shown;
     this.setMinimized(cardId, false);
     this.broadcastSnapshot();
@@ -1714,9 +1715,8 @@ export class CardService {
     return this.runHeld;
   }
 
-  /** The card the views draw in this one's place: its run card while one lists it, else itself. */
+  /** The card the views draw in this one's place, as the stack last drew it: a read, redrawing nothing. */
   shownAs(cardId: string): string {
-    this.runCardRows();
     return this.runs.showing(cardId) ?? cardId;
   }
 
