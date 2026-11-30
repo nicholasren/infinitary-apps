@@ -22,8 +22,10 @@ import { raiseStallCard } from "./idleStallCard";
 import { stallCardId, stallCardTitle } from "./idleStallCardNames";
 import { finishedOpenOnce, finishedOpenWake, idleNudge, type WakeNote } from "./idleWakes";
 import {
+  CHECK_BACK_BOUND,
   checkBackBoundOnce,
   checkBackBoundWake,
+  checkBackPastBound,
   jobBoundOnce,
   jobBoundWake,
   type RunningJob,
@@ -353,9 +355,8 @@ export class IdleLadder {
       pendingSettle: Boolean(record?.pendingSettle),
       // A due one is the sweep's, on this same tick: counting it until then
       // keeps the nudge and the wait's own steer from both going out. A
-      // check-back with nothing running counts only inside its bound
-      // (`checkBackPastBound`).
-      timedWait: gate?.kind === "at-time" && !(record && this.checkBackPastBound(record, now)),
+      // check-back with nothing running counts only inside its bound.
+      timedWait: gate?.kind === "at-time" && !(record && this.timerPastBound(record, now)),
       checksWatched: record ? this.host.checksWatched?.(record) === true : false,
       mergeInLine: waitingInLine(record?.delivery) !== undefined,
       accountHeld: record ? this.cutOffHolds(record) : false,
@@ -425,24 +426,10 @@ export class IdleLadder {
     });
   }
 
-  /**
-   * A check-back its crewmate set with nothing of its running is its own
-   * look again, which the app's timer wakes (INF-7775 part B): it counts as
-   * a timed wait for `JOB_BOUND_MS` from when it was set, as a sleep would
-   * count as a job, and no longer. Past that the ladder climbs and
-   * `checkCheckBackBound` names it once; its time steers the crewmate
-   * unless a turn, such as the ladder's nudge, cleared it first. With a job
-   * running, the job's own bound is the backstop.
-   */
-  checkBackPastBound(record: TaskRecord, now: number): boolean {
-    const back = record.delivery?.checkBack;
-    return (
-      record.gate?.kind === "at-time" &&
-      back !== undefined &&
-      record.gate.until === back.until &&
-      this.host.hasRunningJobs?.(record.id) !== true &&
-      now - back.at >= JOB_BOUND_MS
-    );
+  /** Its crewmate's own check-back stood past its bound (`checkBackPastBound`). */
+  private timerPastBound(record: TaskRecord, now: number): boolean {
+    const running = this.host.hasRunningJobs?.(record.id) === true;
+    return checkBackPastBound(record, running, now, JOB_BOUND_MS);
   }
 
   /**
@@ -881,24 +868,21 @@ export class IdleLadder {
     );
   }
 
-  /**
-   * A check-back past its bound (`checkBackPastBound`) gets one wake naming
-   * it, as a job past its bound does: once per check-back, even across a
-   * restart, and the ladder climbs from its first rung.
-   */
+  /** A check-back past its bound gets one wake, once, as a job past its bound does. */
   private checkCheckBackBound(record: TaskRecord, now: number): void {
     const back = record.delivery?.checkBack;
-    if (!back || !this.checkBackPastBound(record, now)) return;
+    if (!back || !this.timerPastBound(record, now)) return;
     if (this.host.inbox.woken(record.id, checkBackBoundOnce(record.id, back))) return;
     const wake = checkBackBoundWake(record, back, now);
+    const notify = () => this.host.notifyOp(wake, "agent", record.id);
     this.host.recordSort(
       record.id,
       record.title,
       wake,
       "captain",
-      "its crewmate's own check-back stood past the bound a job has, so it no longer counts as the task moving.",
+      CHECK_BACK_BOUND,
       "job-bound",
-      () => this.host.notifyOp(wake, "agent", record.id),
+      notify,
     );
   }
 
@@ -1756,9 +1740,9 @@ export class IdleLadder {
 
   /**
    * A timed wait on an active task is over: the gate clears and the task
-   * hears it as one steer on its own lane, a check-back with nothing
-   * running included (INF-7775 part B). The wait's end opens a new idle
-   * episode, so the turn it starts is the task's own, not a ladder turn.
+   * hears it as one steer on its own lane, a bare check-back's too (INF-7775
+   * part B). The wait's end opens a new idle episode, so the turn it starts
+   * is the task's own, not a ladder turn.
    */
   private endTimedWait(taskId: string, gate: TaskGate, now: number, event?: string): void {
     this.host.tasks.placement.setGate(taskId, null);

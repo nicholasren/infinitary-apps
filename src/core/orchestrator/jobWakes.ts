@@ -8,7 +8,7 @@
 
 import { formatDurationShort } from "@shared/quotaSignals";
 import { capWithOverflow } from "../overflow";
-import type { TaskGate } from "../storage/taskRecords";
+import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import type { KindWords, TypedWake, WakeFacts, WakeLane, WakeTask } from "./wakes";
 
 export type JobFacts =
@@ -114,6 +114,34 @@ export function jobBoundOnce(job: { jobId: string; startedAt: number }): string 
   return `job-bound:${job.jobId}:${job.startedAt}`;
 }
 
+/**
+ * A check-back its crewmate set with nothing of its running is its own look
+ * again, which the app's timer wakes (INF-7775 part B): it counts as a timed
+ * wait for `boundMs` from when it was set, as a sleep counts as a job, and no
+ * longer. Past that the ladder climbs and one wake names it; its time steers
+ * the crewmate unless a turn, such as the ladder's nudge, cleared it first.
+ * With a job running, the job's own bound is the backstop.
+ */
+export function checkBackPastBound(
+  record: Pick<TaskRecord, "gate" | "delivery">,
+  running: boolean,
+  now: number,
+  boundMs: number,
+): boolean {
+  const back = record.delivery?.checkBack;
+  return (
+    record.gate?.kind === "at-time" &&
+    back !== undefined &&
+    record.gate.until === back.until &&
+    !running &&
+    now - back.at >= boundMs
+  );
+}
+
+/** The sort's reason for the check-back bound's wake. */
+// i18n-exempt: a decision ledger summary, never shown to a person
+export const CHECK_BACK_BOUND = "its crewmate's own check-back stood past the bound a job has.";
+
 /** The name the check-back bound's wake goes out once for: the check-back. */
 export function checkBackBoundOnce(taskId: string, back: { at: number }): string {
   return `check-back-bound:${taskId}:${back.at}`;
@@ -144,6 +172,7 @@ export function checkBackBoundWake(
  */
 export function checkBackReceipt(minutes: number, running: boolean): string {
   const after = formatDurationShort(minutes * 60_000);
+  // i18n-exempt: a reply served to the crewmate, never shown to a person
   return running
     ? `When this turn ends, the app wakes you in ${after} with your running job's facts, unless a turn starts before then.`
     : `When this turn ends, the app wakes you in ${after}, unless a turn starts before then. Nothing needs to run meanwhile: start no background sleep to wait.`;
@@ -224,6 +253,7 @@ function formatJobDuration(ms: number): string {
 export const JOB_WORDS: KindWords<JobFacts> = {
   "job-bound": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}" has had a background job running for ${Math.round((facts.runMs / 3_600_000) * 10) / 10} hours: "${facts.command}". It no longer counts as the task moving, so the idle ladder now watches the task; the job itself keeps running.`,
+  // i18n-exempt: a wake served to the first mate, never shown to a person
   "check-back-bound": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}" has waited ${Math.round((facts.setMs / 3_600_000) * 10) / 10} hours on its crewmate's own check-back, with nothing of its running: "${facts.waitingFor}", due ${facts.dueMs !== undefined ? `in ${formatDurationShort(facts.dueMs)}` : "now"}. It no longer counts as the task moving, so the idle ladder now watches the task.`,
   "timed-wait-over": (facts) =>
