@@ -462,6 +462,10 @@ describe("a joined Linux computer answering its package route's question", () =>
 
     await updating;
     expect(installs).toEqual([at.deviceId]);
+    // Its return is not taken as this Mac's release either: the update is not confirmed.
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.stillOnVersion(at.view() ?? { name: "Mac mini" }, HOME_APP),
+    );
   });
 
   it("pauses nothing once it is brought there while its host is confirmed", async () => {

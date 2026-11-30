@@ -95,8 +95,11 @@ type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string };
  */
 type UbuntuReady = "ready" | "linger-off";
 
-/** Where `RECEIVE_DEB` kept a deb there, and its folder's inode number, which `DISCARD_DEB` checks. */
-type SentDeb = { path: string; folder: string };
+/**
+ * Where `RECEIVE_DEB` kept a deb there, with what `DISCARD_DEB` checks before
+ * deleting it: its folder's inode number and its SHA-256.
+ */
+type SentDeb = { path: string; folder: string; sha256: string };
 
 const SEND_TIMEOUT_MS = REMOTE_LOGIN_TIME_LIMIT_MS;
 /** How long deleting a deb whose install did not go ahead may take there. */
@@ -211,7 +214,7 @@ export class RemoteLoginUbuntu {
   private async discardDeb(address: string, sent: SentDeb, name: string): Promise<void> {
     const ran = await runSsh({
       ...this.host.sshFor(address),
-      command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", sent.path, sent.folder],
+      command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", sent.path, sent.folder, sent.sha256],
       timeoutMs: DISCARD_TIMEOUT_MS,
     });
     if (ran.stopped || ran.code !== 0)
@@ -255,7 +258,7 @@ export class RemoteLoginUbuntu {
     const path = /^infinitary:deb=(\/\S+)$/m.exec(ran.stdout)?.[1] ?? "";
     const folder = /^infinitary:folder=(\d+)$/m.exec(ran.stdout)?.[1];
     if (ran.code !== 0 || !REMOTE_PATH.test(path) || !folder) return "failed";
-    return { path, folder };
+    return { path, folder, sha256: build.sha256 };
   }
 
   /**
