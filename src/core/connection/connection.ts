@@ -897,6 +897,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           takesWork: client.takesWork,
           ...(hello.changes?.length ? { changes: hello.changes } : {}),
           ...(hello.failedUpdate ? { failedUpdate: hello.failedUpdate } : {}),
+          ...(hello.systemPackage ? { systemPackage: hello.systemPackage } : {}),
           ...(hello.build ? { build: hello.build } : {}),
         });
       if (client.takesWork) tellWork({ deviceId: client.device.id, contact: "in-reach" });

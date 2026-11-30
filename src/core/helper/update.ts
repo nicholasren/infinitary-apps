@@ -151,7 +151,7 @@ export async function updateHere(options: UpdateHereOptions): Promise<UpdatedHer
   const { dataDir, grant } = options;
   const installed = readInstalled(dataDir);
   const first = keepsFirst(options, installed);
-  if (options.packageFallback && !installed.app && !first && hostPlatform() === "linux")
+  if (options.packageFallback && runsSystemPackage(options, installed))
     return { restarts: false, needsPackage: true };
   let afterRun: (() => Promise<void>) | undefined;
   if (installed.app || first) {
@@ -203,8 +203,20 @@ type FirstCopy = {
  * Whether this update keeps the first copy here ("Kept here first"): no copy
  * is kept, a Mac's agent starts this run, and the home is on another Mac.
  */
+/**
+ * This Linux computer runs Infinitary from its system package, keeping no
+ * copy of its own for the update order to replace: the order answers
+ * `needsPackage`, and its hello says `systemPackage` (`system-package-hello`).
+ */
+export function runsSystemPackage(
+  options: Pick<UpdateHereOptions, "dataDir" | "background" | "fromSource">,
+  installed: ReturnType<typeof readInstalled> = readInstalled(options.dataDir),
+): boolean {
+  return hostPlatform() === "linux" && !installed.app && !keepsFirst(options, installed);
+}
+
 function keepsFirst(
-  options: UpdateHereOptions,
+  options: Pick<UpdateHereOptions, "dataDir" | "background" | "fromSource">,
   installed: ReturnType<typeof readInstalled>,
 ): FirstCopy | null {
   const { background } = options;

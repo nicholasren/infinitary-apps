@@ -272,6 +272,7 @@ export async function world(
       | "verifier"
       | "downloadIdleSeconds"
       | "update"
+      | "systemPackage"
       | "trialSeconds"
       | "sourceRun"
       | "build"

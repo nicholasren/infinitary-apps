@@ -186,6 +186,12 @@ export type HomeLinkOptions = {
    */
   failedUpdate?: () => boolean;
   /**
+   * A Linux computer that runs work from its system package, with no copy of
+   * its own for an update to replace (`system-package-hello`): read at each
+   * hello, which then says it. Unsaid when absent or false.
+   */
+  systemPackage?: () => boolean;
+  /**
    * Which build of Infinitary the device runs (docs/devices.md, "Matching
    * the home's build"), said in its hello beside its version. Unsaid when absent.
    */
@@ -588,6 +594,7 @@ export class HomeLink {
             protocolVersion: this.protocolVersion,
             ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
             ...failedUpdateOf(this.options.failedUpdate),
+            ...(this.options.systemPackage?.() ? { systemPackage: true } : {}),
             ...(this.options.build ? { build: this.options.build } : {}),
             ...(this.cursor ? { cursor: this.cursor } : {}),
             ...(this.options.nameOnly ? { nameOnly: true } : {}),

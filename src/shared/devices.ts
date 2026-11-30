@@ -721,6 +721,15 @@ export const deviceViewSchema = z.strictObject({
    */
   restarting: z.literal(true).optional(),
   /**
+   * Its work runs Infinitary from its Linux system package, with no copy of
+   * its own for the update order to replace (docs/devices.md, "Updating";
+   * `system-package-hello`): only the package route over Remote Login
+   * updates it, and that asks for the password of its account there. Said
+   * while its work is connected. A view that does not list
+   * `system-package-hello` is sent the list without it.
+   */
+  systemPackage: z.literal(true).optional(),
+  /**
    * Out of reach, and this Mac's address changed since it was last in
    * reach: it still looks for this Mac where it found it then, until it
    * hears where this Mac is now (docs/devices.md, "Finding the home again").
@@ -1418,9 +1427,10 @@ export const deviceWords = {
   /**
    * What Settings -> Devices says of a computer on another version of
    * Firstmate (design skill `components/devices/DevicesTab`, "Another
-   * version"): which version it has, and whether it still takes work.
+   * version"): which version it has, whether it still takes work, and for
+   * one on its system package, that Match asks for its account's password.
    */
-  otherVersion(other: DeviceOtherVersion, itself = false): string {
+  otherVersion(other: DeviceOtherVersion, itself = false, systemPackage = false): string {
     if (other.source) {
       const has = m.devicesSourceOtherBuild({ commit: shortCommit(other.source.commit) });
       return other.takesWork ? has : `${has} ${m.devicesSourceNoWorkUntilMatched()}`;
@@ -1435,7 +1445,8 @@ export const deviceWords = {
             : `Has another version of Infinitary than ${HERE.this}.`;
     const said = other.takesWork ? has : `${has} It takes no new work until it is updated.`;
     // One no home can update is updated by an install there.
-    return itself ? `${said} Install the newer Infinitary on that computer.` : said;
+    if (itself) return `${said} Install the newer Infinitary on that computer.`;
+    return systemPackage ? `${said} ${m.devicesPackageOnlyMatch()}` : said;
   },
 
   /**

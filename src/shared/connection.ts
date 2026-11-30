@@ -408,6 +408,13 @@ export const clientFrameSchema = z.union([
        */
       failedUpdate: z.literal(true).optional(),
       /**
+       * A Linux computer that runs work from its system package, keeping no
+       * copy of its own for the update order to replace
+       * (`system-package-hello`; docs/devices.md, "Updating"): only the
+       * package route over Remote Login updates it. Absent from any other.
+       */
+      systemPackage: z.literal(true).optional(),
+      /**
        * The build it runs (`source-builds`; docs/devices.md, "Matching the
        * home's build"): a release's commit, or that it runs from source
        * (`source: true`) with the commit it names. Absent from a device too

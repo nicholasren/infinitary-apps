@@ -394,6 +394,7 @@ On the same major, a home and a computer may still be built from different contr
 ## Updated by its home
 
 A separate Linux worker with no kept copy answers `needsPackage` without stopping when its home advertises `joined-ubuntu-update`.
+Its hello says the same fact as `systemPackage` (`system-package-hello`), read from the work folder at each hello, so its home knows before it saves any work that the update order cannot replace Infinitary there.
 A home that reads that answer can try a package update over verified Remote Login.
 
 On any version from `WORK_UPDATE_SINCE` on, the run answers its home's update order, `fm:firstmate:update`, whether or not it takes work (`updateHere`, `src/core/helper/update.ts`; `docs/devices.md`, "Updating over the connection"):

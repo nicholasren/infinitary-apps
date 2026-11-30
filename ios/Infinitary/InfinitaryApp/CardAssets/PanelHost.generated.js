@@ -37628,6 +37628,115 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Its SSH server, or Remote Login on a Mac, must be on.`;
   }
+  function devicesPackageOnly(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يشغّل ${device} ‏Infinitary من حزمة النظام، ولا يستبدلها إلا تحديث عبر «تسجيل الدخول عن بُعد».`;
+      case "de":
+        return `${device} führt Infinitary aus seinem Systempaket aus, das nur ein Update über „Entfernte Anmeldung“ ersetzt.`;
+      case "es":
+        return `${device} ejecuta Infinitary desde su paquete del sistema, que solo reemplaza una actualización por Sesión remota.`;
+      case "fr":
+        return `${device} exécute Infinitary depuis son paquet système, que seule une mise à jour par Session à distance remplace.`;
+      case "ja":
+        return `${device} はシステムパッケージの Infinitary を実行しています。これを置き換えられるのは「リモートログイン」経由のアップデートだけです。`;
+      case "ko":
+        return `${device}은 시스템 패키지의 Infinitary를 실행해요. 이 패키지는 원격 로그인으로 하는 업데이트만 바꿀 수 있어요.`;
+      case "pt-BR":
+        return `${device} executa o Infinitary a partir do pacote do sistema, que só uma atualização por Login Remoto substitui.`;
+      case "zh-Hans":
+        return `${device} 运行的是系统软件包中的 Infinitary，只有通过“远程登录”进行的更新才能替换它。`;
+      case "zh-Hant":
+        return `${device} 執行的是系統套件中的 Infinitary，只有透過「遠端登入」進行的更新才能取代它。`;
+      case "en-XA":
+        return `[${device} ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, ŵĥîçĥ öñļý áñ ûþðáţé öṽéŕ Ŕéɱöţé Ļöĝîñ ŕéþļáçéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${device}‮ runs Infinitary from its system package, which only an update over Remote Login replaces.‬`;
+    }
+    return `${device} runs Infinitary from its system package, which only an update over Remote Login replaces.`;
+  }
+  function devicesPackageOnlyCard() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يشغّل Infinitary من حزمة النظام، لذا تحدّثه الأجهزة عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك.`;
+      case "de":
+        return `Er führt Infinitary aus seinem Systempaket aus, daher aktualisiert Geräte ihn über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort.`;
+      case "es":
+        return `Ejecuta Infinitary desde su paquete del sistema, así que Dispositivos la actualiza por Sesión remota y pide la contraseña de su cuenta allí.`;
+      case "fr":
+        return `Il exécute Infinitary depuis son paquet système : Appareils le met donc à jour par Session à distance et demande le mot de passe de son compte là-bas.`;
+      case "ja":
+        return `システムパッケージの Infinitary を実行しているため、「デバイス」が「リモートログイン」経由でアップデートし、そのコンピューターのアカウントのパスワードを求めます。`;
+      case "ko":
+        return `시스템 패키지의 Infinitary를 실행해서, 기기에서 원격 로그인으로 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요.`;
+      case "pt-BR":
+        return `Ele executa o Infinitary a partir do pacote do sistema, então Dispositivos o atualiza por Login Remoto e pede a senha da conta dele lá.`;
+      case "zh-Hans":
+        return `它运行的是系统软件包中的 Infinitary，因此“设备”会通过“远程登录”更新它，并要求输入它那边账户的密码。`;
+      case "zh-Hant":
+        return `它執行的是系統套件中的 Infinitary，因此「裝置」會透過「遠端登入」更新它，並要求輸入它那邊帳號的密碼。`;
+      case "en-XA":
+        return `[Îţ ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, šö Ðéṽîçéš ûþðáţéš îţ öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮It runs Infinitary from its system package, so Devices updates it over Remote Login and asks for the password of its account there.‬`;
+    }
+    return `It runs Infinitary from its system package, so Devices updates it over Remote Login and asks for the password of its account there.`;
+  }
+  function devicesPackageOnlyMatch() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يشغّل Infinitary من حزمة النظام، لذا تحدّثه «مطابقة» عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك.`;
+      case "de":
+        return `Er führt Infinitary aus seinem Systempaket aus, daher aktualisiert Angleichen ihn über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort.`;
+      case "es":
+        return `Ejecuta Infinitary desde su paquete del sistema, así que Igualar la actualiza por Sesión remota y pide la contraseña de su cuenta allí.`;
+      case "fr":
+        return `Il exécute Infinitary depuis son paquet système : Aligner le met donc à jour par Session à distance et demande le mot de passe de son compte là-bas.`;
+      case "ja":
+        return `システムパッケージの Infinitary を実行しているため、「合わせる」は「リモートログイン」経由でアップデートし、そのコンピューターのアカウントのパスワードを求めます。`;
+      case "ko":
+        return `시스템 패키지의 Infinitary를 실행해서, 맞추기는 원격 로그인으로 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요.`;
+      case "pt-BR":
+        return `Ele executa o Infinitary a partir do pacote do sistema, então Igualar o atualiza por Login Remoto e pede a senha da conta dele lá.`;
+      case "zh-Hans":
+        return `它运行的是系统软件包中的 Infinitary，因此“对齐”会通过“远程登录”更新它，并要求输入它那边账户的密码。`;
+      case "zh-Hant":
+        return `它執行的是系統套件中的 Infinitary，因此「對齊」會透過「遠端登入」更新它，並要求輸入它那邊帳號的密碼。`;
+      case "en-XA":
+        return `[Îţ ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, šö Ṁáţçĥ ûþðáţéš îţ öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there.‬`;
+    }
+    return `It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there.`;
+  }
+  function devicesPackageOnlyUpdate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حدّثه من الأجهزة على الحاسوب الذي يقيم عليه نائب القبطان، وسيُطلب منك كلمة مرور حسابه هناك.`;
+      case "de":
+        return `Aktualisiere ihn unter Geräte auf dem Computer, auf dem dein erster Offizier lebt. Dabei wird nach dem Passwort seines Kontos dort gefragt.`;
+      case "es":
+        return `Actualízala en Dispositivos, en la computadora donde vive tu primer oficial. Te pedirá la contraseña de su cuenta allí.`;
+      case "fr":
+        return `Mettez-le à jour dans Appareils, sur l’ordinateur où vit votre second. Le mot de passe de son compte là-bas vous sera demandé.`;
+      case "ja":
+        return `一等航海士がいるコンピューターの「デバイス」でアップデートしてください。そのコンピューターのアカウントのパスワードを求められます。`;
+      case "ko":
+        return `일등항해사가 있는 컴퓨터의 기기에서 업데이트하세요. 그 컴퓨터 계정의 암호를 물어봐요.`;
+      case "pt-BR":
+        return `Atualize-o em Dispositivos, no computador onde seu imediato mora. Será pedida a senha da conta dele lá.`;
+      case "zh-Hans":
+        return `请在你的大副所在电脑的“设备”中更新它，届时会要求输入它那边账户的密码。`;
+      case "zh-Hant":
+        return `請在你的大副所在電腦的「裝置」中更新它，屆時會要求輸入它那邊帳號的密碼。`;
+      case "en-XA":
+        return `[Ûþðáţé îţ îñ Ðéṽîçéš öñ ţĥé çöɱþûţéŕ ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ļîṽéš, ŵĥîçĥ ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Update it in Devices on the computer where your first mate lives, which asks for the password of its account there.‬`;
+    }
+    return `Update it in Devices on the computer where your first mate lives, which asks for the password of its account there.`;
+  }
   function devicesReachAskAgain() {
     switch (currentLanguage()) {
       case "ar":
@@ -126151,6 +126260,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     devicesNearbyPortPlaceholder,
     devicesNearbyRemoteLoginOn,
     devicesNearbySshOn,
+    devicesPackageOnly,
+    devicesPackageOnlyCard,
+    devicesPackageOnlyMatch,
+    devicesPackageOnlyUpdate,
     devicesReachAskAgain,
     devicesReachCheck,
     devicesReachCheckNoKey,
@@ -130176,6 +130289,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "devicesNearbyPortPlaceholder": [],
     "devicesNearbyRemoteLoginOn": [],
     "devicesNearbySshOn": [],
+    "devicesPackageOnly": ["device"],
+    "devicesPackageOnlyCard": [],
+    "devicesPackageOnlyMatch": [],
+    "devicesPackageOnlyUpdate": [],
     "devicesReachAskAgain": [],
     "devicesReachCheck": [],
     "devicesReachCheckNoKey": ["port"],
@@ -141033,6 +141150,15 @@ ${FRAME_KEYBOARD_SCRIPT}
      */
     restarting: literal(true).optional(),
     /**
+     * Its work runs Infinitary from its Linux system package, with no copy of
+     * its own for the update order to replace (docs/devices.md, "Updating";
+     * `system-package-hello`): only the package route over Remote Login
+     * updates it, and that asks for the password of its account there. Said
+     * while its work is connected. A view that does not list
+     * `system-package-hello` is sent the list without it.
+     */
+    systemPackage: literal(true).optional(),
+    /**
      * Out of reach, and this Mac's address changed since it was last in
      * reach: it still looks for this Mac where it found it then, until it
      * hears where this Mac is now (docs/devices.md, "Finding the home again").
@@ -146128,6 +146254,13 @@ ${FRAME_KEYBOARD_SCRIPT}
          * sent. Said until the home has heard it.
          */
         failedUpdate: literal(true).optional(),
+        /**
+         * A Linux computer that runs work from its system package, keeping no
+         * copy of its own for the update order to replace
+         * (`system-package-hello`; docs/devices.md, "Updating"): only the
+         * package route over Remote Login updates it. Absent from any other.
+         */
+        systemPackage: literal(true).optional(),
         /**
          * The build it runs (`source-builds`; docs/devices.md, "Matching the
          * home's build"): a release's commit, or that it runs from source

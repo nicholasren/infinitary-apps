@@ -249,6 +249,16 @@ class UpdateLetGo extends Error {
   }
 }
 
+/**
+ * Its work said in its hello that it runs Infinitary from its Linux system
+ * package, with no copy of its own to replace (`system-package-hello`), so
+ * only the package route over Remote Login updates it. Another user on this
+ * Mac runs this Mac's own app instead.
+ */
+function packageOnly(device: DeviceView, version: WorkDeviceVersion | undefined): boolean {
+  return version?.systemPackage === true && !(device.onThisMac && device.user);
+}
+
 export class Computers {
   /** Removals under way, with the projects each computer ran when it began. */
   private readonly removing = new Map<string, Removing>();
@@ -396,6 +406,7 @@ export class Computers {
         ...(otherVersion ? { otherVersion } : {}),
         // On this computer's version, its work's version is said as it is.
         ...(version?.app && !otherVersion ? { workVersion: version.app } : {}),
+        ...(packageOnly(device, version) ? { systemPackage: true } : {}),
         ...(app ? { appVersion: app } : {}),
         ...(seenAt !== undefined ? { seenAt } : {}),
         ...(connectedAt !== undefined ? { connectedAt } : {}),
@@ -552,8 +563,11 @@ export class Computers {
         if (paused) this.options.resumeTasks?.(deviceId);
       }
     }
-    // A Linux worker of its own may be a package that restarts unchanged.
-    const packageWorker = device.system === "linux" && !(device.onThisMac && device.user);
+    // A Linux worker of its own may be a package that restarts unchanged; one
+    // whose hello said it runs its system package is one.
+    const packageWorker =
+      (device.system === "linux" && !(device.onThisMac && device.user)) ||
+      packageOnly(device, this.options.work.version(deviceId));
     const fallback = options?.packageFallback === true && packageWorker;
     const answer = await this.updateOverConnection(device, { fallback, packageWorker });
     if (answer !== "package-address") return answer;
@@ -1016,6 +1030,12 @@ export class Computers {
     if (!version) return refuse("out-of-reach");
     if (!compareOtherVersion(device, version, this.options)) return refuse("current");
     if (!takesUpdate(version.contract)) return refuse("not-updatable");
+    // The update order cannot replace a system package there, so nothing is
+    // saved or asked of it first: the package route, or the refusal that names it.
+    if (packageWorker && version.systemPackage) {
+      if (fallback) return "package-address";
+      return refused("failed", remoteLoginWords.packageCopyMissing(label));
+    }
     // Another user on this Mac runs this Mac's own app; another Mac gets it from here.
     const runsThisApp = device.onThisMac === true && device.user !== undefined;
     if (!runsThisApp && !(this.options.canSend?.(device) ?? false)) return refuse("cannot-send");
@@ -1078,6 +1098,13 @@ export class Computers {
         if (!runsThisApp && !fallback) {
           const unready = await this.options.prepare?.(device);
           if (unready) return refuse(unready);
+        }
+        // Brought to this Mac's version while its work was saved, as by an
+        // install by hand there, it is not asked to update again.
+        const now = work.version(device.id);
+        if (now && !compareOtherVersion(device, now, this.options)) {
+          say("done", remoteLoginWords.updated(device, "running"));
+          return this.viewOf(device.id) ?? device;
         }
         // What this Mac sends it, counted as it goes: only a computer that
         // keeps a copy gets one.

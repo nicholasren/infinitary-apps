@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-package-computer-update",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Linux computer on its system package no longer pauses for an update it cannot take",
+      "body": "When a Linux computer runs Infinitary from its system package, your Mac no longer tries to update it by itself, which paused its crew for an update that could never go through there. Its Devices row and update card now say that Match updates it over Remote Login and asks for the password of its account there. An update also ends at once when the computer already runs your Mac's version.",
+      "noPicture": "The visible part is one added sentence on the existing Devices row and update card; the rest changes when an update runs.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

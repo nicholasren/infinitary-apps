@@ -1053,6 +1053,25 @@ describe("Settings -> Devices", () => {
     expect(during).not.toContain(`>${m.devicesUpdateLater()}<`);
   });
 
+  // INF-7685: a Linux computer on its system package never said that Match needs its account's password.
+  it("says that Match asks for the account's password on a Linux computer on its system package", () => {
+    const linux: DeviceView = {
+      ...MINI,
+      inReach: true,
+      system: "linux",
+      systemPackage: true,
+      otherVersion: { app: "0.1.20", than: "older", takesWork: true, updateBy: "connection" },
+    };
+    const html = render({ devices: [linux] });
+    expect(html).toContain(
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there.",
+    );
+    expect(html).toContain(`>${m.settingsDevicesMatch()}<`);
+    expect(render({ devices: [{ ...linux, systemPackage: undefined }] })).not.toContain(
+      m.devicesPackageOnlyMatch(),
+    );
+  });
+
   // INF-5635's plan, piece 3: one Match brings any computer to this computer's build, older or newer.
   it("offers one Match button on a computer with another version, older or newer", () => {
     for (const than of ["older", "newer"] as const) {

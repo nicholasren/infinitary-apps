@@ -100,6 +100,7 @@ import {
   canRestart,
   type DownloadedHere,
   downloadHere,
+  runsSystemPackage,
   type UpdatedHere,
   updateHere,
 } from "./update";
@@ -289,6 +290,12 @@ export type StartHelperOptions = {
    * the run stops part way, which lets the copy go.
    */
   update?: (grant: DeviceGrant, signal: AbortSignal) => Promise<UpdatedHere>;
+  /**
+   * This Linux computer runs Infinitary from its system package, keeping no
+   * copy of its own for an update to replace, which its hello tells the home
+   * (`system-package-hello.md`); read from the work folder unless a test says.
+   */
+  systemPackage?: boolean;
   /**
    * The program a download here checks its publisher with (`downloadHere`):
    * this Mac's own codesign unless a development run or a test stands in
@@ -891,6 +898,13 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     // A copy an update brought that did not reach the home, which this one
     // went back from, said until the home has heard it.
     failedUpdate: () => readWentBack(dataDir),
+    systemPackage: () =>
+      options.systemPackage ??
+      runsSystemPackage({
+        dataDir,
+        background: options.background ?? null,
+        ...(options.sourceRun ? { fromSource: true } : {}),
+      }),
     // A home that reaches this computer through its own SSH connection is
     // dialed at the route its connection keeps now, never at the grant's
     // address; with no route the dial fails, and the link keeps trying.

@@ -562,10 +562,11 @@ While Settings -> Devices is open, its row follows those steps as it follows a c
 It is tried once per gap while this Mac runs, never again for a reconnect on the same versions, and never while one is under way.
 Every computer this Mac can update with nothing asked of the captain is updated this way (`deviceUpdatesItself`, `src/shared/deviceUpdateNudge.ts`), whether over the connection or over Remote Login with the captain's own SSH key.
 It never takes a joined Ubuntu package worker's package route (below, "Updating"): that route is the captain's click alone.
+So a Linux computer whose hello says it runs its system package (`systemPackage`) is never updated by itself: it gets the card at once, with nothing saved or asked there.
 The card below asks the captain instead when this Mac cannot do it alone:
 
 - **A password.**
-  The update asked one there, as an Ubuntu computer's package install does.
+  The update asked one there, as an Ubuntu computer's package install does, or will, as a computer on its system package's does.
 - **It did not go through.**
   The update was refused or failed, and its card carries what it said.
 - **Not this Mac's to do.**
@@ -579,7 +580,7 @@ The version that did not start on that computer is never sent there again, by it
 
 The app raises one Attention card per computer that runs work, is connected on an older Infinitary than this Mac's and was not updated by itself (above; words in `src/shared/deviceUpdateNudge.ts`; design skill `components/devices/UpdateNudge`).
 A computer on a newer Infinitary, or out of reach, gets none; one that goes out of reach takes its card down without memory.
-The card is "Update Infinitary on Mac mini": both versions, what the gap costs only while it costs something (no new work, or "still takes work"), and how Update it reaches that computer.
+The card is "Update Infinitary on Mac mini": both versions, what the gap costs only while it costs something (no new work, or "still takes work"), and how Update it reaches that computer; for a computer on its system package, that Devices updates it over Remote Login and asks for the password of its account there.
 Its button is Update it, which opens Settings -> Devices with the update running (the `update` arrival), or Make the command for one too old to update from here.
 It is raised once per gap, with one feed line, and a reconnect that says the same raises nothing.
 Its answers carry the gap in their action ids (`update@<this>><that>`, `not-now@...`), so Not now and Update it hold across restarts for that gap only; this Mac or that computer changing version raises it again.
@@ -1248,6 +1249,9 @@ One that takes no work is still connected, so it reads "seen just now" and "no n
 - **Joined Ubuntu package worker**: try the connection first, then use verified Remote Login if the worker needs a package update.
   Only the captain's click takes that second route (`packageFallback`, from Match in Devices or the card's Update it, which opens Devices).
   The app's update by itself tries the connection alone.
+  A worker whose hello says it runs its system package with no copy of its own (`systemPackage`, contract change `system-package-hello`), the fact its update order answers `needsPackage` from, is never sent that order: a click with `packageFallback` goes to the package route at once, and any other update is refused at once with "Mac mini runs Infinitary from its system package, which only an update over Remote Login replaces." and "Update it in Devices on the computer where your first mate lives, which asks for the password of its account there.", before its crew's work is saved.
+  Its Devices row says so after its version (`DeviceView.systemPackage`): "It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there."
+  A worker from before that change says nothing of it, so its update saves the work first and is refused with the same two lines once the worker answers `needsPackage`.
   A worker that comes back on its old version from that update's order without being sent a copy may need a package, so that update is refused as soon as it is back, never after the whole return wait, and the worker gets the card.
   A reconnect before the order is sent, such as a network drop, does not count.
   Its Update it tries the connection again before it offers the package route.
@@ -1285,7 +1289,7 @@ Any other refusal stays until the captain's next action.
 Every route of `Computers.update` - over Remote Login, over the connection and Match's source build - saves the computer's crew's work before anything there stops, and carries it on after (`Computers.saveWork`, `pauseTasks` and `resumeTasks`, `CrewUpdates.pauseForUpdate` and `resumeAfterUpdate`):
 
 - **When it saves.**
-  Once the update goes ahead there, past every refusal and the password question, and before anything there stops: over the connection after the checks that refuse it, over Remote Login once nothing refused it here (`RemoteLogin.update`'s `pause`), for a joined Ubuntu package worker after the password question and before the package is sent and installed, and for Match's source build before the source order.
+  Once the update goes ahead there, past every refusal and the password question, and before anything there stops: over the connection after the checks that refuse it, the refusal of a computer on its system package included, over Remote Login once nothing refused it here (`RemoteLogin.update`'s `pause`), for a joined Ubuntu package worker after the password question and before the package is sent and installed, and for Match's source build before the source order.
 - **Who saves.**
   A computer in reach whose hello lists `work-update-saving` saves its own crew's work, as this Mac's own update saves its work (`docs/alpha.md`, "Saving work before an update"; `saveThereFor`, `src/core/devices/saveThere.ts`; `docs/helper.md`, "Saving its work before an update").
   That computer holds new turns, lets each running call finish, records each stopped turn, and decides when it is saved: it answers once every stopped turn's end is written there and here, so the update has no time limit of its own to cut a turn.
@@ -1345,8 +1349,9 @@ Linux keeps its current delivery path, and a Mac a command added downloads over 
 
 ### Updating over the connection
 
-1. "Updating Infinitary on Mac mini.": the home asks the update order, `fm:firstmate:update` (`updateOrders`, `src/shared/workUpdate.ts`), of a connected computer whatever its version (`ask` with `anyVersion`).
+1. "Updating Infinitary on Mac mini.", and once its crew's work is saved, the home asks the update order, `fm:firstmate:update` (`updateOrders`, `src/shared/workUpdate.ts`), of a connected computer whatever its version (`ask` with `anyVersion`).
    The order takes no arguments and answers `{ restarts }`, and its name and shape never change across majors, so a home on any later major can still ask it.
+   A computer already back on this Mac's version once its work is saved, such as one updated by hand there meanwhile, is not asked: the feed says "Mac mini runs this computer's version of Infinitary now." at once.
 2. A computer that keeps a copy of Infinitary - another Mac added by a command - gets this Mac's at `/firstmate` with its own key and no code (below, "Getting Infinitary by its own key"), unpacks it beside its own and keeps it in its place; another user on this Mac runs this Mac's own app, so it gets nothing.
    Another Mac that joined by pasting its link runs its own installed app, so its first update keeps this Mac's copy the same way and its background starts that copy from then on (`docs/helper.md`, "Updated by its home").
    This Mac counts what it sends that computer as it goes (`onAppSent`), and the row and one feed line rewritten in place say "Sending Infinitary to Mac mini… 42.3 MB sent", as for a Mac reached by its address (above, "How far the copy has gone").

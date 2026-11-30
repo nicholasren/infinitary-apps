@@ -207,6 +207,7 @@ export class DeviceUpdateNudge {
       other,
       homeApp: this.options.homeApp(),
       system: device.system,
+      systemPackage: device.systemPackage,
       refusal: this.refusals.get(deviceId),
     };
     const gap = deviceUpdateGap(facts);
@@ -228,6 +229,7 @@ export class DeviceUpdateNudge {
       other.takesWork,
       other.updateBy,
       facts.system,
+      facts.systemPackage === true,
       facts.refusal ?? [],
     ]);
     if (!forced && (this.raised.get(deviceId) === signature || this.remembered(id, gap, deviceId)))

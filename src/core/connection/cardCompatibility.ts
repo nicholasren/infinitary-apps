@@ -43,8 +43,10 @@ const ADDRESS_CHANNELS = new Set(["inf:devices:addresses", "inf:devices:address:
 
 /** A computer that runs work saves its own crew's work before its update (`work-update-saving.md`). */
 export const WORK_UPDATE_SAVING = contractChange("work-update-saving");
+/** A Linux computer on its system package says so, and the device list carries it (`system-package-hello.md`). */
+export const SYSTEM_PACKAGE_HELLO = contractChange("system-package-hello");
 /** A device's fields an older view's strict device list cannot read, by their names in its unread list. */
-const DEVICE_FIELDS = ["updateWork", "updating", "restarting"];
+const DEVICE_FIELDS = ["updateWork", "updating", "restarting", "systemPackage"];
 
 /** A skipped question's answer marked as a skip (`card-answer-skipped.md`). */
 export const CARD_ANSWER_SKIPPED = contractChange("card-answer-skipped");
@@ -185,8 +187,9 @@ export function threadLinesFor(
  * name; a view keeps its own look and never needs the home's. Where
  * devices find a home is read as strictly, so a Windows home's
  * `addsByAddress` (`device-adds-by-address`) is left out the same way, and
- * so are a device's `updateWork` (`work-update-saving`) and `updating`
- * (`computer-updating`) and `restarting` (`computer-restarting`) on the device list.
+ * so are a device's `updateWork` (`work-update-saving`), `updating`
+ * (`computer-updating`), `restarting` (`computer-restarting`) and
+ * `systemPackage` (`system-package-hello`) on the device list.
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {
   if (unread.length === 0 || !value || typeof value !== "object") return value;

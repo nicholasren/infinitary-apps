@@ -729,9 +729,10 @@ export const remoteLoginWords = {
     `To install the Ubuntu package on ${deviceLabel(device)}, enter the address you use for Remote Login there.`,
   packageUpdateThere: (device: Named) =>
     `If Remote Login is not available, update Infinitary on ${deviceLabel(device)} and restart it there. You do not need to add it again.`,
+  /** A Linux computer on its system package, which the update order cannot replace: the package route and its password. */
   packageCopyMissing: (name: string): [string, string] => [
-    `${name} has no copy of Infinitary to replace over this connection.`,
-    "Update Infinitary on that computer, or open Devices on the computer where your first mate lives.",
+    m.devicesPackageOnly({ device: name }),
+    m.devicesPackageOnlyUpdate(),
   ],
 
   stillOnVersion: (device: Named, app?: string) =>

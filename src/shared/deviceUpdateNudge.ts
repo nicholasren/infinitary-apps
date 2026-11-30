@@ -31,6 +31,8 @@ export type DeviceUpdateNudgeFacts = {
   onThisMac?: boolean | undefined;
   remoteLogin?: string | undefined;
   system?: DeviceSystem | undefined;
+  /** It runs its Linux system package, which only the package route over Remote Login updates (`DeviceView.systemPackage`). */
+  systemPackage?: boolean | undefined;
   other: DeviceOtherVersion;
   /** This computer's Firstmate version. */
   homeApp?: string | undefined;
@@ -84,13 +86,14 @@ export function deviceUpdateActionId(action: string, gap: string): string {
  * older version, with no card to click (docs/devices.md, "Updating by
  * itself"): every computer but a Windows PC, which a newer Infinitary
  * installed there updates, and one too old to take the update order, which
- * a new command run there updates. A password asked there, or an update that
- * did not go through, puts the card up instead.
+ * a new command run there updates, and one on its system package, which
+ * only the package route updates, with that account's password. A password
+ * asked there, or an update that did not go through, puts the card up instead.
  */
 export function deviceUpdatesItself(
-  facts: Pick<DeviceUpdateNudgeFacts, "system" | "other">,
+  facts: Pick<DeviceUpdateNudgeFacts, "system" | "systemPackage" | "other">,
 ): boolean {
-  return !installedThere(facts) && facts.other.updateBy !== "command";
+  return !installedThere(facts) && facts.other.updateBy !== "command" && !facts.systemPackage;
 }
 
 function versionWords(app: string): string {
@@ -133,6 +136,7 @@ function how(facts: DeviceUpdateNudgeFacts): string {
     return facts.system === "linux"
       ? `Update it gets ${HERE.this}'s version of Infinitary there over Remote Login, with your own SSH key, and starts it again. ${stops}`
       : `${remoteLoginWords.updateDownloadOffer()} ${stops}`;
+  if (facts.systemPackage) return `${m.devicesPackageOnlyCard()} ${stops}`;
   if (facts.other.downloads) return `${remoteLoginWords.updateConnectionDownloadOffer()} ${stops}`;
   return `Update it sends ${HERE.this}'s Infinitary to it over your network, and it starts again. ${stops}`;
 }
