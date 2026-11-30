@@ -321,7 +321,7 @@ Each picture is a thumbnail about 60px tall at the small radius, read once its r
 A picture that finishes reading while the viewer is open joins its pages in the order sent, and the viewer stays on the picture it shows.
 A picture whose copy reads `gone` or `changed` draws a dashed tile with its name and "Its saved copy is gone", never an error; a read that failed leaves the thumbnail unread, read again the next time its row comes into view, and on the phone also when the computer comes back in reach.
 The Mac keeps the pictures it has read for the window's life, up to about 48 MB, dropping the least recently shown first; a row out of view lets its pictures go, unless its viewer is open, and draws them again from those reads when it comes back.
-The phone keeps each row's pictures at the tile's size only, and reads the full pictures while their viewer is open.
+The phone keeps each row's pictures fitted within the tile only, and reads the full pictures while their viewer is open, the pressed one first; until one is read, or if its read fails, its page shows the thumbnail, and one the computer says is gone says so under it there and draws gone in the row once the viewer closes.
 The line's own words show without the line the record keeps to name its pictures (`[attached 2 pictures]`), and a line that sent only pictures shows "A picture" where one line has room, such as the strip; the conversation shows such a message as its rows alone, on the Mac and the phone.
 A past card whose home kept no link to its pictures (`carried.sent` absent) names them as before.
 
