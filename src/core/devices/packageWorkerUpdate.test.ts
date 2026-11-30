@@ -9,6 +9,7 @@ import { deferred } from "../../../tests/helpers/deferred";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import * as platform from "../platform";
+import { RemoteLoginRefusedError } from "./remoteLogin";
 import { saveThereFor } from "./saveThere";
 
 /**
@@ -178,10 +179,16 @@ describe("a computer brought to this Mac's version while its work is saved", () 
   });
 
   // The save there runs as the home runs it (`saveThereFor`); only its first
-  // ask is held, standing in for an older connection that drops mid-save.
-  it.each(["connection", "package"] as const)(
-    "ends its save, asking nothing again, once a dropped connection comes back on this Mac's version, on the %s route",
-    async (route) => {
+  // ask is held, standing in for an older connection that drops mid-save or
+  // answers it with an error once a newer one is in.
+  it.each([
+    ["connection", "drop"],
+    ["package", "drop"],
+    ["connection", "error"],
+    ["package", "error"],
+  ] as const)(
+    "ends its save, asking nothing again and refusing nothing, once the computer runs this Mac's version, on the %s route after an older save's %s",
+    async (route, ending) => {
       const asked: string[] = [];
       const dropped = deferred<never>();
       const installs: string[] = [];
@@ -217,9 +224,10 @@ describe("a computer brought to this Mac's version while its work is saved", () 
       await expect.poll(() => asked).toEqual([WORK_SAVE_ORDER]);
       await old.stop();
       await expect.poll(() => at.work.inReach(at.deviceId)).toBe(false);
-      dropped.reject(new DeviceOutOfReachError());
+      if (ending === "drop") dropped.reject(new DeviceOutOfReachError());
       const updated = at.start({ appVersion: HOME_APP, system: LINUX });
       await expect.poll(() => updated.state().contact).toBe("in-reach");
+      if (ending === "error") dropped.reject(new Error("The older connection's save failed."));
 
       expect(await updating).toMatchObject({ id: at.deviceId, inReach: true });
       expect(asked).toEqual([WORK_SAVE_ORDER]);
@@ -342,6 +350,31 @@ describe("a joined Linux computer answering its package route's question", () =>
     });
     expect(installs).toEqual([]);
     expect(at.crew).toEqual([]);
+  });
+
+  it("finishes as updated, opening no address form, when its install fails after it already runs this Mac's version", async () => {
+    const lines = ["The install there failed.", "Try again later."] as const;
+    const reached = deferred<void>();
+    const at = await world({
+      fromAnotherMac: true,
+      updateByAddress: async () => {
+        // The install there fails once its newer run is already in.
+        await reached.promise;
+        throw new RemoteLoginRefusedError("failed", lines);
+      },
+    });
+    const old = at.start({ appVersion: "0.1.20", system: LINUX });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId, { address: ADDRESS });
+    await old.stop();
+    const updated = at.start({ appVersion: HOME_APP, system: LINUX });
+    await expect.poll(() => updated.state().contact).toBe("in-reach");
+    reached.resolve();
+
+    expect(await updating).toMatchObject({ id: at.deviceId, inReach: true });
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+    );
   });
 
   it("installs nothing once it is brought there while its work is saved", async () => {

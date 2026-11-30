@@ -213,13 +213,64 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(lookup).toHaveBeenCalledTimes(2);
     expect(sendingSince(heardNow)).toEqual([]);
     expect(staged()).toBe(false);
-    // Brought there while its package was sent: it installs nothing, and
-    // the package sent there is deleted from its cache.
+    // Brought there while its package was sent: it installs nothing, and its
+    // end waits for no cleanup; the staged package is deleted after, and a
+    // folder the cleanup could not remove is logged.
+    const held = join(record, "rmdir-held");
+    const release = join(record, "rmdir-release");
+    writeFileSync(
+      join(there.bin, "rmdir"),
+      `#!/bin/sh\ntouch ${shellWord(held)}\nwhile [ ! -e ${shellWord(release)} ]; do sleep 0.05; done\nexit 1\n`,
+      { mode: 0o755 },
+    );
+    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(staged) }),
     ).rejects.toBe(caughtUp);
     expect(readdirSync(record)).not.toContain("installed.deb");
+    expect(existsSync(release)).toBe(false);
+    await expect.poll(() => existsSync(held)).toBe(true);
+    const left = readdirSync(cache).filter((name) => name.startsWith("firstmate-"));
+    expect(left.flatMap((name) => readdirSync(join(cache, name)))).toEqual([]);
+    expect(warned).not.toHaveBeenCalled();
+    writeFileSync(release, "");
+    await expect
+      .poll(() => warned.mock.calls.map((call) => String(call[0])))
+      .toContain(`[devices] could not delete the package sent to ${deviceLabel(named)}.`);
+    warned.mockRestore();
+    rmSync(join(there.bin, "rmdir"));
+    for (const name of left) rmSync(join(cache, name), { recursive: true });
+    // Brought there once sudo refused its password: nothing was installed,
+    // so no wrong password is said or asked again, and its package is deleted.
+    const sudo = readFileSync(there.sudo);
+    const rejected = join(record, "sudo-rejected");
+    writeFileSync(
+      there.sudo,
+      [
+        "#!/bin/sh",
+        'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
+        `read -r _; touch ${shellWord(rejected)}; echo "Sorry, try again." >&2; exit 1`,
+        "",
+      ].join("\n"),
+    );
+    const question = await at.remote.update(grant.deviceId, {
+      ...confirmed,
+      stillNeeded: caughtUpOnce(() => existsSync(rejected)),
+    });
+    expect(question).toMatchObject({ asks: "password", for: "update" });
+    heardNow = at.said.length;
+    await expect(
+      at.remote.update(grant.deviceId, {
+        ...confirmed,
+        password: "not-the-password",
+        stillNeeded: caughtUpOnce(() => existsSync(rejected)),
+      }),
+    ).rejects.toBe(caughtUp);
+    expect(existsSync(rejected)).toBe(true);
+    expect(refusedSince(heardNow)).toEqual([]);
     await expect.poll(staged).toBe(false);
+    writeFileSync(there.sudo, sudo);
     // Brought there once its installer ran: what the installer answered is said.
     const aptGet = readFileSync(join(there.bin, "apt-get"));
     writeFileSync(
@@ -241,7 +292,6 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     await expect(
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: installed }),
     ).rejects.toBe(caughtUp);
-    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
     expect(at.said.slice(heardNow).map((event) => event.text)).toEqual(
       expect.arrayContaining(remoteLoginWords.afterLogout(named, "builder")),
     );
@@ -249,7 +299,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     writeFileSync(join(there.bin, "loginctl"), loginctl);
     rmSync(join(record, "installed.deb"));
     expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
-    expect(installedWhenSaved).toEqual([false, false, false, false, false, false]);
+    expect(installedWhenSaved).toEqual([false, false, false, false, false, false, false]);
     expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
     expect(readFileSync(join(record, "started"), "utf8")).toContain("work update --from-home");
     expect(joined.read()?.grant).toEqual(grant);

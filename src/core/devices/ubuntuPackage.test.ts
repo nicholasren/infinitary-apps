@@ -1,6 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -189,5 +197,12 @@ describe("deleting a package whose install did not go ahead", () => {
     expect(discard(cache, join(cache, "firstmate-AbC123", "infinitary.deb")).status).not.toBe(0);
     expect(existsSync(join(cache, "firstmate-AbC123", "infinitary.deb"))).toBe(false);
     expect(readFileSync(join(cache, "firstmate-AbC123", "notes"), "utf8")).toBe("kept");
+
+    // A link put in a staging folder's place is not followed.
+    const elsewhere = scratchDir("infinitary-discard-elsewhere-");
+    writeFileSync(join(elsewhere, "infinitary.deb"), "another installer");
+    symlinkSync(elsewhere, join(cache, "firstmate-Link99"));
+    expect(discard(cache, join(cache, "firstmate-Link99", "infinitary.deb")).status).toBe(2);
+    expect(readFileSync(join(elsewhere, "infinitary.deb"), "utf8")).toBe("another installer");
   });
 });

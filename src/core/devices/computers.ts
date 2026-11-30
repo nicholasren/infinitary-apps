@@ -140,8 +140,8 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
    * The computer's crew pauses for its update (`CrewUpdates.pauseForUpdate`;
    * docs/devices.md, "Saving work before an update"), resolving `saved`
    * once each running turn there stopped and telling `waiting` meanwhile
-   * which tasks' turns it waits for; `withdrawn` once `signal` aborts first
-   * (Update later) or `caughtUp` reads true. `resumeTasks` carries it on
+   * which tasks' turns it waits for, or once `caughtUp` reads true; `withdrawn`
+   * once `signal` aborts first (Update later). `resumeTasks` carries it on
    * once the update is over, whatever came of it.
    */
   pauseTasks?: (
@@ -520,12 +520,9 @@ export class Computers {
     if (device.remoteLogin || options?.address) {
       const update = this.options.updateOverRemoteLogin;
       if (!update) throw new Error(`${deviceLabel(device)} cannot be reached over Remote Login.`);
-      // Its crew pauses only once the update goes ahead there, past every
-      // refusal and the password question; a save that lost the computer
-      // refuses the update as out of reach there.
-      // A joined computer brought to this Mac's version meanwhile, as by
-      // hand there, is left alone from then on: its save ends, and nothing
-      // is installed or restarted there.
+      // Its crew pauses only once the update goes ahead, past every refusal and the
+      // password question; a lost save refuses it. A joined computer brought to this
+      // Mac's version meanwhile is left alone: its save ends, nothing is installed there.
       const oneTime = !device.remoteLogin && options?.address !== undefined;
       const caughtUp = () => oneTime && this.runsThisVersion(device);
       if (caughtUp()) return this.ranThisVersion(device);
@@ -547,6 +544,9 @@ export class Computers {
         try {
           updated = await update(deviceId, { ...options, pause, stillNeeded });
         } catch (caught) {
+          // What an install there said stays said; its address and password need no retry now.
+          if (caught instanceof RemoteLoginRefusedError && caughtUp())
+            return this.ranThisVersion(device);
           if (!(caught instanceof UpdateLetGo)) throw caught;
           if (caught.caughtUp) return this.ranThisVersion(device);
           this.sayLetGo(device);
@@ -630,6 +630,7 @@ export class Computers {
       return outcome === "saved" || outcome === "timed-out";
     } catch (caught) {
       console.warn(`[devices] could not save the work on ${deviceLabel(device)}:`, caught);
+      if (caughtUp?.()) return true;
       if (lost) return lost();
       throw caught;
     } finally {

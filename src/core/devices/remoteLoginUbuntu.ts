@@ -158,14 +158,16 @@ export class RemoteLoginUbuntu {
     const sent = await this.sendDeb(at.address, build, at);
     if (sent === "stopped") return at.step.stopped(at.name, "timeout");
     if (sent === "failed") return at.step.refuse("failed", { name: at.name });
-    try {
-      at.beforeRunning?.();
-    } catch (caught) {
-      // Deleted beside the update's end, which nothing there waits on.
-      void this.discardDeb(at.address, sent, at.name);
-      throw caught;
-    }
-    at.step.installing?.();
+    const stillNeeded = () => {
+      try {
+        at.beforeRunning?.();
+      } catch (caught) {
+        // Deleted beside the update's end, which nothing there waits on.
+        void this.discardDeb(at.address, sent, at.name);
+        throw caught;
+      }
+    };
+    stillNeeded();
     at.step.say(
       at.stage === "updating" ? "updating" : at.stage,
       remoteLoginWords.installing(at.name),
@@ -178,6 +180,8 @@ export class RemoteLoginUbuntu {
       need === "ask" ? at.secret : null,
     );
     if (outcome === "wrong") {
+      // sudo refused it, so nothing was installed: no password is asked again of one caught up.
+      stillNeeded();
       at.step.warn("password-wrong");
       return {
         asks: "password",
@@ -188,6 +192,7 @@ export class RemoteLoginUbuntu {
         ...(at.deviceId ? { deviceId: at.deviceId } : {}),
       };
     }
+    at.step.installing?.();
     if (outcome === "mismatch") return at.step.refuse("build-unverified", { name: at.name });
     // Stopped while the installer ran: it may already have installed it.
     if (outcome === "stopped")
