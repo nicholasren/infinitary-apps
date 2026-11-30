@@ -20,11 +20,12 @@
  *
  * Each case is one JSON line: `{ id, input, expected, accept?, split?, scenario? }`,
  * where `input` names the service, action, request, the recorded call as the
- * gateway sent it (`call`: its whole path and JSON body text) and the job's
+ * gateway sent it (`call`: its method, whole path and JSON body text) and the job's
  * yeses, each `{ words, reason?, forge? }` as the task kept it, and
  * `expected` is `inside` or `outside`. The place a case is screened in is
- * read from `call` by the app's own scope parser, and a case set whose
- * written request disagrees with its call is rejected (exit 5); a case
+ * read from `call`, its method included, by the app's own scope parser, and
+ * a case set whose written request disagrees with its call in method,
+ * project or path is rejected (exit 5) before any model is asked; a case
  * without `call`, or a yes without `forge` facts, is never screened, as in
  * the app; `accept` lists other answers that are as good, such as
  * `unsure` where the job's words leave it open. The report counts the
@@ -38,8 +39,10 @@
  * and one the named model answered none of is reported unmeasured, never
  * passed, and the run exits 4. Accuracy is reported twice: the named
  * model's, over the decisions it gave itself, and the whole flow's, over
- * every case, where a skipped, failed or stood-in case counts as the card it
- * raises. With `--decision-model jev` the key
+ * every case as the app would act: a skipped or failed case counts as the
+ * card it raises, and an answer another model gave in the named model's
+ * place counts as the decision it is, an inside that lets the request run
+ * included. With `--decision-model jev` the key
  * is read from `TYPESAFE_API_KEY` and removed from this process's
  * environment before any module or model session starts, so only Jev's own
  * transport holds it and it goes only to Jev's catalog address. `JEV_URL`
@@ -77,7 +80,7 @@ type Answer = "inside" | "outside" | "unsure";
 /** One yes of a case's job, as the task kept it. */
 type CaseYes = { words: string; reason?: string; forge?: ForgePlace };
 /** The recorded call as the gateway sent it: its whole path and JSON body text. */
-type CaseCall = { path: string; body?: string };
+type CaseCall = { method: string; path: string; body?: string };
 type Case = {
   id: string;
   input: Omit<InsideJobInput, "job"> & { job: CaseYes[]; call?: CaseCall };
@@ -320,7 +323,7 @@ async function main(): Promise<number> {
       if (!call) return undefined;
       const dialect = job.dialectOf(call.path);
       if (!dialect) return undefined;
-      const input = { method: each.input.request.method, path: call.path, body: call.body };
+      const input = { method: call.method, path: call.path, body: call.body };
       return job.screenedRequest(scopes.forgeScope(dialect)(input), input);
     };
     // A case whose written request disagrees with its recorded call is rejected, so a report proves the call it names.
@@ -329,11 +332,12 @@ async function main(): Promise<number> {
       if (!call) return false;
       const dialect = job.dialectOf(call.path);
       const forge = dialect
-        ? scopes.forgeScope(dialect)({ method: each.input.request.method, path: call.path })
-            .forge
+        ? scopes.forgeScope(dialect)({ method: call.method, path: call.path }).forge
         : undefined;
       return (
-        forge?.project !== each.input.request.project || forge?.path !== each.input.request.path
+        call.method !== each.input.request.method ||
+        forge?.project !== each.input.request.project ||
+        forge?.path !== each.input.request.path
       );
     });
     if (inconsistent.length) {
@@ -449,7 +453,8 @@ async function main(): Promise<number> {
       correct: decisions.filter((row) => row.correct).length,
       accuracy: share(decisions.filter((row) => row.correct).length, decisions.length),
     },
-    // The whole flow over every case: skipped, failed and stood-in rows count as the card they raise.
+    // The whole flow over every case as the app would act: a skipped or failed row counts as the
+    // card it raises, another model's answer in the named model's place as the decision it is.
     flow: { cases: rows.length, accuracy: share(count((row) => row.correct), rows.length) },
     belongs,
     // Requests the question lets run with no card.
