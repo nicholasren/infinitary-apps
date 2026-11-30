@@ -35,6 +35,9 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/InfinitaryApp.swift",
     "ios/Infinitary/InfinitaryApp/MessageComposer.swift",
     "ios/Infinitary/InfinitaryApp/PhoneConversationSheet.swift",
+    // The rows under the captain's words in the conversation every part's strip opens, and on its cards.
+    "ios/Infinitary/InfinitaryApp/PhoneSentRows.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneSent.swift",
     // The conversation's rounds every part's strip reads (ReadOnlySession.swift).
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneConversation.swift",
     // Which newest message the revert icon and Edit may name on every part's strip (MessageComposer.swift).
