@@ -391,5 +391,115 @@
       ],
       "more": false
     }
+  },
+  "sent": {
+    "lastTurn": {
+      "askId": "ask-paste",
+      "sentAt": 1795454250000,
+      "you": "why is the build slow?\n\n12:00:07 build: transformed page0.tsx in 40 ms\n12:01:07 build: transformed page1.tsx in 41 ms\n12:02:07 build: transformed page2.tsx in 42 ms\n12:03:07 build: transformed page3.tsx in 43 ms\n12:04:07 build: transformed page4.tsx in 44 ms\n12:05:07 build: transformed page5.tsx in 45 ms\n12:06:07 build: transformed page6.tsx in 46 ms\n12:07:07 build: transformed page7.tsx in 47 ms\n12:08:07 build: transformed page8.tsx in 48 ms\n12:09:07 build: transformed page9.tsx in 49 ms\n12:10:07 build: transformed page10.tsx in 50 ms\n12:11:07 build: transformed page11.tsx in 51 ms\n12:12:07 build: transformed page12.tsx in 52 ms\n12:13:07 build: transformed page13.tsx in 53 ms\n12:14:07 build: transformed page14.tsx in 54 ms\n12:15:07 build: transformed page15.tsx in 55 ms\n12:16:07 build: transformed page16.tsx in 56 ms\n12:17:07 build: transformed page17.tsx in 57 ms\n12:18:07 build: transformed page18.tsx in 58 ms\n12:19:07 build: transformed page19.tsx in 59 ms\n12:20:07 build: transformed page20.tsx in 60 ms\n12:21:07 build: transformed page21.tsx in 61 ms\n12:22:07 build: transformed page22.tsx in 62 ms\n12:23:07 build: transformed page23.tsx in 63 ms\n12:24:07 build: transformed page24.tsx in 64 ms\n12:25:07 build: transformed page25.tsx in 65 ms\n12:26:07 build: transformed page26.tsx in 66 ms\n12:27:07 build: transformed page27.tsx in 67 ms\n12:28:07 build: transformed page28.tsx in 68 ms\n12:29:07 build: transformed page29.tsx in 69 ms\n12:30:07 build: transformed page30.tsx in 70 ms\n12:31:07 build: transformed page31.tsx in 71 ms\n12:32:07 build: transformed page32.tsx in 72 ms\n12:33:07 build: transformed page33.tsx in 73 ms\n12:34:07 build: transformed page34.tsx in 74 ms\n12:35:07 build: transformed page35.tsx in 75 ms\n12:36:07 build: transformed page36.tsx in 76 ms\n12:37:07 build: transformed page37.tsx in 77 ms\n12:38:07 build: transformed page38.tsx in 78 ms\n12:39:07 build: transformed page39.tsx in 79 ms\n12:40:07 build: transformed page40.tsx in 80 ms\n12:41:07 build: transformed page41.tsx in\n[truncated 869 more characters; full text: /kept/overflow/pasted-text-00000001.txt]\n[First mate: only the part above reached you. If the ask needs the rest, start a crewmate from this message; it gets the whole file. Do not ask for the text again.]\n\n[attached file: vite.config.ts]\nexport default {};\n[truncated 0 more characters; full text: /kept/overflow/pasted-text-00000002.txt]",
+      "files": [
+        {
+          "name": "pasted-text.txt",
+          "bytes": 2869,
+          "pasted": true
+        },
+        {
+          "name": "vite.config.ts",
+          "bytes": 19
+        }
+      ],
+      "words": "why is the build slow?",
+      "reply": null,
+      "previous": null
+    },
+    "strip": {
+      "rounds": [
+        {
+          "id": "a:0000000000000000001",
+          "at": 1795454250000,
+          "kind": "message",
+          "you": "why is the build slow?\n\n12:00:07 build: transformed page0.tsx in 40 ms\n12:01:07 build: transformed page1.tsx in 41 ms\n12:02:07 build: transformed page2.tsx in 42 ms\n12:03:07 build: transformed page3.tsx in 43 ms\n12:04:07 build: transformed page4.tsx in 44 ms\n12:05:07 build: transformed page5.tsx in 45 ms\n12:06:07 build: transformed page6.tsx in 46 ms\n12:07:07 build: transformed page7.tsx in 47 ms\n12:08:07 build: transformed page8.tsx in 48 ms\n12:09:07 build: transformed page9.tsx in 49 ms\n12:10:07 build: transformed page10.tsx in 50 ms\n12:11:07 build: transformed page11.tsx in 51 ms\n12:12:07 build: transformed page12.tsx in 52 ms\n12:13:07 build: transformed page13.tsx in 53 ms\n12:14:07 build: transformed page14.tsx in 54 ms\n12:15:07 build: transformed page15.tsx in 55 ms\n12:16:07 build: transformed page16.tsx in 56 ms\n12:17:07 build: transformed page17.tsx in 57 ms\n12:18:07 build: transformed page18.tsx in 58 ms\n12:19:07 build: transformed page19.tsx in 59 ms\n12:20:07 build: transformed page20.tsx in 60 ms\n12:21:07 build: transformed page21.tsx in 61 ms\n12:22:07 build: transformed page22.tsx in 62 ms\n12:23:07 build: transformed page23.tsx in 63 ms\n12:24:07 build: transformed page24.tsx in 64 ms\n12:25:07 build: transformed page25.tsx in 65 ms\n12:26:07 build: transformed page26.tsx in 66 ms\n12:27:07 build: transformed page27.tsx in 67 ms\n12:28:07 build: transformed page28.tsx in 68 ms\n12:29:07 build: transformed page29.tsx in 69 ms\n12:30:07 build: transformed page30.tsx in 70 ms\n12:31:07 build: transformed page31.tsx in 71 ms\n12:32:07 build: transformed page32.tsx in 72 ms\n12:33:07 build: transformed page33.tsx in 73 ms\n12:34:07 build: transformed page34.tsx in 74 ms\n12:35:07 build: transformed page35.tsx in 75 ms\n12:36:07 build: transformed page36.tsx in 76 ms\n12:37:07 build: transformed page37.tsx in 77 ms\n12:38:07 build: transformed page38.tsx in 78 ms\n12:39:07 build: transformed page39.tsx in 79 ms\n12:40:07 build: transformed page40.tsx in 80 ms\n12:41:07 build: transformed page41.tsx in\n[truncated 869 more characters; full text: /kept/overflow/pasted-text-00000001.txt]\n[First mate: only the part above reached you. If the ask needs the rest, start a crewmate from this message; it gets the whole file. Do not ask for the text again.]\n\n[attached file: vite.config.ts]\nexport default {};\n[truncated 0 more characters; full text: /kept/overflow/pasted-text-00000002.txt]",
+          "reply": null,
+          "files": [
+            {
+              "name": "pasted-text.txt",
+              "bytes": 2869,
+              "pasted": true
+            },
+            {
+              "name": "vite.config.ts",
+              "bytes": 19
+            }
+          ],
+          "words": "why is the build slow?"
+        },
+        {
+          "id": "m:0000000000000000002",
+          "at": 1795454190000,
+          "kind": "reply",
+          "card": {
+            "id": "layout",
+            "title": "Which layout reads best?",
+            "presentation": "note"
+          },
+          "you": "here is the build log\n\n12:00:07 build: transformed page0.tsx in 40 ms\n12:01:07 build: transformed page1.tsx in 41 ms\n12:02:07 build: transformed page2.tsx in 42 ms\n12:03:07 build: transformed page3.tsx in 43 ms\n12:04:07 build: transformed page4.tsx in 44 ms\n12:05:07 build: transformed page5.tsx in 45 ms\n12:06:07 build: transformed page6.tsx in 46 ms\n12:07:07 build: transformed page7.tsx in 47 ms\n12:08:07 build: transformed page8.tsx in 48 ms\n12:09:07 build: transformed page9.tsx in 49 ms\n12:10:07 build: transformed page10.tsx in 50 ms\n12:11:07 build: transformed page11.tsx in 51 ms\n12:12:07 build: transformed page12.tsx in 52 ms\n12:13:07 build: transformed page13.tsx in 53 ms\n12:14:07 build: transformed page14.tsx in 54 ms\n12:15:07 build: transformed page15.tsx in 55 ms\n12:16:07 build: transformed page16.tsx in 56 ms\n12:17:07 build: transformed page17.tsx in 57 ms\n12:18:07 build: transformed page18.tsx in 58 ms\n12:19:07 build: transformed page19.tsx in 59 ms\n12:20:07 build: transformed page20.tsx in 60 ms\n12:21:07 build: transformed page21.tsx in 61 ms\n12:22:07 build: transformed page22.tsx in 62 ms\n12:23:07 build: transformed page23.tsx in 63 ms\n12:24:07 build: transformed page24.tsx in 64 ms\n12:25:07 build: transformed page25.tsx in 65 ms\n12:26:07 build: transformed page26.tsx in 66 ms\n12:27:07 build: transformed page27.tsx in 67 ms\n12:28:07 build: transformed page28.tsx in 68 ms\n12:29:07 build: transformed page29.tsx in 69 ms\n12:30:07 build: transformed page30.tsx in 70 ms\n12:31:07 build: transformed page31.tsx in 71 ms\n12:32:07 build: transformed page32.tsx in 72 ms\n12:33:07 build: transformed page33.tsx in 73 ms\n12:34:07 build: transformed page34.tsx in 74 ms\n12:35:07 build: transformed page35.tsx in 75 ms\n12:36:07 build: transformed page36.tsx in 76 ms\n12:37:07 build: transformed page37.tsx in 77 ms\n12:38:07 build: transformed page38.tsx in 78 ms\n12:39:07 build: transformed page39.tsx in 79 ms\n12:40:07 build: transformed page40.tsx in 80 ms\n12:41:07 build: transformed page41.tsx in\n[truncated 869 more characters; full text: /kept/overflow/pasted-text-00000003.txt]\n[First mate: only the part above reached you. If the ask needs the rest, start a crewmate from this message; it gets the whole file. Do not ask for the text again.]",
+          "answer": null,
+          "files": [
+            {
+              "name": "pasted-text.txt",
+              "bytes": 2869,
+              "pasted": true
+            }
+          ],
+          "words": "here is the build log"
+        }
+      ],
+      "more": true
+    },
+    "thread": [
+      {
+        "id": 1,
+        "cardId": "layout",
+        "who": "captain",
+        "text": "like this one\n[attached 2 pictures]",
+        "at": 1795454130000,
+        "sent": {
+          "owner": {
+            "kind": "card-message",
+            "id": 1
+          },
+          "pictures": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "name": "IMG_2041.png",
+              "mimeType": "image/png",
+              "bytes": 68
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000011",
+              "name": "png",
+              "mimeType": "image/png",
+              "bytes": 68
+            }
+          ]
+        },
+        "words": "like this one"
+      },
+      {
+        "id": 2,
+        "cardId": "layout",
+        "who": "captain",
+        "text": "here is the build log\n\n12:00:07 build: transformed page0.tsx in 40 ms\n12:01:07 build: transformed page1.tsx in 41 ms\n12:02:07 build: transformed page2.tsx in 42 ms\n12:03:07 build: transformed page3.tsx in 43 ms\n12:04:07 build: transformed page4.tsx in 44 ms\n12:05:07 build: transformed page5.tsx in 45 ms\n12:06:07 build: transformed page6.tsx in 46 ms\n12:07:07 build: transformed page7.tsx in 47 ms\n12:08:07 build: transformed page8.tsx in 48 ms\n12:09:07 build: transformed page9.tsx in 49 ms\n12:10:07 build: transformed page10.tsx in 50 ms\n12:11:07 build: transformed page11.tsx in 51 ms\n12:12:07 build: transformed page12.tsx in 52 ms\n12:13:07 build: transformed page13.tsx in 53 ms\n12:14:07 build: transformed page14.tsx in 54 ms\n12:15:07 build: transformed page15.tsx in 55 ms\n12:16:07 build: transformed page16.tsx in 56 ms\n12:17:07 build: transformed page17.tsx in 57 ms\n12:18:07 build: transformed page18.tsx in 58 ms\n12:19:07 build: transformed page19.tsx in 59 ms\n12:20:07 build: transformed page20.tsx in 60 ms\n12:21:07 build: transformed page21.tsx in 61 ms\n12:22:07 build: transformed page22.tsx in 62 ms\n12:23:07 build: transformed page23.tsx in 63 ms\n12:24:07 build: transformed page24.tsx in 64 ms\n12:25:07 build: transformed page25.tsx in 65 ms\n12:26:07 build: transformed page26.tsx in 66 ms\n12:27:07 build: transformed page27.tsx in 67 ms\n12:28:07 build: transformed page28.tsx in 68 ms\n12:29:07 build: transformed page29.tsx in 69 ms\n12:30:07 build: transformed page30.tsx in 70 ms\n12:31:07 build: transformed page31.tsx in 71 ms\n12:32:07 build: transformed page32.tsx in 72 ms\n12:33:07 build: transformed page33.tsx in 73 ms\n12:34:07 build: transformed page34.tsx in 74 ms\n12:35:07 build: transformed page35.tsx in 75 ms\n12:36:07 build: transformed page36.tsx in 76 ms\n12:37:07 build: transformed page37.tsx in 77 ms\n12:38:07 build: transformed page38.tsx in 78 ms\n12:39:07 build: transformed page39.tsx in 79 ms\n12:40:07 build: transformed page40.tsx in 80 ms\n12:41:07 build: transformed page41.tsx in\n[truncated 869 more characters; full text: /kept/overflow/pasted-text-00000003.txt]\n[First mate: only the part above reached you. If the ask needs the rest, start a crewmate from this message; it gets the whole file. Do not ask for the text again.]",
+        "at": 1795454190000,
+        "words": "here is the build log",
+        "files": [
+          {
+            "name": "pasted-text.txt",
+            "bytes": 2869,
+            "pasted": true
+          }
+        ]
+      }
+    ]
   }
 }
