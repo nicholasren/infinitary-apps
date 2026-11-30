@@ -123,11 +123,16 @@ extension PhoneJourney {
         // The tide table, two pieces, arrives whole and opens; its close button takes it back to its row.
         tapOnPhone(tides.buttons["card-file-open"])
         XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
-        // Its close shows while the viewer still slides in over the card: the picture waits for its title, the file's
-        // name, to stand still.
-        let tideTitle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "tide-table")).firstMatch
-        XCTAssertTrue(tideTitle.waitForPresence(timeout: 20), app.debugDescription)
-        waitForSteadyTarget(tideTitle)
+        // Its close shows while the viewer still slides in and before Quick Look draws the table, which shows "Loading"
+        // first: the picture waits for the table's first reading (`tideTable`, tests/helpers/phoneCardFiles.ts) to be
+        // drawn and stand still.
+        // Drawn as a table its cells are labelled texts; drawn as plain text, the reading is in a text view's value.
+        let firstReading = "2026-01-01T00:00"
+        let cell = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", firstReading)).firstMatch
+        let text = app.textViews.matching(NSPredicate(format: "value CONTAINS %@", firstReading)).firstMatch
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in cell.exists || text.exists }, object: nil, timeout: 60),
+                       .completed, "The viewer does not show the tide table's rows\n\(app.debugDescription)")
+        waitForSteadyTarget(cell.exists ? cell : text)
         picture("card-file-tide-table")
         // The viewer opens over an error page too: the copy the viewer holds must be the whole table, by its sha256.
         let tideCopy = try await copyDigests().first { $0.key.hasSuffix("/tide-table.csv") }
