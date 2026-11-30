@@ -664,8 +664,12 @@ export class TaskTurns {
         ...(input.actor === "captain" && input.files?.length
           ? {
               files: input.files,
+              // Scrubbed and redacted as the steer's text is, so it keeps nothing that text drops.
               typed: redactObserveText(
-                input.words ? input.text.slice(input.words.from, input.words.to).trim() : "",
+                withoutOutsideWords(
+                  input.words ? input.text.slice(input.words.from, input.words.to).trim() : "",
+                  at,
+                ),
               ),
             }
           : {}),
