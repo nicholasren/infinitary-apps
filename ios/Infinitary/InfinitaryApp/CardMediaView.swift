@@ -10,7 +10,7 @@ struct CardMediaView: View {
     /// The viewer's own title in place of the picture's kind, as for the pictures the captain sent.
     var title: String? = nil
     /// The picture shown changed, by its place in the presentation's pictures; a caller that pages a growing list keeps
-    /// its place.
+    /// the picture it names and gives its new place as the presentation's index.
     var onIndex: ((Int) -> Void)? = nil
     @State private var index = 0
     @State private var recording: MemoryCardRecording?
@@ -73,6 +73,9 @@ struct CardMediaView: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(PhoneMessages.phoneCommonDone()) { dismiss() } } }
         }.onAppear { index = Int(presentation["index"].numeric ?? 0); playGif = presentation["play"].flag }
         .onChange(of: index) { _, now in onIndex?(now) }
+        // A caller that pages a growing list moves the index when a page joins before the one shown, so the same
+        // picture stays on screen; a card's presentation never moves it.
+        .onChange(of: presentation["index"].numeric) { _, now in if let now { index = Int(now) } }
             .task { if presentation["type"].text == "demo" { await loadRecording() } }
     }
     private func loadRecording() async {
