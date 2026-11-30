@@ -16,7 +16,6 @@ import {
   validationRevision,
 } from "@shared/liveValidation";
 import { fencedListReminder } from "@shared/outsideData";
-import { formatDurationShort } from "@shared/quotaSignals";
 import { keptRecoveryWaySchema, workWaitSchema } from "@shared/recovery";
 import { deliveryFor } from "@shared/repos";
 import { type PlanItem, readPlanItems } from "@shared/taskPlan";
@@ -43,6 +42,7 @@ import { checkedOutHead } from "./checkedOutHead";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { type PersonalBriefFacts, renderFollowupBrief } from "./intentBrief";
+import { checkBackReceipt } from "./jobWakes";
 import { READER_DATA_LABEL, readerDataAnswer, readerDataLine } from "./readerData";
 import { implausibleReport } from "./reportPlausibility";
 import { carryPassedReview } from "./reviewCarry";
@@ -538,18 +538,10 @@ export class ReportIntake {
         `waits_on named ${review}, your task's own review, so no wait was recorded on it: a question its reviewer asks the captain is your task's wait on the captain, so declare waiting_on_captain naming that card.`,
       );
     if (declaration?.checkBack) {
-      const minutes = formatDurationShort(declaration.checkBack.minutes * 60_000);
-      // A check-back owns a wait only while a job runs (INF-1644 R1); with
-      // nothing running, a crewmate waiting for time starts a background
-      // sleep, which the app counts as its job and whose end wakes it (INF-2133).
       const running =
         this.options.hasRunningJobs?.(task.id) === true ||
         this.host.clientJobStart(task.id) !== undefined;
-      receipt.push(
-        running
-          ? `When this turn ends, the app wakes you in ${minutes} with your running job's facts, unless a turn starts before then.`
-          : `Nothing of yours is running, so this check-back alone wakes nothing and the task reads as stopped when this turn ends. To wait ${minutes} for time to pass, start a background sleep for that long before this turn ends: it counts as your running job, and its end wakes you.`,
-      );
+      receipt.push(checkBackReceipt(declaration.checkBack.minutes, running));
     }
     if (declaration?.needsFirstmate) {
       receipt.push(
@@ -676,7 +668,7 @@ export class ReportIntake {
     }
     if (declared?.checkBack && (wait || declared.finished)) {
       throw new Error(
-        "Report refused: check_back is for work of your own still running; pass it without waiting_on_captain or finished.",
+        "Report refused: check_back is your own next look at work you carry on; pass it without waiting_on_captain or finished.",
       );
     }
     const ask = declared?.needsFirstmate?.replace(/\s+/g, " ").trim();
@@ -968,14 +960,12 @@ function checkBackOf(
   if (!back) return undefined;
   if (!Number.isFinite(back.minutes) || back.minutes <= 0) {
     throw new Error(
-      "Report refused: check_back minutes must be a number above 0 - how long until you look at the job again.",
+      "Report refused: check_back minutes must be a number above 0 - how long until you look again.",
     );
   }
   const waitingFor = back.waitingFor.replace(/\s+/g, " ").trim();
   if (!waitingFor) {
-    throw new Error(
-      "Report refused: check_back needs waiting_for - what the running job is doing.",
-    );
+    throw new Error("Report refused: check_back needs waiting_for - what you wait for.");
   }
   return { minutes: back.minutes, waitingFor: cutText(waitingFor, 300) };
 }

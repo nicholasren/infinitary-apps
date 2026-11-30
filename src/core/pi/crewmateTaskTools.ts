@@ -328,7 +328,7 @@ export const REPORT_TOOL = crewmateTool({
         { minutes: Type.Number(), waiting_for: Type.String() },
         {
           description:
-            "Your job still runs as your turn ends: minutes until you look again, and what it does. The app wakes you then; to wait for time alone, start a background sleep.",
+            "Minutes until you look again, and what you wait for: a job of yours still running, or time alone. The app wakes you then; never start a background sleep to wait.",
         },
       ),
     ),

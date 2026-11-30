@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "check-back-wakes-a-timed-wait",
+      "reason": "A crewmate that waits for time is now woken by the app at the check-back it reported, instead of keeping a background sleep running; nothing on screen changes, and the memory this frees is what the note waiting-claude-client-lets-go already describes."
+    }
+  ]
+}

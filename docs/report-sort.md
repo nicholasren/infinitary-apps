@@ -213,16 +213,17 @@ Missing ownership or an end produces a stall fact rather than an accepted quiet 
 Two successive reports with the same owner, end and observation produce `repeated-wait`.
 The sorter reads only the current and previous normalized report entries through `TaskService.lastReportEntries`; it does not decode unrelated timeline events or older reports.
 A new observation ends that comparison; the host compares declared fields, never report prose.
-A check-back with no observable running job and no work-wait declaration produces `wait-without-owner`.
 Captain waits keep their existing card and gate semantics.
 A work wait that names its end takes no idle nudge unless a captain reply waits for the crewmate's answer (INF-2600, "The rungs" below): the ladder's first wake still goes to the first mate at its time, and the stall card still follows two ignored wakes.
 
 A stall is the first mate's only when nothing else owns the wait (F3, "if any watcher owns the wait, it is not a stall").
 Row 4r sits after every owner the table reads: an open captain card, a running job, guidance its lane will deliver, a captured settle, a watched check or run, work underway, an account hold and a computer out of reach all keep the report quiet.
 A row above it that wakes the first mate on its own, such as the gate's row 4, carries the same stall facts on its wake.
-A timer is not an owner: a check-back whose claimed job is not running holds nothing (`IdleLadder.unownedTimer`).
-The sort, the ladder's witnesses and the timer's end read that one rule, so its timed gate is out of row 3, the ladder climbs past it, and its end neither steers the crewmate nor restarts the idle episode; the ladder's own nudge is the look again.
-A crewmate that waits for time to pass starts a background sleep, which counts as its running job and whose end wakes it; the report tool's `check_back` words and the report's reply to a check-back with nothing running tell it so.
+A crewmate's own check-back owns its wait, with or without a job running (INF-7775 part B): a crewmate that waits for time to pass names it as `check_back` and the app's timer wakes it, so it keeps no background sleep, and no Claude client, alive only to be woken.
+With nothing running, the check-back counts as a timed wait (row 3) for `JOB_BOUND_MS` from when it was set, as a sleep counts as a job, and no longer (`IdleLadder.checkBackPastBound`); the sort and the ladder's witnesses read that one rule.
+Past the bound, one wake names the check-back to the first mate (`check-back-bound`, under `rule:job-bound`), once per check-back even across a restart, and the ladder climbs from its first rung; a turn that starts, such as the ladder's nudge, clears the check-back as any turn does.
+At its time the sweep ends it with one `timed-wait-over` steer that restarts the idle episode, as for a check-back on a running job.
+The report tool's `check_back` words and the report's reply say the app wakes the crewmate then and that it starts no background sleep to wait, one rule for Pi and Claude crewmates.
 
 These observations live on the task's existing timeline, so a restart retains the comparison.
 Reports retain work waits and recovery findings on their durable entries, not a second store.
@@ -337,7 +338,7 @@ A park the captain did not ask for is still begun work with no next move, which 
 **Holding a started task until a time** (INF-5145): a task that only waits on something no message speeds, such as a long run on another computer, is held rather than parked, so it stays started and no reminder or stall card counts against it.
 The first mate's `update_task` `hold` takes the latest time it ends and one line of what it waits for, and writes the task's `at-time` gate (`TaskService.turns.hold`); the stall wake offers it as a way beside the park way, and `hold` null lifts it.
 Its reply names each task a `blocks` link already holds the task on (`TaskGraph.waitingOn`), so the first mate sees a hold that would repeat a link; the host judges nothing about the hold's words.
-The hold owns the task's next move, as a park does: it replaces any check-back the crewmate set, so its end is never read as an unowned timer, and it starts the ladder's rungs over, so a task held after a stall wake no longer reads as stalled.
+The hold owns the task's next move, as a park does: it replaces any check-back the crewmate set, so its end is never read as the crewmate's own check-back, and it starts the ladder's rungs over, so a task held after a stall wake no longer reads as stalled.
 It is refused, with nothing written, for a task not started, a task in the backlog (nothing reaches it there, so the hold could never end), a task whose turn is running, a task whose gate waits on the captain or an allowance, and a time already past.
 While it stands the gate is a timed wait (row 3), so the ladder neither nudges, wakes nor raises its card, except for an unanswered captain reply, as the next sentence says; if it still stands at its time, the sweep clears it into one `timed-wait-over` steer, as a check-back's end is.
 A captain reply the crewmate has not answered still outranks the hold ("A current unanswered captain reply outranks the open card" above): the hold is written and its time still ends it, but the ladder keeps nudging and waking for that reply until it is answered, since the captain's words come before any wait.
@@ -389,7 +390,7 @@ The job registry exposes the oldest running job per owner (`JobManager.oldestRun
 
 **A check-back on a running job** (INF-1244): a silent job counts as moving for its whole bound, so a crewmate whose turn ends with one running names when it looks again.
 Its report's `check_back` carries the minutes until then and what it waits for; the host keeps it on the record (`delivery.checkBack`) and sets the task's `at-time` gate, so the task reads as moving until then (row 3) while its job runs.
-At that time the sweep ends the wait with one steer that names the task's oldest running job, its command and how long it has run (`timed-wait-over`); a check-back with no job behind it ends silently ("Self-resolving work waits" above).
+At that time the sweep ends the wait with one steer that names the task's oldest running job, its command and how long it has run (`timed-wait-over`); a check-back with no job behind it ends with the same steer, without a job ("Self-resolving work waits" above).
 A job that ends first, or any other turn, clears it with the rest of the report's declaration.
 A turn that ends with a job running, no `check_back` and no wait on the captain or finished work gets one steer asking for a time, once per job (`check-back-ask`, `CrewTurns.askForCheckBack`).
 A check-back later than the bound never silences it: the job bound stays the backstop.

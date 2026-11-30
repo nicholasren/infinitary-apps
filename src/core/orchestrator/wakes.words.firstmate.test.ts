@@ -31,6 +31,22 @@ const CASES: WordsCases<FirstmateOtherWakeKind> = {
         '[fm-op] task 479823ee "Restructure the wakes file" has had a background job running for 2.1 hours: "pnpm vitest run src/core/orchestrator". It no longer counts as the task moving, so the idle ladder now watches the task; the job itself keeps running.',
     },
   ],
+  "check-back-bound": [
+    {
+      name: "its time still ahead",
+      wake: {
+        facts: {
+          kind: "check-back-bound",
+          task: TASK,
+          waitingFor: "the vendor's sandbox resets at 06:00",
+          setMs: 7_560_000,
+          dueMs: 5_400_000,
+        },
+      },
+      words:
+        '[fm-op] task 479823ee "Restructure the wakes file" has waited 2.1 hours on its crewmate\'s own check-back, with nothing of its running: "the vendor\'s sandbox resets at 06:00", due in 1h 30m. It no longer counts as the task moving, so the idle ladder now watches the task.',
+    },
+  ],
   settled: [
     {
       name: "merged",

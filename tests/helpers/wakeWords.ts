@@ -56,6 +56,7 @@ export type FirstmateWakeKind =
   | "provider-cut-off"
   | "provider-back"
   | "job-bound"
+  | "check-back-bound"
   | "turn-failed"
   | "commit-failed"
   | "program-bound"

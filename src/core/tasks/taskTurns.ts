@@ -492,7 +492,7 @@ export class TaskTurns {
         gate,
         // The hold owns the task's next move, as a park does: an earlier
         // check-back no longer stands (its time would read as this gate's,
-        // an unowned timer), and the ladder's rungs start over.
+        // the crewmate's own check-back), and the ladder's rungs start over.
         ...(record.delivery?.checkBack
           ? { delivery: this.writer.mergeDelivery(record, { checkBack: undefined }) }
           : {}),

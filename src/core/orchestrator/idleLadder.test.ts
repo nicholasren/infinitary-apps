@@ -223,7 +223,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       );
     });
 
-    it("wakes for an unowned wait even behind a timed gate, then reports typed recovery ways without a card", async () => {
+    it("wakes for an unowned wait, then reports typed recovery ways without a card", async () => {
       const h = await stopped();
       await h.supervisor.steer.steerCrewmate(
         h.taskId,
@@ -231,7 +231,6 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       );
       await settle();
       h.specs[0]?.onReport?.("The running app still lacks the host fix.", undefined, {
-        checkBack: { minutes: 15, waitingFor: "the installed alpha" },
         workWait: {
           observation: "No alpha has been cut since the host fix merged.",
           cheapestWay: "Move the branch to a fresh task.",
@@ -393,8 +392,11 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       });
     });
 
-    // Source: INF-1554 F3, "if any watcher owns the wait, it is not a stall"; a timer with no claimed job is not one.
-    it("INF-1554 F3: wakes on an unchanged work wait behind the crewmate's own timer with no job", async () => {
+    // Source: INF-7775's approved plan, part B: "a crewmate's own check-back
+    // time wakes it, and counts as moving for at most two hours, as a sleep
+    // does" - so it owns an unchanged work wait as a running job does
+    // (INF-1554 F3, "if any watcher owns the wait, it is not a stall").
+    it("INF-7775 B: keeps the crewmate's own timer with no job as owner across unchanged work-wait reports", async () => {
       const h = await stopped();
       const wait = {
         owner: "INF-1539",
@@ -412,63 +414,20 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
         await endTurn(h.crewmate, h.taskId);
       };
       await report();
-      // R1 of INF-1644: the timer owns nothing in the sort either, so the
-      // first report is a stop the first mate reads, not a moving task.
-      expect(h.sorts.at(-1)?.rule).toBe("stopped");
+      expect(h.sorts.at(-1)?.rule).not.toBe("stopped");
       const before = h.ops.length;
       await report();
-      expect(h.sorts.at(-1)?.rule).toBe("recovery");
-      expect(h.ops).toHaveLength(before + 1);
-      expect(h.ops.at(-1)).toContain('"kind":"repeated-wait"');
+      expect(h.sorts.at(-1)?.rule).not.toBe("recovery");
+      expect(h.ops).toHaveLength(before);
       expect(h.cards()).toEqual([]);
     });
 
-    // Source: R1 of INF-1644, "apply the approved ownership rule consistently
-    // across the sort, ladder and timer lifecycle", under INF-1554 F3's "A
-    // timer with no claimed job is not an owner".
-    it("R1 of INF-1644: a crewmate that only sets check-back timers still reaches the captain's card", async () => {
+    // Source: INF-7775's approved plan, part B: the crewmate's own
+    // check-back "counts as moving for at most two hours, as a sleep does";
+    // at its time "the gate sweep sends the one timed-wait-over steer".
+    it("INF-7775 B: a crewmate's own timer with nothing running is steered at its time, with no nudge before it", async () => {
       const h = await stopped();
-      const lookLater = async () => {
-        h.specs[0]?.onReport?.("Nothing moved yet; I will look again.", undefined, {
-          checkBack: { minutes: 15, waitingFor: "the release owner to answer" },
-        });
-        await endTurn(h.crewmate, h.taskId);
-      };
       clock.now += 1;
-      await h.supervisor.steer.steerCrewmate(h.taskId, "Check the release owner.");
-      await settle();
-      await lookLater();
-      const base = clock.now - h.idleSince;
-      const timerEnds: number[] = [];
-      // Every turn the crewmate is given, it answers with one more timer and
-      // no job, for two hours of the host's clock.
-      for (let step = 5; step <= 120; step += 5) {
-        const prompts = h.crewmate.promptCalls.length;
-        const timer = h.tasks.get(h.taskId)?.gate;
-        await h.at(base + minutes(step));
-        await h.supervisor.watch.sweepGates(clock.now);
-        await settle();
-        if (timer?.kind === "at-time" && h.tasks.get(h.taskId)?.gate === null) timerEnds.push(step);
-        if (h.crewmate.promptCalls.length > prompts) await lookLater();
-      }
-      // Its timers ended without steering it or restarting its idle episode:
-      // the ladder's own nudge was its one look again, and the card went up.
-      expect(timerEnds.length).toBeGreaterThan(0);
-      expect(h.crewmate.promptCalls.filter((prompt) => prompt === IDLE_NUDGE_TEXT)).toHaveLength(1);
-      expect(
-        h.crewmate.promptCalls.some((prompt) => prompt.includes("the release owner to answer")),
-      ).toBe(false);
-      expect(h.cards().find((card) => card.id === `card-stall-${h.taskId}`)).toBeDefined();
-      expect(h.sorts.filter(({ rule }) => rule === "idle-card")).toHaveLength(1);
-    });
-
-    // Source: INF-2133, the captain's direction B, "no change. background
-    // sleep already has some UI showing it. this should be nothing special":
-    // a crewmate waiting for time is told to start a background sleep, and
-    // the sleep owns the check-back like any running job.
-    it("INF-2133: a check-back with nothing running is told to start a background sleep, which then owns the wait", async () => {
-      let sleeping = false;
-      const h = await stopped({ hasRunningJobs: () => sleeping });
       await h.supervisor.steer.steerCrewmate(
         h.taskId,
         "Look at the release again in half an hour.",
@@ -477,25 +436,68 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       const receipt = h.specs[0]?.onReport?.("The release is not out yet.", undefined, {
         checkBack: { minutes: 30, waitingFor: "the release to publish" },
       });
-      expect(receipt).not.toContain("the app wakes you");
-      expect(receipt).toContain("start a background sleep for that long before this turn ends");
-      sleeping = true;
+      expect(receipt).toContain("the app wakes you in 30m");
+      expect(receipt).toContain("start no background sleep");
       await endTurn(h.crewmate, h.taskId);
       const reportedAt = clock.now;
-      expect(h.ops.some((op) => op.includes('"kind":"wait-without-owner"'))).toBe(false);
       expect(h.sorts.at(-1)?.rule).not.toBe("stopped");
+      expect(h.ops.some((op) => op.includes('"kind":"wait-without-owner"'))).toBe(false);
       expect(h.tasks.get(h.taskId)?.gate).toEqual({
         kind: "at-time",
         until: reportedAt + minutes(30),
         reason: "the release to publish",
       });
-      await h.supervisor.steer.steerCrewmate(h.taskId, "Any change?");
+      const prompts = h.crewmate.promptCalls.length;
+      const ops = h.ops.length;
+      clock.now = reportedAt + minutes(29);
+      h.supervisor.watch.reconcileIdle(clock.now);
+      await h.supervisor.watch.sweepGates(clock.now);
       await settle();
-      expect(
-        h.specs[0]?.onReport?.("Still waiting.", undefined, {
-          checkBack: { minutes: 20, waitingFor: "the release to publish" },
-        }),
-      ).toContain("the app wakes you in 20m");
+      expect(h.crewmate.promptCalls).toHaveLength(prompts);
+      expect(h.tasks.get(h.taskId)?.gate?.kind).toBe("at-time");
+      clock.now = reportedAt + minutes(30);
+      await h.supervisor.watch.sweepGates(clock.now);
+      await settle();
+      expect(h.tasks.get(h.taskId)?.gate).toBeNull();
+      expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
+        expect.stringContaining(
+          "The time this task was waiting for has come (the release to publish). Carry on from where you stopped.",
+        ),
+      ]);
+      expect(h.ops).toHaveLength(ops);
+    });
+
+    // Source: INF-7775's approved plan, part B: "past that it stops counting
+    // and one wake names it, once, as rule:job-bound does".
+    it("INF-7775 B: a timer with nothing running past two hours is named to the first mate once, and the ladder climbs", async () => {
+      const h = await stopped();
+      clock.now += 1;
+      await h.supervisor.steer.steerCrewmate(h.taskId, "Look again when the vendor resets.");
+      await settle();
+      h.specs[0]?.onReport?.("The sandbox is locked until it resets.", undefined, {
+        checkBack: { minutes: 180, waitingFor: "the vendor's sandbox to reset" },
+      });
+      await endTurn(h.crewmate, h.taskId);
+      const reportedAt = clock.now;
+      const bound = () => h.ops.filter((op) => op.includes("own check-back"));
+      const tick = async (at: number) => {
+        clock.now = reportedAt + at;
+        h.supervisor.watch.reconcileIdle(clock.now);
+        await settle();
+      };
+      await tick(minutes(119));
+      expect(bound()).toEqual([]);
+      expect(h.crewmate.promptCalls.filter((prompt) => prompt === IDLE_NUDGE_TEXT)).toEqual([]);
+      await tick(minutes(120));
+      expect(bound()).toEqual([
+        expect.stringContaining(
+          `has waited 2 hours on its crewmate's own check-back, with nothing of its running: "the vendor's sandbox to reset", due in 1h. It no longer counts as the task moving, so the idle ladder now watches the task.`,
+        ),
+      ]);
+      expect(h.sorts.filter(({ rule }) => rule === "job-bound")).toHaveLength(1);
+      await tick(minutes(125));
+      expect(bound()).toHaveLength(1);
+      expect(h.crewmate.promptCalls.filter((prompt) => prompt === IDLE_NUDGE_TEXT)).toHaveLength(1);
     });
 
     it("INF-1554 F3: keeps a running job as owner across unchanged work-wait reports", async () => {

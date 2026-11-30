@@ -1340,7 +1340,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
             wait: { reason: "the merge" },
             checkBack: { minutes: 20, waitingFor: "the tests" },
           }),
-        ).toThrow("check_back is for work of your own still running");
+        ).toThrow("check_back is your own next look at work you carry on");
         const receipt = specs[0]?.onReport?.(
           "Rebased; the tests run in the background.",
           undefined,
