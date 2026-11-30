@@ -128,7 +128,7 @@ const HOST_CARD_PATHS = [
   "src/core/orchestrator/crewmateCards.ts",
   "src/renderer/src/design/cards/",
 ];
-const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
+export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
   { paths: HOST_CARD_PATHS, specs: ["card-leave.spec.ts"] },
   {
     // These journeys answer a secret's or a joined Mac's card in the running

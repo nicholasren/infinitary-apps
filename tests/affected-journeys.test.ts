@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   closureOf,
   declaredJourneys,
+  FALLBACKS,
   FREEZE_JOURNEY,
   freezeJourneyReason,
   holdsHook,
@@ -1191,10 +1192,14 @@ describe("complete journey selection", () => {
     expect(reach.length).toBeGreaterThan(JOURNEY_SELECTION_CAP);
     const all = select({ changed: [module], sourceDiff: "", specs: actualSpecs, read: actualRead });
     expect([...all.values()].flat().filter(further)).toEqual([]);
+    // The catalog keeps every journey a fallback row names, or the chooser
+    // refuses the row as stale; those that read the module count toward the cap.
+    const rowJourneys = FALLBACKS.flatMap((row) => row.specs.map((spec) => `tests/e2e/${spec}`));
+    const readers = [...new Set([...rowJourneys.filter((spec) => reach.includes(spec)), ...reach])];
     const some = select({
       changed: [module],
       sourceDiff: "",
-      specs: reach.slice(0, JOURNEY_SELECTION_CAP),
+      specs: [...new Set([...readers.slice(0, JOURNEY_SELECTION_CAP), ...rowJourneys])],
       read: actualRead,
     });
     expect([...some.values()].flat().filter(further).length).toBeGreaterThan(0);
