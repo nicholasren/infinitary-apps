@@ -231,6 +231,7 @@
   "settingsAutomationTimeOfDay": "하루 중 시간",
   "settingsAutomationTimeTwice": "같은 시간은 한 번만 넣어 주세요.",
   "settingsAutomationTimeZone": "시간대",
+  "settingsAutomationTimesApart": "각 시간은 다음 시간과 {minutes}분 이상 떨어뜨려 주세요.",
   "settingsAutomationTitle": "자동화",
   "settingsAutomationTue": "화",
   "settingsAutomationTuesday": "화요일",

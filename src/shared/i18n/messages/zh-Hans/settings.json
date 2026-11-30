@@ -231,6 +231,7 @@
   "settingsAutomationTimeOfDay": "时间",
   "settingsAutomationTimeTwice": "每个时间只能填写一次。",
   "settingsAutomationTimeZone": "时区",
+  "settingsAutomationTimesApart": "每个时间与下一个时间至少相隔 {minutes} 分钟。",
   "settingsAutomationTitle": "自动化",
   "settingsAutomationTue": "周二",
   "settingsAutomationTuesday": "星期二",

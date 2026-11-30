@@ -231,6 +231,7 @@
   "settingsAutomationTimeOfDay": "時刻",
   "settingsAutomationTimeTwice": "同じ時刻は一度だけ指定してください。",
   "settingsAutomationTimeZone": "タイムゾーン",
+  "settingsAutomationTimesApart": "各時刻は次の時刻から{minutes}分以上あけてください。",
   "settingsAutomationTitle": "自動化",
   "settingsAutomationTue": "火",
   "settingsAutomationTuesday": "火曜日",

@@ -236,6 +236,7 @@
   "settingsAutomationTimeOfDay": "Time of day",
   "settingsAutomationTimeTwice": "Give each time only once.",
   "settingsAutomationTimeZone": "Time zone",
+  "settingsAutomationTimesApart": "Keep each time at least {minutes} minutes from the next.",
   "settingsAutomationTitle": "Automation",
   "settingsAutomationTue": "Tue",
   "settingsAutomationTuesday": "Tuesday",

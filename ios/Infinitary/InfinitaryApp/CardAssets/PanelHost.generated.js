@@ -72295,6 +72295,34 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Time zone`;
   }
+  function settingsAutomationTimesApart(input2) {
+    const minutes = input2.minutes;
+    switch (currentLanguage()) {
+      case "ar":
+        return `اترك ${minutes} دقيقة على الأقل بين كل وقت والذي يليه.`;
+      case "de":
+        return `Zwischen zwei Uhrzeiten liegen mindestens ${minutes} Minuten.`;
+      case "es":
+        return `Deja al menos ${minutes} minutos entre una hora y la siguiente.`;
+      case "fr":
+        return `Laissez au moins ${minutes} minutes entre deux heures.`;
+      case "ja":
+        return `各時刻は次の時刻から${minutes}分以上あけてください。`;
+      case "ko":
+        return `각 시간은 다음 시간과 ${minutes}분 이상 떨어뜨려 주세요.`;
+      case "pt-BR":
+        return `Deixe pelo menos ${minutes} minutos entre um horário e o seguinte.`;
+      case "zh-Hans":
+        return `每个时间与下一个时间至少相隔 ${minutes} 分钟。`;
+      case "zh-Hant":
+        return `每個時間與下一個時間至少相隔 ${minutes} 分鐘。`;
+      case "en-XA":
+        return `[Ķééþ éáçĥ ţîɱé áţ ļéášţ ${minutes} ɱîñûţéš ƒŕöɱ ţĥé ñéẋţ. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Keep each time at least ‬${minutes}‮ minutes from the next.‬`;
+    }
+    return `Keep each time at least ${minutes} minutes from the next.`;
+  }
   function settingsAutomationTitle() {
     switch (currentLanguage()) {
       case "ar":
@@ -126391,6 +126419,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationTimeOfDay,
     settingsAutomationTimeTwice,
     settingsAutomationTimeZone,
+    settingsAutomationTimesApart,
     settingsAutomationTitle,
     settingsAutomationTue,
     settingsAutomationTuesday,
@@ -130383,6 +130412,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationTimeOfDay": [],
     "settingsAutomationTimeTwice": [],
     "settingsAutomationTimeZone": [],
+    "settingsAutomationTimesApart": ["minutes"],
     "settingsAutomationTitle": [],
     "settingsAutomationTue": [],
     "settingsAutomationTuesday": [],

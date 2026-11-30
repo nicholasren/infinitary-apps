@@ -45,7 +45,7 @@ import {
 import { ROW_GAP, SettingError } from "./settingRows";
 
 /** The next dates the schedule makes, read for the spec they were read for. */
-type Dates = { key: string; dates: number[] };
+type Dates = { key: string; dates: number[]; refused?: string };
 
 /** The Turn on step: the save it turns on, and what the rule will do. */
 type Review = { save: AutomationSave; spec: AutomationSpec; dates: number[]; prompt: string };
@@ -107,12 +107,15 @@ export function AutomationSetup({
     window.infinitary.automation
       .preview(JSON.parse(schedule) as AutomationSpec)
       .then(({ dates: next }) => live && setDates({ key: schedule, dates: next }))
-      .catch(() => {});
+      .catch(
+        (caught) => live && setDates({ key: schedule, dates: [], refused: messageOf(caught) }),
+      );
     return () => {
       live = false;
     };
   }, [schedule]);
-  const shownDates = dates !== null && dates.key === schedule ? dates.dates : null;
+  const shown = dates !== null && dates.key === schedule ? dates : null;
+  const shownDates = shown ? shown.dates : null;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -195,13 +198,15 @@ export function AutomationSetup({
         ? eventRunsWords(listened?.every)
         : shownDates === null
           ? ""
-          : shownDates.length === 0
-            ? m.settingsAutomationPassed()
-            : m.settingsAutomationPreviewNext({
-                dates: shownDates
-                  .map((at) => automationDateWords(at, automationZoneOf(spec)))
-                  .join(" · "),
-              });
+          : shown?.refused
+            ? shown.refused
+            : shownDates.length === 0
+              ? m.settingsAutomationPassed()
+              : m.settingsAutomationPreviewNext({
+                  dates: shownDates
+                    .map((at) => automationDateWords(at, automationZoneOf(spec)))
+                    .join(" · "),
+                });
   const calendar = form.kind === "daily" || form.kind === "weekly";
   return (
     <form

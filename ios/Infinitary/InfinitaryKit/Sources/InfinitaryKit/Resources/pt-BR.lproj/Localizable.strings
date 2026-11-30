@@ -3204,6 +3204,7 @@
 "settingsAutomationTimeOfDay" = "Horário do dia";
 "settingsAutomationTimeTwice" = "Informe cada horário só uma vez.";
 "settingsAutomationTimeZone" = "Fuso horário";
+"settingsAutomationTimesApart" = "Deixe pelo menos %1$@ minutos entre um horário e o seguinte.";
 "settingsAutomationTitle" = "Automação";
 "settingsAutomationTue" = "Ter";
 "settingsAutomationTuesday" = "Terça-feira";

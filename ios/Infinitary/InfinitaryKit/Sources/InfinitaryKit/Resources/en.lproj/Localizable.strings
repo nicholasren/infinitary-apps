@@ -3204,6 +3204,7 @@
 "settingsAutomationTimeOfDay" = "Time of day";
 "settingsAutomationTimeTwice" = "Give each time only once.";
 "settingsAutomationTimeZone" = "Time zone";
+"settingsAutomationTimesApart" = "Keep each time at least %1$@ minutes from the next.";
 "settingsAutomationTitle" = "Automation";
 "settingsAutomationTue" = "Tue";
 "settingsAutomationTuesday" = "Tuesday";

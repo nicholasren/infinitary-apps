@@ -236,6 +236,7 @@
   "settingsAutomationTimeOfDay": "Uhrzeit",
   "settingsAutomationTimeTwice": "Jede Uhrzeit nur einmal angeben.",
   "settingsAutomationTimeZone": "Zeitzone",
+  "settingsAutomationTimesApart": "Zwischen zwei Uhrzeiten liegen mindestens {minutes} Minuten.",
   "settingsAutomationTitle": "Automatisierung",
   "settingsAutomationTue": "Di",
   "settingsAutomationTuesday": "Dienstag",

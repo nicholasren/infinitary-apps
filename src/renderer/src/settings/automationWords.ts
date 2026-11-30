@@ -142,6 +142,19 @@ export function specOf(form: RuleForm): AutomationSpec | string {
     );
     if (!first || rest.length + 1 < times.length) return m.settingsAutomationPickTime();
     if (new Set(clocks).size < clocks.length) return m.settingsAutomationTimeTwice();
+    // The core keeps a day's times the repeating floor apart, the last one's
+    // gap to the next day's first included; say so here in the person's words.
+    const sorted = [first, ...rest]
+      .map((time) => time.hour * 60 + time.minute)
+      .sort((x, y) => x - y);
+    const tooClose = sorted.some(
+      (at, index) =>
+        sorted.length > 1 &&
+        (sorted[index + 1] ?? (sorted[0] ?? 0) + 24 * 60) - at < AUTOMATION_MIN_MINUTES,
+    );
+    if (tooClose) {
+      return m.settingsAutomationTimesApart({ minutes: String(AUTOMATION_MIN_MINUTES) });
+    }
     const { hour, minute } = first;
     const alsoAt = rest.length ? { alsoAt: rest } : {};
     if (form.kind === "daily") {

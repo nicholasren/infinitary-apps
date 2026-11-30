@@ -256,6 +256,7 @@
   "settingsAutomationTimeOfDay": "الوقت من اليوم",
   "settingsAutomationTimeTwice": "اذكر كل وقت مرة واحدة فقط.",
   "settingsAutomationTimeZone": "المنطقة الزمنية",
+  "settingsAutomationTimesApart": "اترك {minutes} دقيقة على الأقل بين كل وقت والذي يليه.",
   "settingsAutomationTitle": "الأتمتة",
   "settingsAutomationTue": "ثلاثاء",
   "settingsAutomationTuesday": "الثلاثاء",

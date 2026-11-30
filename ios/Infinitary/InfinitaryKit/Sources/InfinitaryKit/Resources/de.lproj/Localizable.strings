@@ -3204,6 +3204,7 @@
 "settingsAutomationTimeOfDay" = "Uhrzeit";
 "settingsAutomationTimeTwice" = "Jede Uhrzeit nur einmal angeben.";
 "settingsAutomationTimeZone" = "Zeitzone";
+"settingsAutomationTimesApart" = "Zwischen zwei Uhrzeiten liegen mindestens %1$@ Minuten.";
 "settingsAutomationTitle" = "Automatisierung";
 "settingsAutomationTue" = "Di";
 "settingsAutomationTuesday" = "Dienstag";

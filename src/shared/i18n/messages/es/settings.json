@@ -241,6 +241,7 @@
   "settingsAutomationTimeOfDay": "Hora del día",
   "settingsAutomationTimeTwice": "Indica cada hora solo una vez.",
   "settingsAutomationTimeZone": "Zona horaria",
+  "settingsAutomationTimesApart": "Deja al menos {minutes} minutos entre una hora y la siguiente.",
   "settingsAutomationTitle": "Automatización",
   "settingsAutomationTue": "Mar",
   "settingsAutomationTuesday": "Martes",

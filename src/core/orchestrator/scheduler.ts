@@ -391,6 +391,15 @@ function normalized(spec: ScheduleSpec): ScheduleSpec {
 export function missedOccurrences(spec: ScheduleSpec, due: number, now: number): number {
   if (spec.kind === "once" || spec.kind === "event") return 0;
   if (spec.kind === "every") return Math.max(0, Math.floor((now - due) / (spec.minutes * 60_000)));
+  // A rule made before time zones keeps this computer's own clock, as its
+  // next run does: count its occurrences by that clock, as it always was.
+  if (spec.kind === "daily" && !spec.timeZone) {
+    let missed = 0;
+    for (let at = computeNextFire(spec, due); at <= now && missed < MISSED_COUNT_CAP; missed++) {
+      at = computeNextFire(spec, at);
+    }
+    return missed;
+  }
   // A calendar's days are not all the same length: walk them one by one,
   // resolving each day's times once. Times a spring clock change moves onto
   // the same instant are each an occurrence, so beyond the one that fires at
@@ -1454,18 +1463,14 @@ export class Scheduler {
     return count;
   }
 
-  /** The next dates a schedule would run, for the preview: no effect at all. */
+  /** The next dates a schedule would run, for the preview: no effect at all; it throws for times a save refuses. */
   preview(spec: ScheduleSpec, count = PREVIEW_COUNT): number[] {
     const now = this.now();
     if (spec.kind === "event") return [];
     if (spec.kind === "once") return spec.at > now ? [spec.at] : [];
-    if (spec.kind === "daily" || spec.kind === "weekly") {
-      try {
-        checkTimes(spec);
-      } catch {
-        return [];
-      }
-    }
+    // Times a save would refuse are refused here with the same words, so
+    // Setup says what to fix instead of showing no dates.
+    if (spec.kind === "daily" || spec.kind === "weekly") checkTimes(spec);
     const dates: number[] = [];
     let from = now;
     for (let i = 0; i < count; i++) {

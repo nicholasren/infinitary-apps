@@ -255,7 +255,7 @@ describe("several times a day", () => {
     expect(missedOccurrences(night, three, three + 60_000)).toBe(1);
   });
 
-  it("previews no dates for times it would refuse to save", () => {
+  it("refuses to preview times it would refuse to save, with the save's words", () => {
     const scheduler = new Scheduler({
       store: new ScheduleStore(openInMemoryDatabase()),
       notify: () => {},
@@ -263,12 +263,39 @@ describe("several times a day", () => {
       now: () => at(30, 10),
     });
     expect(scheduler.preview(intake)).toEqual([at(30, 14), at(30, 20), at(31, 9)]);
-    expect(scheduler.preview({ ...intake, alsoAt: [{ hour: 9, minute: 0 }] })).toEqual([]);
+    expect(() => scheduler.preview({ ...intake, alsoAt: [{ hour: 9, minute: 0 }] })).toThrow(
+      "09:00 is in the schedule twice",
+    );
+    expect(() => scheduler.preview({ ...intake, alsoAt: [{ hour: 9, minute: 10 }] })).toThrow(
+      "at least 15 minutes apart; 09:00 is closer to the next",
+    );
     const everyMinute = Array.from({ length: 24 * 60 - 1 }, (_, i) => ({
       hour: Math.floor((i + 1) / 60),
       minute: (i + 1) % 60,
     }));
-    expect(scheduler.preview({ ...intake, alsoAt: everyMinute })).toEqual([]);
+    expect(() => scheduler.preview({ ...intake, alsoAt: everyMinute })).toThrow(
+      "at least 15 minutes apart",
+    );
+  });
+
+  // A rule made before time zones runs by this computer's clock, whose 2:30
+  // AM on the spring change is 3:30 AM; catch-up counts by that clock too.
+  it("counts a rule made before time zones by this computer's clock", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+    try {
+      const legacy: ScheduleSpec = { kind: "daily", hour: 2, minute: 30 };
+      // March 13, 2027, 2:30 AM PST, to March 14, 3:15 AM PDT.
+      expect(
+        missedOccurrences(legacy, Date.UTC(2027, 2, 13, 10, 30), Date.UTC(2027, 2, 14, 10, 15)),
+      ).toBe(0);
+      expect(
+        missedOccurrences(legacy, Date.UTC(2027, 2, 13, 10, 30), Date.UTC(2027, 2, 14, 10, 30)),
+      ).toBe(1);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
 });
 

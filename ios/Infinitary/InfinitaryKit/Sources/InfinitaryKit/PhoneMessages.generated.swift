@@ -3357,6 +3357,7 @@ public enum PhoneMessages {
     public static func `settingsAutomationTimeOfDay`() -> String { PhoneWords.format("settingsAutomationTimeOfDay", []) }
     public static func `settingsAutomationTimeTwice`() -> String { PhoneWords.format("settingsAutomationTimeTwice", []) }
     public static func `settingsAutomationTimeZone`() -> String { PhoneWords.format("settingsAutomationTimeZone", []) }
+    public static func `settingsAutomationTimesApart`(`minutes`: String) -> String { PhoneWords.format("settingsAutomationTimesApart", [`minutes`]) }
     public static func `settingsAutomationTitle`() -> String { PhoneWords.format("settingsAutomationTitle", []) }
     public static func `settingsAutomationTue`() -> String { PhoneWords.format("settingsAutomationTue", []) }
     public static func `settingsAutomationTuesday`() -> String { PhoneWords.format("settingsAutomationTuesday", []) }
@@ -8512,6 +8513,7 @@ extension PhoneWords {
         "settingsAutomationTimeOfDay": [],
         "settingsAutomationTimeTwice": [],
         "settingsAutomationTimeZone": [],
+        "settingsAutomationTimesApart": ["minutes"],
         "settingsAutomationTitle": [],
         "settingsAutomationTue": [],
         "settingsAutomationTuesday": [],

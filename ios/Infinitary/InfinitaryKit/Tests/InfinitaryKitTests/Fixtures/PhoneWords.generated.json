@@ -2441,6 +2441,7 @@
   {"said":{"m":"settingsAutomationTimeOfDay"},"words":"Time of day"},
   {"said":{"m":"settingsAutomationTimeTwice"},"words":"Give each time only once."},
   {"said":{"m":"settingsAutomationTimeZone"},"words":"Time zone"},
+  {"said":{"m":"settingsAutomationTimesApart","a":{"minutes":"‹minutes›"}},"words":"Keep each time at least ‹minutes› minutes from the next."},
   {"said":{"m":"settingsAutomationTitle"},"words":"Automation"},
   {"said":{"m":"settingsAutomationTue"},"words":"Tue"},
   {"said":{"m":"settingsAutomationTuesday"},"words":"Tuesday"},
