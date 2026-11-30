@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewmate, intentOf, setup } from "../../../tests/helpers/crewHarness";
@@ -26,8 +26,10 @@ import { createClaudeSessionFactory } from "./session";
  *
  * OPT-IN ONLY (`INFINITARY_CLAUDE_TIMED_WAIT_LIVE=1`), never in CI: it spends
  * two turns of the person's plan and waits several minutes. It stops itself
- * at a third turn or past `MAX_REQUESTS` model requests, the cost the
- * captain was asked to allow. It never starts a sign-in. `INFINITARY_CLAUDE_TIMED_WAIT_OUT` names a file for the
+ * at a third turn, and once `MAX_REQUESTS` model requests have started it
+ * cuts the turn at its next tool call, before the request that would
+ * follow; the cost the captain was asked to allow counts one more request,
+ * which the client may send before the cut lands. It never starts a sign-in. `INFINITARY_CLAUDE_TIMED_WAIT_OUT` names a file for the
  * readings. Stand-ins: the workspace (a plain folder), the routing (this
  * model) and the first mate (its wakes are only kept).
  */
@@ -41,8 +43,8 @@ const SHORTEST_WAIT_MINUTES = 5;
 const LONGEST_WAIT_MINUTES = 15;
 /** The brief's turn and the sweep's steer; a third is a turn the probe did not ask for. */
 const MAX_TURNS = 2;
-/** The ceiling on model requests one run may make, as the live check's cost declares it. */
-const MAX_REQUESTS = 8;
+/** The requests after which the probe stops the crewmate; the declared cost counts one more. */
+const MAX_REQUESTS = 7;
 const TICK_MS = 15_000;
 const MODEL = "claude-opus-5-5";
 const VERSION = `4.${randomBytes(1)[0]}.${randomBytes(1)[0]}`;
@@ -151,9 +153,18 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       clock: { now: () => Date.now(), register: () => () => {} },
     });
     const events: SessionEvent[] = [];
-    const turns: { text: string; at: number; clients: number; endedAt?: number }[] = [];
+    const turns: {
+      text: string;
+      at: number;
+      clients: number;
+      published: boolean;
+      endedAt?: number;
+    }[] = [];
     const refused: string[] = [];
     let letGo: { at: number; before: number; after: number } | undefined;
+    /** Each reply the conversation held when its client was let go. */
+    let beforeLetGo = new Set<string>();
+    const release = () => join(cwd, "release.txt");
     let requests = 0;
     let stopped = "";
     let cwd = "";
@@ -167,14 +178,21 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       });
       live.subscribe((event) => {
         events.push(event);
-        if (event.type === "request_started" && ++requests > MAX_REQUESTS && !stopped) {
-          stopped = `more than ${MAX_REQUESTS} model requests`;
+        if (event.type === "request_started") requests += 1;
+        // A tool call ends the request that made it: cutting the turn there
+        // keeps the next request from being sent. A request past the ceiling
+        // that started anyway is cut at once.
+        const over =
+          (event.type === "tool_start" && requests >= MAX_REQUESTS) ||
+          (event.type === "request_started" && requests > MAX_REQUESTS);
+        if (over && !stopped) {
+          stopped = `${requests} model requests, the probe's ceiling`;
           void live.abort(stopped);
         }
       });
       const prompt = live.prompt.bind(live);
       live.prompt = async (text, ...rest) => {
-        if (turns.length >= MAX_TURNS || stopped) {
+        if (turns.length >= MAX_TURNS || requests >= MAX_REQUESTS || stopped) {
           refused.push(text);
           stopped ||= `an unasked turn: ${text.slice(0, 120)}`;
           return;
@@ -183,6 +201,7 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
           text,
           at: Date.now(),
           clients: clientProcesses().length,
+          published: existsSync(release()),
         };
         turns.push(turn);
         try {
@@ -195,7 +214,15 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       live.detach = async () => {
         const before = clientProcesses().length;
         await detach();
-        letGo ??= { at: Date.now(), before, after: clientProcesses().length };
+        if (letGo) return;
+        letGo = { at: Date.now(), before, after: clientProcesses().length };
+        // Before the watchdog's next pass can steer: the baseline is the
+        // conversation as it was let go, and the release is out while the
+        // client is gone.
+        beforeLetGo = new Set(
+          replies(mainEntries(transcriptFile())).map((entry) => usageOf(entry).id),
+        );
+        writeFileSync(release(), `Published version ${VERSION}.\n`);
       };
       session = live;
       return live;
@@ -260,7 +287,6 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
 
       supervisor.watch.startWatchdog(ticker);
       const sessionId = session?.sessionId;
-      let beforeLetGo = new Set<string>();
       const deadline = (back?.until ?? 0) + 5 * 60_000;
       const reported = () =>
         tasks
@@ -268,19 +294,12 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
           .some((entry) => entry.at > (turns[1]?.at ?? Infinity) && entry.text.includes(VERSION));
       while (!stopped && Date.now() < deadline && !(turns[1]?.endedAt && reported())) {
         ticker.tick();
-        if (letGo && beforeLetGo.size === 0) {
-          // The release publishes while the client is gone, before the check-back's time.
-          writeFileSync(join(cwd, "release.txt"), `Published version ${VERSION}.\n`);
-          beforeLetGo = new Set(
-            replies(mainEntries(transcriptFile())).map((entry) => usageOf(entry).id),
-          );
-          log(
-            `client let go at ${Math.round((letGo.at - (back?.at ?? 0)) / 1000)} s; ${letGo.before} processes before, ${letGo.after} after; published`,
-          );
-        }
         await pause(turns[1] && !turns[1].endedAt ? 1000 : TICK_MS);
       }
       supervisor.watch.stopWatchdog();
+      log(
+        `let go: ${JSON.stringify(letGo && { ...letGo, afterCheckBackSet: letGo.at - (back?.at ?? 0) })}; ${beforeLetGo.size} replies before it`,
+      );
       log(
         `turns: ${JSON.stringify(turns.map(({ text, ...rest }) => ({ ...rest, text: text.slice(0, 200) })))}`,
       );
@@ -300,6 +319,8 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       expect(turns[1]?.at).toBeGreaterThanOrEqual(back?.until ?? Infinity);
       expect(turns[1]?.at).toBeGreaterThan(letGo?.at ?? Infinity);
       expect(turns[1]?.clients).toBe(0);
+      expect(turns[1]?.published).toBe(true);
+      expect(beforeLetGo.size).toBeGreaterThan(0);
       expect(session?.sessionId).toBe(sessionId);
       expect(reported()).toBe(true);
       expect(shellCommands(entries).filter((command) => /\bsleep\b/.test(command))).toEqual([]);
