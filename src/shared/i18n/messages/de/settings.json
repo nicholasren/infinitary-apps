@@ -105,7 +105,6 @@
   "settingsAutomationEventNotConnected": "Eine gerade nicht verbundene Integration",
   "settingsAutomationEventReleasePublished": "Ein Release wird veröffentlicht",
   "settingsAutomationEventTaskClosed": "Eine Aufgabe wird geschlossen",
-  "settingsAutomationEventTaskReleased": "Arbeit erscheint in einem Release",
   "settingsAutomationEventTaskTagged": "Arbeit erreicht ein Tag",
   "settingsAutomationEventsPreview": "- (eine Zusammenfassung jedes eingetroffenen Ereignisses)",
   "settingsAutomationFilterGmailSearch": "Suchbegriffe (in Gmails Form, etwa from:ada@example.com; leer für jede Nachricht)",

@@ -154,9 +154,9 @@ describe("FirstmateAgent start held by its own open card", () => {
     expect(f.tasks.starts.startAttemptOf(f.task.id)).toBeFalsy();
   });
 
-  // INF-7238 review: a release-moment task waiting on a finished parent is held by the
+  // INF-7238 review: a tag-moment task waiting on a finished parent is held by the
   // parent's merged part, which no edge names, so removing the parent's edge is its last wait.
-  it("removes a release-moment task's edge to a part its finished parent still holds, and refuses the parent's last edge while the card waits", async () => {
+  it("removes a tag-moment task's edge to a part its finished parent still holds, and refuses the parent's last edge while the card waits", async () => {
     const f = await cardUp();
     seedTask(f.tasks, { id: "export", title: "Rework the export", status: "queued" });
     seedTask(f.tasks, {
@@ -167,15 +167,15 @@ describe("FirstmateAgent start held by its own open card", () => {
     });
     f.tasks.close("writer", { status: "done", reason: "merged", actor: "host" });
     f.tasks.close("export", { status: "done", reason: "finished", actor: "host" });
-    await f.agent.converse("tell the issue once the export rework ships in a release");
+    await f.agent.converse("tell the issue once a tag holds the export rework");
     await f.tools.get("update_task")?.execute("wait", {
       task: f.task.key,
       side_effect: true,
-      moment: "release",
+      moment: "tag",
       start_policy: "when-ready",
       blocked_by: ["export", "writer"],
     });
-    f.session.emitTurnEnd("It waits for the release.");
+    f.session.emitTurnEnd("It waits for the tag.");
     f.session.resolveNextPrompt();
     await tick();
     expect(f.tasks.graph.waitingOn(f.task.id).map((row) => row.id)).toEqual(["writer"]);

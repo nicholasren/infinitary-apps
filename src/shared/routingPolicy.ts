@@ -313,14 +313,14 @@ export const workShapeSchema = z.object({
   /**
    * When a side-effect task's outside action may happen, set by the first
    * mate from how the project ships (docs/task-graph.md, "A side-effect
-   * task"): `release` keeps it unstarted while any merged work it waits
-   * on, a merged wait or a finished wait's merged part, has no recorded
-   * first release; `tag` keeps it unstarted until one tag, matching
-   * `side_effect_tag` when set, holds all of that merged work; `merge`, or
-   * none, starts it once every wait closed done. Only on a task marked
-   * `side_effect`.
+   * task"): `tag` keeps it unstarted until one tag, matching
+   * `side_effect_tag` when set, holds all the merged work it waits on, a
+   * merged wait or a finished wait's merged part; `merge`, or none, starts
+   * it once every wait closed done. Only on a task marked `side_effect`.
+   * A `release` an earlier build saved became `tag` at the upgrade
+   * (`moveReleaseWaitsToTags`, src/core/storage/releaseWaitMigration.ts).
    */
-  side_effect_moment: z.enum(["release", "tag", "merge"]).optional(),
+  side_effect_moment: z.enum(["tag", "merge"]).optional(),
   /**
    * The regular expression a tag-moment task's tag name must match, such as
    * `^v[0-9]`; none means any tag. Refused when it does not compile.
@@ -415,7 +415,7 @@ export const workShapeSchema = z.object({
    * The host filed this task to work in place, in its project's own folder,
    * with no working copy, branch, pull request or completion decision
    * (INF-549, docs/task-record.md "A folder a merge left behind"). Only the
-   * host writes it, in one of three shapes.
+   * host writes it, in one of two shapes.
    *
    * A folder a merge left behind, or one missing or behind where other work
    * found it (INF-572), carries the facts the folder was refused on: the default branch, the merged version the folder must reach
@@ -425,12 +425,6 @@ export const workShapeSchema = z.object({
    *
    * A pull request an abandoned task could not close carries that pull
    * request (`pull`): the host closes the task once it reads it closed.
-   *
-   * A release check carries the merged tasks it was filed for (`release`):
-   * work a release-moment side-effect task waits on with no recorded first
-   * release (docs/task-record.md, "A release check"). The host closes it only
-   * on a report that hands nothing on (`releaseCheckReported`); a blocked
-   * report keeps it open.
    *
    * The host renders the brief from each at each start.
    *
@@ -474,17 +468,6 @@ export const workShapeSchema = z.object({
         after: z.string().optional(),
         after_id: z.string(),
       }),
-      z.object({
-        release: z.object({
-          /** The merged tasks it looks for, by id, as the host listed them when it filed the check. */
-          tasks: z.array(z.string()),
-          /**
-           * A digest of the tags origin held when the host filed it, or absent
-           * when the read failed: another digest starts the next check sooner.
-           */
-          tags: z.string().optional(),
-        }),
-      }),
       z.object({ folder: z.literal(true) }),
     ])
     .optional(),
@@ -509,13 +492,6 @@ export function isFolderWork(
 
 export function isPullRepair(facts: InPlaceWork | undefined): facts is InPlacePull {
   return facts !== undefined && "pull" in facts;
-}
-
-/** The facts of the host's release check for a project (docs/task-record.md, "A release check"). */
-export type InPlaceRelease = Extract<InPlaceWork, { release: unknown }>;
-
-export function isReleaseCheck(facts: InPlaceWork | undefined): facts is InPlaceRelease {
-  return facts !== undefined && "release" in facts;
 }
 
 /**

@@ -103,7 +103,6 @@
   "settingsAutomationEventNotConnected": "지금 연결되지 않은 연동",
   "settingsAutomationEventReleasePublished": "릴리스가 게시됨",
   "settingsAutomationEventTaskClosed": "작업이 닫힘",
-  "settingsAutomationEventTaskReleased": "작업이 릴리스에 포함됨",
   "settingsAutomationEventTaskTagged": "작업이 태그에 포함됨",
   "settingsAutomationEventsPreview": "- (도착한 각 이벤트의 요약)",
   "settingsAutomationFilterGmailSearch": "검색어(Gmail 형식, 예: from:ada@example.com. 비워 두면 모든 메시지)",

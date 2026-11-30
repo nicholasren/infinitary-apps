@@ -580,8 +580,7 @@ export class TaskGraph {
    * then age. The R1 sweep dispatches these.
    */
   listReady(): TaskRecord[] {
-    // A release-moment task's merged work with no first release, or a
-    // tag-moment task's merged work no matching tag holds yet, a merged wait
+    // A tag-moment task's merged work no matching tag holds yet, a merged wait
     // or a finished wait's merged part, still holds its start ("A side-effect
     // task"), and so do a side-effect task's waits closed with nothing merged
     // and a wait on an answered plan whose parts are still to come ("A wait on
@@ -591,9 +590,7 @@ export class TaskGraph {
       .listReady()
       .filter(
         (record) =>
-          !this.awaitsFirstmateGo(record) &&
-          this.awaitingRelease(record).length === 0 &&
-          this.tagStartable(record),
+          !this.awaitsFirstmateGo(record) && this.tagStartable(record),
       );
     const approved = this.approvedCandidates().filter(
       (record) => this.awaitingPlanParts(record).length === 0,
@@ -1085,10 +1082,9 @@ export class TaskGraph {
 
   /**
    * What holds an open task's start: each wait not closed done, less the
-   * ones an approval answers, and, on a release-moment side-effect task,
-   * each merged wait or finished wait's merged part with no recorded first
-   * release (`awaitingRelease`), or on a tag-moment one, each such part no
-   * matching tag holds yet (`awaitingTag`).
+   * ones an approval answers, and, on a tag-moment side-effect task, each
+   * merged wait or finished wait's merged part no matching tag holds yet
+   * (`awaitingTag`).
    */
   waitingOn(id: string): TaskRecord[] {
     const waiting = this.unanswered(
@@ -1099,20 +1095,7 @@ export class TaskGraph {
       ).map(({ task }) => task),
     );
     const record = this.writer.store.get(id);
-    return record
-      ? [...waiting, ...this.awaitingRelease(record), ...this.awaitingTag(record)]
-      : waiting;
-  }
-
-  /**
-   * The merged work a release-moment side-effect task still waits on to
-   * ship (docs/task-graph.md, "A side-effect task"): each merge its done
-   * waits shipped in (`mergedWork`) with no recorded first release, in edge
-   * order, while the task is open. Empty for any other task.
-   */
-  awaitingRelease(record: Pick<TaskRecord, "id" | "status" | "shape">): TaskRecord[] {
-    if (!TaskGraph.startsAtRelease(record)) return [];
-    return this.mergedWaits(record).filter((task) => !task.delivery?.firstRelease);
+    return record ? [...waiting, ...this.awaitingTag(record)] : waiting;
   }
 
   /** Each merge a task's done waits shipped in (`mergedWork`), once each, in edge order. */
@@ -1182,15 +1165,6 @@ export class TaskGraph {
       record.status === "open" &&
       record.shape?.side_effect === true &&
       record.shape.side_effect_moment === "tag"
-    );
-  }
-
-  /** Whether an open side-effect task's moment is the release ("A side-effect task"). */
-  static startsAtRelease(record: Pick<TaskRecord, "status" | "shape">): boolean {
-    return (
-      record.status === "open" &&
-      record.shape?.side_effect === true &&
-      record.shape.side_effect_moment === "release"
     );
   }
 

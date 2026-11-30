@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "retire-task-releases",
+      "kind": "removal",
+      "area": "tasks",
+      "title": "Follow-up steps and automations wait for a tag instead of a recorded release",
+      "body": "The Work ships in a release event and the short Find the first release of merged work task are gone. A step you asked for once work is in a release now waits until one of your project's tags holds the work, and automations you made on Work ships in a release now wait on Work reaches a tag for the same tasks. Those waits start only in a project that tags its releases.",
+      "noPicture": "This removes an automation event and a background task; the screens that remain are laid out as before.",
+      "docsSite": ["automation", "tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

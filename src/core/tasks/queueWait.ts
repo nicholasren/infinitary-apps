@@ -60,11 +60,6 @@ export function queueWaitOf(
    */
   awaitsGo: boolean | "nothing-merged" | "plan-parts" = false,
   /**
-   * The merged work a release-moment side-effect task still waits on to
-   * ship (`TaskGraph.awaitingRelease`).
-   */
-  unreleased: readonly TaskRecord[] = [],
-  /**
    * The merged work a tag-moment side-effect task still waits on a tag to
    * hold (`TaskGraph.awaitingTag`).
    */
@@ -104,15 +99,8 @@ export function queueWaitOf(
         : undefined,
     );
   }
-  // Only once nothing else it waits on is unfinished: a release-moment task's
-  // merged waits or parts that have not shipped (docs/task-graph.md, "A side-effect task").
-  if (unreleased.length) {
-    const merged = unreleased.map((task) => task.closedAt);
-    return dated(
-      m.taskQueueWaitRelease({ tasks: formatList(unreleased.map((task) => task.key || task.id)) }),
-      merged.every((at) => at != null) ? Math.max(...(merged as number[])) : undefined,
-    );
-  }
+  // Only once nothing else it waits on is unfinished: a tag-moment task's
+  // merged waits or parts that no tag holds yet (docs/task-graph.md, "A side-effect task").
   if (untagged.length) {
     const merged = untagged.map((task) => task.closedAt);
     return dated(

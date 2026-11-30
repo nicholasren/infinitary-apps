@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "Eine gerade nicht verbundene Integration";
 "settingsAutomationEventReleasePublished" = "Ein Release wird veröffentlicht";
 "settingsAutomationEventTaskClosed" = "Eine Aufgabe wird geschlossen";
-"settingsAutomationEventTaskReleased" = "Arbeit erscheint in einem Release";
 "settingsAutomationEventTaskTagged" = "Arbeit erreicht ein Tag";
 "settingsAutomationEventsPreview" = "- (eine Zusammenfassung jedes eingetroffenen Ereignisses)";
 "settingsAutomationFilterGmailSearch" = "Suchbegriffe (in Gmails Form, etwa from:ada@example.com; leer für jede Nachricht)";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "Wartet auf %1$@";
 "taskQueueWaitEvent" = "Wartet auf %1$@";
 "taskQueueWaitPlanParts" = "Wartet, bis die Teile des Plans angelegt sind";
-"taskQueueWaitRelease" = "Wartet, bis %1$@ in einer Version erscheint";
 "taskQueueWaitSince" = "%2$@ · seit %1$@";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · Beginn der Wartezeit nicht erfasst";
 "taskQueueWaitTag" = "Wartet auf ein Tag, das %1$@ enthält";
-"taskReleaseCheckClosed" = "die Versionsprüfung hat gemeldet";
-"taskReleaseCheckReported" = "Die Versionsprüfung hat gemeldet, was sie gefunden hat.";
-"taskReleaseCheckTitle" = "Erste Version mit der zusammengeführten Arbeit finden";
 "taskStartWaitsTag" = "%1$@ kann noch nicht starten: Sie startet, sobald eines der Tags ihres Projekts die gesamte zusammengeführte Arbeit enthält, auf die sie wartet.";
 "taskStatusComputerRestarting" = "%1$@ wird neu gestartet";
 "taskStatusComputerUpdating" = "%1$@ wird aktualisiert";

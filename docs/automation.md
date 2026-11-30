@@ -109,24 +109,16 @@ It fires once the named task is closed, whatever closed it, and a task the recor
 Its cursor only marks that the rule looked, so a task that closed before the rule's first look still fires it on the next one.
 It declares `atOnce`, and every close looks at once at the rules listening to it (`lookOnClose`), so nothing waits for the next minute.
 
-## Work ships in a release
-
-The app's own tasks tell a second event beside "A task closes": `tasks/task_released`, "Work ships in a release", with the same required `task` filter (`TASK_RELEASED_EVENT` in `src/core/integrations/appEvents.ts`, looked at by `taskEvents`).
-It fires once the record holds the named task's first release (`delivery.firstRelease`), which a crewmate records after verifying a published release (`docs/task-record.md`, `report.first_release`), never from merge time; while a release-moment task waits on that work, the host's release check is the crewmate that looks (`docs/task-record.md`, "A release check").
-A task closed without a release, and a task the record no longer holds, never fires it.
-Its item names the task, the release's version and its page, carried once, so it never fires twice.
-Its look runs every minute, so it fires within about a minute of the release being recorded.
-A release-moment side-effect task needs no hold, since the host keeps it unstarted until its merged waits, and a finished wait's merged parts, have a first release; the first mate holds on it a started merge-moment side-effect task whose words still name a release (`docs/task-graph.md`, "A side-effect task"; "A rule that ends a hold" above).
-
 ## Work reaches a tag
 
-The app's own tasks tell a third event: `tasks/task_tagged`, "Work reaches a tag" (`TASK_TAGGED_EVENT` in `src/core/integrations/appEvents.ts`, looked at by `taskEvents` with the host's `TagWaits`).
+The app's own tasks tell a second event beside "A task closes": `tasks/task_tagged`, "Work reaches a tag" (`TASK_TAGGED_EVENT` in `src/core/integrations/appEvents.ts`, looked at by `taskEvents` with the host's `TagWaits`).
 Its required `tasks` filter names one or more tasks by key, separated by commas, a parent standing for its merged parts; its optional `tag` filter is a regular expression the tag's name must match.
 A key that names no task and an expression that does not compile are refused when the rule is saved.
 It fires once one tag holds every merged part of the named tasks, read with git in the project's folder (`docs/task-record.md`, "A tag wait"); its item names that tag and its project, and once it has run the rule completes and looks no more, so it never fires twice, even when another tag is later found first.
 It never fires while a named task is open, and never for work that closed with nothing merged.
 Its look runs every five minutes and reads origin's tags each time, so it fires within about five minutes of the tag and keeps nothing across a restart.
-A tag-moment side-effect task needs no hold: the host keeps it unstarted until a matching tag holds its merged waits (`docs/task-graph.md`, "A side-effect task").
+A tag-moment side-effect task needs no hold: the host keeps it unstarted until a matching tag holds its merged waits (`docs/task-graph.md`, "A side-effect task"); the first mate holds on it a started merge-moment side-effect task whose words name a release or a tag, with the expression for the product the work ships in ("A rule that ends a hold" above).
+A rule or hold an earlier build saved on "Work ships in a release" (`tasks/task_released`) waits on this event instead, naming the same task with no expression (`docs/saved-data-compatibility.md`, "Release waits moved to tags").
 
 ## The automation's page
 

@@ -69415,33 +69415,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `A task closes`;
   }
-  function settingsAutomationEventTaskReleased() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `يصدر العمل في إصدار`;
-      case "de":
-        return `Arbeit erscheint in einem Release`;
-      case "es":
-        return `El trabajo sale en una versión publicada`;
-      case "fr":
-        return `Le travail paraît dans une version publiée`;
-      case "ja":
-        return `作業がリリースに含まれる`;
-      case "ko":
-        return `작업이 릴리스에 포함됨`;
-      case "pt-BR":
-        return `O trabalho sai em uma versão publicada`;
-      case "zh-Hans":
-        return `工作随版本发布`;
-      case "zh-Hant":
-        return `工作隨版本發布`;
-      case "en-XA":
-        return `[Ŵöŕķ šĥîþš îñ á ŕéļéášé ~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Work ships in a release‬`;
-    }
-    return `Work ships in a release`;
-  }
   function settingsAutomationEventTaskTagged() {
     switch (currentLanguage()) {
       case "ar":
@@ -117974,34 +117947,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Waiting for the plan's parts to be filed`;
   }
-  function taskQueueWaitRelease(input2) {
-    const tasks = input2.tasks;
-    switch (currentLanguage()) {
-      case "ar":
-        return `بانتظار صدور ${tasks} في إصدار`;
-      case "de":
-        return `Wartet, bis ${tasks} in einer Version erscheint`;
-      case "es":
-        return `Esperando a que ${tasks} salga en una versión`;
-      case "fr":
-        return `Attend la publication de ${tasks} dans une version`;
-      case "ja":
-        return `${tasks} のリリース待ち`;
-      case "ko":
-        return `${tasks} 릴리스 대기 중`;
-      case "pt-BR":
-        return `Aguardando ${tasks} sair em uma versão`;
-      case "zh-Hans":
-        return `正在等待 ${tasks} 随版本发布`;
-      case "zh-Hant":
-        return `正在等待 ${tasks} 隨版本發布`;
-      case "en-XA":
-        return `[Ŵáîţîñĝ ƒöŕ ${tasks} ţö šĥîþ îñ á ŕéļéášé ~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Waiting for ‬${tasks}‮ to ship in a release‬`;
-    }
-    return `Waiting for ${tasks} to ship in a release`;
-  }
   function taskQueueWaitSince(input2) {
     const since = input2.since;
     const wait = input2.wait;
@@ -118086,87 +118031,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Waiting for a tag holding ‬${tasks}`;
     }
     return `Waiting for a tag holding ${tasks}`;
-  }
-  function taskReleaseCheckClosed() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `أبلغ فحص الإصدار`;
-      case "de":
-        return `die Versionsprüfung hat gemeldet`;
-      case "es":
-        return `la comprobación de versiones informó`;
-      case "fr":
-        return `la vérification des versions a répondu`;
-      case "ja":
-        return `リリース確認が報告しました`;
-      case "ko":
-        return `릴리스 확인이 보고했어요`;
-      case "pt-BR":
-        return `a verificação de versões informou`;
-      case "zh-Hans":
-        return `版本检查已报告`;
-      case "zh-Hant":
-        return `版本檢查已回報`;
-      case "en-XA":
-        return `[ţĥé ŕéļéášé çĥéçķ ŕéþöŕţéð ~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮the release check reported‬`;
-    }
-    return `the release check reported`;
-  }
-  function taskReleaseCheckReported() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `أبلغ فحص الإصدار بما وجده.`;
-      case "de":
-        return `Die Versionsprüfung hat gemeldet, was sie gefunden hat.`;
-      case "es":
-        return `La comprobación de versiones informó de lo que encontró.`;
-      case "fr":
-        return `La vérification des versions a indiqué ce qu’elle a trouvé.`;
-      case "ja":
-        return `リリース確認が見つけた内容を報告しました。`;
-      case "ko":
-        return `릴리스 확인이 찾은 내용을 보고했어요.`;
-      case "pt-BR":
-        return `A verificação de versões informou o que encontrou.`;
-      case "zh-Hans":
-        return `版本检查已报告它的发现。`;
-      case "zh-Hant":
-        return `版本檢查已回報它的發現。`;
-      case "en-XA":
-        return `[Ţĥé ŕéļéášé çĥéçķ ŕéþöŕţéð ŵĥáţ îţ ƒöûñð. ~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮The release check reported what it found.‬`;
-    }
-    return `The release check reported what it found.`;
-  }
-  function taskReleaseCheckTitle() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `البحث عن أول إصدار يضم العمل المدمج`;
-      case "de":
-        return `Erste Version mit der zusammengeführten Arbeit finden`;
-      case "es":
-        return `Encontrar la primera versión con el trabajo fusionado`;
-      case "fr":
-        return `Trouver la première version contenant le travail fusionné`;
-      case "ja":
-        return `マージ済みの作業を最初に含んだリリースを探す`;
-      case "ko":
-        return `병합된 작업이 처음 포함된 릴리스 찾기`;
-      case "pt-BR":
-        return `Encontrar a primeira versão com o trabalho mesclado`;
-      case "zh-Hans":
-        return `查找首个包含已合并工作的版本`;
-      case "zh-Hant":
-        return `查找首個包含已合併工作的版本`;
-      case "en-XA":
-        return `[Ƒîñð ţĥé ƒîŕšţ ŕéļéášé öƒ ɱéŕĝéð ŵöŕķ ~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Find the first release of merged work‬`;
-    }
-    return `Find the first release of merged work`;
   }
   function taskStartWaitsTag(input2) {
     const task = input2.task;
@@ -126925,7 +126789,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationEventNotConnected,
     settingsAutomationEventReleasePublished,
     settingsAutomationEventTaskClosed,
-    settingsAutomationEventTaskReleased,
     settingsAutomationEventTaskTagged,
     settingsAutomationEventsPreview,
     settingsAutomationFilterGmailSearch,
@@ -128611,13 +128474,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskPostureWaitingFor,
     taskQueueWaitEvent,
     taskQueueWaitPlanParts,
-    taskQueueWaitRelease,
     taskQueueWaitSince,
     taskQueueWaitSinceUnrecorded,
     taskQueueWaitTag,
-    taskReleaseCheckClosed,
-    taskReleaseCheckReported,
-    taskReleaseCheckTitle,
     taskStartWaitsTag,
     taskStatusComputerRestarting,
     taskStatusComputerUpdating,
@@ -130947,7 +130806,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationEventNotConnected": [],
     "settingsAutomationEventReleasePublished": [],
     "settingsAutomationEventTaskClosed": [],
-    "settingsAutomationEventTaskReleased": [],
     "settingsAutomationEventTaskTagged": [],
     "settingsAutomationEventsPreview": [],
     "settingsAutomationFilterGmailSearch": [],
@@ -132633,13 +132491,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskPostureWaitingFor": ["who"],
     "taskQueueWaitEvent": ["event"],
     "taskQueueWaitPlanParts": [],
-    "taskQueueWaitRelease": ["tasks"],
     "taskQueueWaitSince": ["since", "wait"],
     "taskQueueWaitSinceUnrecorded": ["wait"],
     "taskQueueWaitTag": ["tasks"],
-    "taskReleaseCheckClosed": [],
-    "taskReleaseCheckReported": [],
-    "taskReleaseCheckTitle": [],
     "taskStartWaitsTag": ["task"],
     "taskStatusComputerRestarting": ["computer"],
     "taskStatusComputerUpdating": ["computer"],
@@ -149682,14 +149536,14 @@ ${startersHtml()}`;
     /**
      * When a side-effect task's outside action may happen, set by the first
      * mate from how the project ships (docs/task-graph.md, "A side-effect
-     * task"): `release` keeps it unstarted while any merged work it waits
-     * on, a merged wait or a finished wait's merged part, has no recorded
-     * first release; `tag` keeps it unstarted until one tag, matching
-     * `side_effect_tag` when set, holds all of that merged work; `merge`, or
-     * none, starts it once every wait closed done. Only on a task marked
-     * `side_effect`.
+     * task"): `tag` keeps it unstarted until one tag, matching
+     * `side_effect_tag` when set, holds all the merged work it waits on, a
+     * merged wait or a finished wait's merged part; `merge`, or none, starts
+     * it once every wait closed done. Only on a task marked `side_effect`.
+     * A `release` an earlier build saved became `tag` at the upgrade
+     * (`moveReleaseWaitsToTags`, src/core/storage/releaseWaitMigration.ts).
      */
-    side_effect_moment: _enum(["release", "tag", "merge"]).optional(),
+    side_effect_moment: _enum(["tag", "merge"]).optional(),
     /**
      * The regular expression a tag-moment task's tag name must match, such as
      * `^v[0-9]`; none means any tag. Refused when it does not compile.
@@ -149780,7 +149634,7 @@ ${startersHtml()}`;
      * The host filed this task to work in place, in its project's own folder,
      * with no working copy, branch, pull request or completion decision
      * (INF-549, docs/task-record.md "A folder a merge left behind"). Only the
-     * host writes it, in one of three shapes.
+     * host writes it, in one of two shapes.
      *
      * A folder a merge left behind, or one missing or behind where other work
      * found it (INF-572), carries the facts the folder was refused on: the default branch, the merged version the folder must reach
@@ -149790,12 +149644,6 @@ ${startersHtml()}`;
      *
      * A pull request an abandoned task could not close carries that pull
      * request (`pull`): the host closes the task once it reads it closed.
-     *
-     * A release check carries the merged tasks it was filed for (`release`):
-     * work a release-moment side-effect task waits on with no recorded first
-     * release (docs/task-record.md, "A release check"). The host closes it only
-     * on a report that hands nothing on (`releaseCheckReported`); a blocked
-     * report keeps it open.
      *
      * The host renders the brief from each at each start.
      *
@@ -149837,17 +149685,6 @@ ${startersHtml()}`;
         /** The abandoned task that opened it, by key and by id. */
         after: string().optional(),
         after_id: string()
-      }),
-      object({
-        release: object({
-          /** The merged tasks it looks for, by id, as the host listed them when it filed the check. */
-          tasks: array(string()),
-          /**
-           * A digest of the tags origin held when the host filed it, or absent
-           * when the read failed: another digest starts the next check sooner.
-           */
-          tags: string().optional()
-        })
       }),
       object({ folder: literal(true) })
     ]).optional()

@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "目前未連結的整合";
 "settingsAutomationEventReleasePublished" = "發布了新版本";
 "settingsAutomationEventTaskClosed" = "任務關閉";
-"settingsAutomationEventTaskReleased" = "工作隨版本發布";
 "settingsAutomationEventTaskTagged" = "工作進入標籤";
 "settingsAutomationEventsPreview" = "- （每個到達事件的摘要）";
 "settingsAutomationFilterGmailSearch" = "搜尋字詞（Gmail 自己的格式，例如 from:ada@example.com；留空則接收每封郵件）";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "正在等待 %1$@";
 "taskQueueWaitEvent" = "正在等待 %1$@";
 "taskQueueWaitPlanParts" = "正在等待建立計畫的各個部分";
-"taskQueueWaitRelease" = "正在等待 %1$@ 隨版本發布";
 "taskQueueWaitSince" = "%2$@ · 自 %1$@ 起";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · 未記錄等待開始時間";
 "taskQueueWaitTag" = "正在等待包含 %1$@ 的標籤";
-"taskReleaseCheckClosed" = "版本檢查已回報";
-"taskReleaseCheckReported" = "版本檢查已回報它的發現。";
-"taskReleaseCheckTitle" = "查找首個包含已合併工作的版本";
 "taskStartWaitsTag" = "暫時無法開始 %1$@：當其專案的某個標籤包含它所等待的全部已合併工作時，它才會開始。";
 "taskStatusComputerRestarting" = "%1$@ 正在重新啟動";
 "taskStatusComputerUpdating" = "%1$@ 正在更新";

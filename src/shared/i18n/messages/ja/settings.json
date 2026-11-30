@@ -103,7 +103,6 @@
   "settingsAutomationEventNotConnected": "現在接続されていない連携",
   "settingsAutomationEventReleasePublished": "リリースが公開される",
   "settingsAutomationEventTaskClosed": "タスクが終了する",
-  "settingsAutomationEventTaskReleased": "作業がリリースに含まれる",
   "settingsAutomationEventTaskTagged": "作業がタグに含まれる",
   "settingsAutomationEventsPreview": "-（届いた各イベントの要約）",
   "settingsAutomationFilterGmailSearch": "検索語（Gmail の形式。例：from:ada@example.com。空欄ならすべてのメッセージ）",

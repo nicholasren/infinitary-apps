@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "An integration not connected now";
 "settingsAutomationEventReleasePublished" = "A release is published";
 "settingsAutomationEventTaskClosed" = "A task closes";
-"settingsAutomationEventTaskReleased" = "Work ships in a release";
 "settingsAutomationEventTaskTagged" = "Work reaches a tag";
 "settingsAutomationEventsPreview" = "- (a summary of each event that arrived)";
 "settingsAutomationFilterGmailSearch" = "Search words (Gmail's own, such as from:ada@example.com; empty for every message)";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "Waiting for %1$@";
 "taskQueueWaitEvent" = "Waiting for %1$@";
 "taskQueueWaitPlanParts" = "Waiting for the plan's parts to be filed";
-"taskQueueWaitRelease" = "Waiting for %1$@ to ship in a release";
 "taskQueueWaitSince" = "%2$@ · since %1$@";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · start of wait not recorded";
 "taskQueueWaitTag" = "Waiting for a tag holding %1$@";
-"taskReleaseCheckClosed" = "the release check reported";
-"taskReleaseCheckReported" = "The release check reported what it found.";
-"taskReleaseCheckTitle" = "Find the first release of merged work";
 "taskStartWaitsTag" = "Cannot start %1$@ yet: it starts once one of its project's tags holds all the merged work it waits on.";
 "taskStatusComputerRestarting" = "%1$@ is restarting";
 "taskStatusComputerUpdating" = "%1$@ is updating";

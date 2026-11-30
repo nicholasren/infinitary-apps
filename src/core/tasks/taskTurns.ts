@@ -6,7 +6,6 @@ import { providerOutageFold, type TypedFailure } from "@shared/plainProblem";
 import type { DecisionRecord, InterruptEventData, SteerEventData } from "@shared/provenance";
 import type { IntelligenceBucket } from "@shared/quota";
 import { type KeptRecoveryWay, recoveryWay, type WorkWait } from "@shared/recovery";
-import type { FirstReleaseReport } from "@shared/taskRelease";
 import type { HandoverFile } from "@shared/work";
 import { redactObserveText } from "../observe/redact";
 import { capWithOverflow, MESSAGE_EXCERPT_LIMIT } from "../overflow";
@@ -46,7 +45,6 @@ export type RelayedCaptainWords = { from: string } & RelayedWords;
 export type ReportDeclaration = {
   /** Explicit individually correlated answers, saved immediately by the inbox owner. */
   responses?: CrewResponse[];
-  firstRelease?: FirstReleaseReport;
   workWait?: WorkWait;
   recoveryWays?: KeptRecoveryWay[];
   validation?: KeptValidationInput;
@@ -381,7 +379,6 @@ export class TaskTurns {
             : {}),
           ...(input.declared?.captainWords ? { captainWords: input.declared.captainWords } : {}),
           ...(result ? { result } : {}),
-          ...(input.declared?.firstRelease ? { firstRelease: input.declared.firstRelease } : {}),
           ...(input.declared?.responses?.length ? { responses: input.declared.responses } : {}),
           ...(recovery.workWait ? { workWait: recovery.workWait } : {}),
           ...(recovery.recoveryWays ? { recoveryWays: recovery.recoveryWays } : {}),

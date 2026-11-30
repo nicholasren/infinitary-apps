@@ -476,7 +476,7 @@ export class ReportIntake {
       throw new Error(CREWMATE_ANSWER_ASK);
     }
     const heldSummary = summary?.replace(/\s+/g, " ").trim();
-    const { recordedReleases, linked, responseReceipts } = this.options.tasks.atomic(
+    const { linked, responseReceipts } = this.options.tasks.atomic(
       () => ({
         // Saved now, counted at the turn's end (INF-3165): a turn the
         // provider fails after this call keeps the words on the record, and
@@ -493,9 +493,6 @@ export class ReportIntake {
             responseText,
           ),
         ),
-        recordedReleases: declaration?.firstRelease
-          ? this.options.tasks.delivery.recordFirstRelease(task.id, declaration.firstRelease)
-          : undefined,
         linked: this.linkReportedWaits(task, declaration?.waitsOn),
       }),
       () => {},
@@ -512,10 +509,6 @@ export class ReportIntake {
           (response) =>
             `Saved response ${response.responseId}; first mate notification ${response.handledAt !== null ? "already handled (delivery handling, not correctness)" : response.deliveredAt !== null ? "delivered to its session; handling still pending" : "queued immediately (not yet confirmed delivered or handled)"}. Later reports do not replace it.`,
         ),
-      );
-    if (recordedReleases !== undefined)
-      receipt.push(
-        `Recorded ${recordedReleases} first-release attribution(s); existing attributions kept unless explicitly corrected.`,
       );
     if (declaration?.wait) {
       receipt.push(
@@ -712,7 +705,6 @@ export class ReportIntake {
       ...(recoveryWays ? { recoveryWays } : {}),
       ...(ask ? { needsFirstmate: kept(ask) } : {}),
       ...(captainWords ? { captainWordsFrom: captainWords.from, captainWords } : {}),
-      ...(declared?.firstRelease ? { firstRelease: declared.firstRelease } : {}),
       ...(result ? { result } : {}),
       ...(checkBack ? { checkBack } : {}),
     };

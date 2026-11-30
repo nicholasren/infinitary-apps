@@ -41,7 +41,6 @@ import { runbookSkillFilesSchema } from "./runbooks";
 import { sourceIdentitySchema } from "./selfSource";
 import { placedCompactionSchema } from "./summaryPoint";
 import { heldSignInSchema, taskBrowserFactSchema, taskBrowserFrameSchema } from "./taskBrowser";
-import { firstReleaseReportSchema } from "./taskRelease";
 import { toolObservationSchema } from "./toolCompletion";
 import {
   bundledRefSchema,
@@ -601,7 +600,6 @@ export const workRequests = {
       declared: z
         .object({
           responses: z.array(crewResponseSchema).optional(),
-          firstRelease: firstReleaseReportSchema.optional(),
           validation: keptValidationInputSchema.optional(),
           workWait: workWaitSchema.optional(),
           recoveryWays: z.array(keptRecoveryWaySchema).optional(),

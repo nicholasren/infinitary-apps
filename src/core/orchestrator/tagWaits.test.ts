@@ -380,7 +380,6 @@ describe("a tag-moment side-effect task (INF-7716 Part 1)", () => {
           graph.linksTo(record.id),
           [],
           false,
-          graph.awaitingRelease(record),
           graph.awaitingTag(record),
         )?.line ?? ""
       );

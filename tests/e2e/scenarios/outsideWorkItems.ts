@@ -18,16 +18,12 @@ import { calledTool, providerMessages, sinceLastUser } from "../providerRequest"
  * integrations command in its shell.
  */
 
-/** The merged and released fix both items wait on, seeded before launch. */
+/** The merged fix both items wait on, seeded before launch. */
 export const OUTSIDE_FIX = {
   id: "coldfix1",
   title: "Stop the meter idling on a cold start",
   summary: "The meter now reads on a cold start instead of idling.",
-  release: {
-    version: "1.4.0",
-    url: "https://github.com/octo/meterlab/releases/tag/v1.4.0",
-    evidence: "The release's notes list the cold start fix.",
-  },
+  mergedSha: "5e8a1c3f7b2d9e4a6c0f8b1d3e5a7c9f2b4d6e81",
 };
 
 /** The issue's address on GitHub, the one open issue the stand-in holds. */
@@ -36,7 +32,7 @@ export const OUTSIDE_ISSUE_URL = `https://github.com/octo/meterlab/issues/${STUB
 export const OUTSIDE_ISSUE_ASK = "tell the cold start issue how its fix ended";
 export const OUTSIDE_ISSUE_TITLE = "Tell the cold start issue how its fix ended";
 /** The waiting task's goal, which its brief carries and its scripted crewmate answers. */
-export const OUTSIDE_ISSUE_GOAL = `Reply on ${OUTSIDE_ISSUE_URL} with what changed and its first release, and close it, once the cold start fix ships.`;
+export const OUTSIDE_ISSUE_GOAL = `Reply on ${OUTSIDE_ISSUE_URL} with what changed and the tag that ships it, and close it, once the cold start fix ships.`;
 export const OUTSIDE_ISSUE_REPLY =
   "Fixed in 1.4.0 (https://github.com/octo/meterlab/releases/tag/v1.4.0): the meter now reads on a cold start.";
 /** The reader's two writes, in order: the reply, then the close. */

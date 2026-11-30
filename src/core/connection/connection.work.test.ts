@@ -200,16 +200,8 @@ describe("the home's connection", () => {
       older.invoke("inf:work:report", [
         {
           task: "t1",
-          callId: "first-release",
+          callId: "older-report",
           text: "Verified the first published release.",
-          declared: {
-            firstRelease: {
-              version: "0.6.0",
-              url: "https://github.com/infinitary-labs/infinitary/releases/tag/v0.6.0",
-              evidence: "Published source contains the merge; earlier releases do not.",
-              tasks: ["INF-1607"],
-            },
-          },
         },
       ]),
     ).rejects.toThrow("takes no work from a home");

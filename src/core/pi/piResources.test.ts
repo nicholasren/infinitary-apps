@@ -825,7 +825,7 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // INF-6293's approved plan makes room for the tradeoff chart text: the merge permission line says the same in fewer words.
   // INF-6639 (the captain's yes) restores the read-only, closed-answer, bounded-work, last-piece and parent lines and "more than one part", and serves the planner's and builder's parts in their briefs.
   // INF-6776 part 1 (the captain's pick: its own task, waiting on every task that does the work) files an outside action that waits on work as a side-effect task.
-  // INF-7198 part 1 (the captain's "Approve and build") has the first mate set that task's moment, release or merge.
+  // INF-7198 part 1 (the captain's "Approve and build") has the first mate set that task's moment.
   // INF-7250 finding 3 (the captain's pick: every step only they can do is its own task) names a plan's steps on its card and starts each as a task at approval;
   // the captain's review answer holds a step until the parts it needs are done, as every planned piece waits on exactly what it needs.
   // INF-7341 part 1 (the captain's "Approve and build") has one start_plan call file a plan's declared parts and steps, a saved plan's Start approve it as Approve and build would,
@@ -833,5 +833,6 @@ it("keeps the full authoring and handoff sources word for word", () => {
   // INF-7784 (the captain's "Start fixing the plan-card rule") keeps a part only some answers build out of the careful list
   // and asks its careful review in its own question, which the first mate's filing reads too.
   // INF-7341 part 4 (the captain's "Build it now, as a fourth part") has a planner name a part's outside event, and approval words change it.
-  expect(hash(HANDOFF)).toBe("239f96da8fa64e4cb87917788bd2a7b78a555c858924a988d13339e5afb07824");
+  // INF-7716's approved plan, Part 3, retires the release moment: that task waits on a tag, and the first mate answers shipping from first_tag.
+  expect(hash(HANDOFF)).toBe("dd91ee7da4874a4d268651dcbbb5bbc0b3622f133b06ad966e22c0f337d09c01");
 });

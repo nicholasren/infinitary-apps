@@ -715,8 +715,8 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
       // the ready sweep start what the first mate's own open card asks about.
       if (input.remove && input.type === "blocks" && to.startPolicy === "when-ready") {
         // The ready sweep's own rule: an approved base answers a wait too,
-        // and a release-moment task's hold names the merged parts under a
-        // finished wait (`TaskGraph.awaitingRelease`), which leave with its
+        // and a tag-moment task's hold names the merged parts under a
+        // finished wait (`TaskGraph.awaitingTag`), which leave with its
         // edge unless another edge still reaches them.
         const kept = new Set(
           tasks.graph

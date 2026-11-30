@@ -396,7 +396,6 @@ export class CrewFacts {
                 this.core.options.tasks.graph.linksTo(record.id),
                 this.core.options.tasks.graph.children(record.id),
                 this.core.options.tasks.graph.awaitsFirstmateGo(record),
-                this.core.options.tasks.graph.awaitingRelease(record),
                 this.core.options.tasks.graph.awaitingTag(record),
               ),
             );

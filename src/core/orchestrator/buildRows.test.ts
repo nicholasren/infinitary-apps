@@ -3,6 +3,7 @@ import type { BuildRowAsk } from "@shared/writeAsk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
 import { resultRefusal } from "../tasks/taskResult";
 import { TaskService } from "../tasks/taskService";
@@ -22,7 +23,7 @@ import { workShape } from "./workShape";
 // typed result, and the record keeps the issue as a typed link. Each reader's
 // brief lists the project's tasks linked to an issue.
 // INF-6776's approved plan, part 2: that list groups the tasks by issue with
-// each one's closing reason and first release, and the reproduce step's
+// each one's closing reason and merge commit, and the reproduce step's
 // result gains next, the captain's choice after a step that did not reproduce.
 // INF-6845's approved plan, piece 2: a filed row's notice to the first mate
 // names the issue's address the app read open, and nothing else is saved.
@@ -223,13 +224,9 @@ describe("a reader's Build rows", () => {
 });
 
 describe("a reader's linked-issue section", () => {
-  it("groups the project's linked tasks by issue with how each closed and its first release, and nothing else", async () => {
+  it("groups the project's linked tasks by issue with how each closed and its merge commit, and nothing else", async () => {
     const f = fixture();
-    const release = {
-      version: "0.8.10-alpha.3",
-      url: "https://github.com/octo/meter/releases/tag/v0.8.10-alpha.3",
-      evidence: "The release's source holds the fix's merge, absent from every earlier release.",
-    };
+    const mergedSha = "3f9c2a7d1e4b8f06c5a2d9e7b1f4c8a0d3e6b9f2";
     const linked = (id: string, number: number, kind: WorkShape["kind"], createdAt: number) =>
       seedTask(f.tasks, {
         id,
@@ -247,7 +244,7 @@ describe("a reader's linked-issue section", () => {
     f.tasks.close("step-7", { status: "done", reason: "answered", actor: "captain" });
     linked("fix-7", 7, "implement", 20);
     f.tasks.close("fix-7", { status: "done", reason: "merged", actor: "captain" });
-    f.tasks.delivery.recordFirstRelease("reader", { ...release, tasks: ["fix-7"] });
+    seedDelivery(f.tasks, "fix-7", { mergedSha });
     linked("plan-9", 9, "plan", 15);
     f.tasks.close("plan-9", { status: "dropped", reason: "superseded", actor: "firstmate" });
     linked("plan-9b", 9, "plan", 30);
@@ -269,7 +266,7 @@ describe("a reader's linked-issue section", () => {
       `- ${key("plan-9b")}, plan, active`,
       `- ${key("plan-9")}, plan, dropped, closed superseded`,
       "#7:",
-      `- ${key("fix-7")}, implement, done, closed merged, first release 0.8.10-alpha.3 (${release.url})`,
+      `- ${key("fix-7")}, implement, done, closed merged, merged at commit 3f9c2a7d1e4b8f06c5a2d9e7b1f4c8a0d3e6b9f2`,
       `- ${key("step-7")}, reproduce, done, closed answered, result {"reproduced":true,"version":"0.8.9"}`,
     ]);
     expect(section).not.toContain("Stranger's words");

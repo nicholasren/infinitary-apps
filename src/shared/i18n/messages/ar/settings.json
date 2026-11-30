@@ -113,7 +113,6 @@
   "settingsAutomationEventNotConnected": "تكامل غير متصل الآن",
   "settingsAutomationEventReleasePublished": "يُنشر إصدار",
   "settingsAutomationEventTaskClosed": "تُغلق مهمة",
-  "settingsAutomationEventTaskReleased": "يصدر العمل في إصدار",
   "settingsAutomationEventTaskTagged": "يصل العمل إلى وسم",
   "settingsAutomationEventsPreview": "- (ملخص لكل حدث وصل)",
   "settingsAutomationFilterGmailSearch": "كلمات البحث (بصيغة Gmail، مثل from:ada@example.com؛ اتركها فارغة لكل رسالة)",

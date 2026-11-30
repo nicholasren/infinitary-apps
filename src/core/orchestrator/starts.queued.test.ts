@@ -529,7 +529,7 @@ describe("the task graph (R1)", () => {
 
   // INF-6776 part 1: a side-effect task's brief names each wait and how the record says
   // it closed, so its crewmate acts only on merged work and does nothing on dropped work.
-  it("briefs a started side-effect task with each wait's close and first release", async () => {
+  it("briefs a started side-effect task with each wait's close and merge commit", async () => {
     const crew = fakeCrewmate();
     const { supervisor, tasks } = setup(crew);
     seedTask(tasks, {
@@ -586,21 +586,11 @@ describe("the task graph (R1)", () => {
         status: "consumed",
         lineage: [],
       },
-      firstRelease: {
-        version: "1.4.0-alpha.2",
-        url: "https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2",
-        evidence: "The release's notes list the fix.",
-      },
+      mergedSha: "8b1d4e7a2c5f9e0b3d6a1c4f7e2b5d8a0c3f6e9b",
     });
     tasks.close("fix", { status: "done", reason: "merged", actor: "host" });
     // A local land keeps no consumed approval; its closed reason is the merge.
-    seedDelivery(tasks, "land", {
-      firstRelease: {
-        version: "1.4.0-alpha.3",
-        url: "https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.3",
-        evidence: "The release's notes list the export fix.",
-      },
-    });
+    seedDelivery(tasks, "land", { mergedSha: "c7e2a9f4b1d6083e5a2c7f9b4d1e6a3c8f5b0d27" });
     tasks.close("land", { status: "done", reason: "landed", actor: "host" });
     await supervisor.watch.sweepGates(Date.now());
     await tick();
@@ -608,108 +598,16 @@ describe("the task graph (R1)", () => {
     expect(crew.promptCalls).toHaveLength(2);
     const served = crew.promptCalls.join("\n=====\n");
     expect(served).toContain(
-      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged; first shipped in release 1.4.0-alpha.2 (https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2)`,
+      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged at commit 8b1d4e7a2c5f9e0b3d6a1c4f7e2b5d8a0c3f6e9b`,
     );
     expect(served).toContain(
       `- ${tasks.get("plan")?.key} "Plan the weekly view": done (answered), with no merge`,
     );
     expect(served).toContain(
-      `- ${tasks.get("land")?.key} "Land the export fix": merged; first shipped in release 1.4.0-alpha.3 (https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.3)`,
+      `- ${tasks.get("land")?.key} "Land the export fix": merged at commit c7e2a9f4b1d6083e5a2c7f9b4d1e6a3c8f5b0d27`,
     );
     // Only the side-effect task reads the section.
     expect(served.match(/This is a side-effect task/g)).toHaveLength(1);
-  });
-
-  // INF-7198 part 1, the captain's "Approve and build": the start sweep leaves a
-  // release-moment side-effect task unstarted after its wait merged, starts it once that
-  // work has a first release, and its brief names the moment and the release.
-  it("starts a release-moment side-effect task at its wait's first release, not its merge", async () => {
-    const crew = fakeCrewmate();
-    const { supervisor, tasks } = setup(crew);
-    seedTask(tasks, {
-      id: "fix",
-      title: "Fix the negative reading",
-      status: "queued",
-      startPolicy: "on-request",
-    });
-    seedTask(tasks, {
-      id: "tell-item",
-      title: "Tell the issue how the fix ended",
-      status: "queued",
-      blockedBy: ["fix"],
-      shape: { kind: "unclear", side_effect: true, side_effect_moment: "release" },
-    });
-    tasks.close("fix", { status: "done", reason: "merged", actor: "host" });
-    await supervisor.watch.sweepGates(Date.now());
-    await tick();
-    expect(crew.promptCalls).toHaveLength(0);
-    expect(tasks.get("tell-item")?.status).toBe("open");
-
-    seedDelivery(tasks, "fix", {
-      firstRelease: {
-        version: "1.4.0-alpha.2",
-        url: "https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2",
-        evidence: "The release's notes list the fix.",
-      },
-    });
-    await supervisor.watch.sweepGates(Date.now());
-    await tick();
-    expect(crew.promptCalls).toHaveLength(1);
-    expect(crew.promptCalls[0]).toContain(
-      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged; first shipped in release 1.4.0-alpha.2 (https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2)`,
-    );
-    expect(crew.promptCalls[0]).toContain(
-      "Its moment is the release: act only once every merged wait or part above shows its first release.",
-    );
-    expect(crew.promptCalls[0]).not.toContain("so the first mate holds you");
-  });
-
-  // INF-7238 review, from the approved plan's INF-6932 row: a parent the host closes finished
-  // when its last part merges shipped in that part, so a release-moment task waiting on it
-  // starts at the part's first release, and its brief names the part.
-  it("holds a release-moment side-effect task on a finished parent until its merged part ships", async () => {
-    const crew = fakeCrewmate();
-    const { supervisor, tasks } = setup(crew);
-    seedTask(tasks, {
-      id: "export",
-      title: "Rework the export",
-      status: "queued",
-      startPolicy: "on-request",
-    });
-    seedTask(tasks, {
-      id: "writer",
-      title: "Write the new export file",
-      status: "queued",
-      startPolicy: "on-request",
-      parentId: "export",
-    });
-    seedTask(tasks, {
-      id: "tell-item",
-      title: "Tell the issue the export works",
-      status: "queued",
-      blockedBy: ["export"],
-      shape: { kind: "unclear", side_effect: true, side_effect_moment: "release" },
-    });
-    tasks.close("writer", { status: "done", reason: "merged", actor: "host" });
-    tasks.close("export", { status: "done", reason: "finished", actor: "host" });
-    await supervisor.watch.sweepGates(Date.now());
-    await tick();
-    expect(crew.promptCalls).toHaveLength(0);
-    expect(tasks.get("tell-item")?.status).toBe("open");
-
-    seedDelivery(tasks, "writer", {
-      firstRelease: {
-        version: "1.4.0-alpha.2",
-        url: "https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2",
-        evidence: "The release's notes list the new export file.",
-      },
-    });
-    await supervisor.watch.sweepGates(Date.now());
-    await tick();
-    expect(crew.promptCalls).toHaveLength(1);
-    expect(crew.promptCalls[0]).toContain(
-      `- ${tasks.get("export")?.key} "Rework the export": done (finished), shipped by its merged parts: ${tasks.get("writer")?.key} (merged; first shipped in release 1.4.0-alpha.2 (https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2))`,
-    );
   });
 
   // INF-6845's piece 1: the waiting task's brief carries what each finished wait reported, so
@@ -784,7 +682,7 @@ describe("the task graph (R1)", () => {
     expect(marked).toEqual(["The reporter resets the meter twice, then reads it."]);
     expect(waiting).not.toContain(readerSummary);
     expect(waiting).toContain(
-      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged; in no release yet\n  Reported: A reset now leaves the meter at zero.`,
+      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged\n  Reported: A reset now leaves the meter at zero.`,
     );
     const runbookText = (id: string) => specs.find((spec) => spec.taskId === id)?.runbookText ?? "";
     expect(runbookText("tell-item")).toContain(section);
@@ -859,7 +757,7 @@ describe("the task graph (R1)", () => {
     await tick();
     expect(crew.promptCalls).toHaveLength(1);
     expect(crew.promptCalls[0]).toContain(
-      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged; in no release yet`,
+      `- ${tasks.get("fix")?.key} "Fix the negative reading": merged`,
     );
   });
 

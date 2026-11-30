@@ -107,7 +107,6 @@
   "settingsAutomationEventNotConnected": "Una integración que ahora no está conectada",
   "settingsAutomationEventReleasePublished": "Se publica una versión",
   "settingsAutomationEventTaskClosed": "Una tarea se cierra",
-  "settingsAutomationEventTaskReleased": "El trabajo sale en una versión publicada",
   "settingsAutomationEventTaskTagged": "El trabajo llega a un tag",
   "settingsAutomationEventsPreview": "- (un resumen de cada evento que llegó)",
   "settingsAutomationFilterGmailSearch": "Palabras de búsqueda (con el formato de Gmail, como from:ada@example.com; vacío para cada mensaje)",

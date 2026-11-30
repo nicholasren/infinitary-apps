@@ -246,16 +246,10 @@ describe("a conversation held on a computer that runs work", () => {
   );
   // Protected Secrets includes the preceding first-release capability on the new work major.
   it.each([{ homeChanges: ["first-release-reports"] }, { homeChanges: [] }])(
-    "forwards first-release facts and pagination with $homeChanges (INF-1607)",
+    "forwards a report and pagination with $homeChanges (INF-1607)",
     async ({ homeChanges }) => {
       const at = await placed({ homeChanges });
       await at.open();
-      const release = {
-        version: "0.6.0",
-        url: "https://github.com/infinitary-labs/infinitary/releases/tag/v0.6.0",
-        evidence: "Published source contains the task's merge; earlier published sources do not.",
-        tasks: ["INF-1607"],
-      };
       model([
         { tools: [{ name: "tasks", args: { status: "done", skip: 100 } }] },
         {
@@ -264,7 +258,6 @@ describe("a conversation held on a computer that runs work", () => {
               name: "report",
               args: {
                 text: "Verified the first published release of the merged fix.",
-                first_release: release,
               },
             },
           ],
@@ -280,7 +273,9 @@ describe("a conversation held on a computer that runs work", () => {
       expect(queries[0]?.request).toMatchObject({ input: { status: "done", skip: 100 } });
       const reports = at.home.effects.filter((effect) => effect.channel === "inf:work:report");
       expect(reports).toHaveLength(1);
-      expect(reports[0]?.request).toMatchObject({ declared: { firstRelease: release } });
+      expect(reports[0]?.request).toMatchObject({
+        text: "Verified the first published release of the merged fix.",
+      });
       expect(
         at.home.events.find(
           (record) => record.event.type === "tool_end" && record.event.toolName === "report",

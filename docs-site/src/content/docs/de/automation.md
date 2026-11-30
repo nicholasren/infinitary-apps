@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: 6fbb30d5a271bed4
 title: Automatisierung
 description: Gib deinem ersten Offizier eine Nachricht, die nach Zeitplan oder bei einem Ereignis läuft, und pausiere, ändere oder lies jede davon in den Einstellungen nach.
 ---
@@ -43,10 +43,7 @@ Es wird nichts gesendet.
 - **Jeden Tag** läuft zu einer Uhrzeit.
 - **An gewählten Tagen** läuft an den Wochentagen, die du wählst, zu einer Uhrzeit.
 - **Einmal** läuft zu einem Datum und einer Uhrzeit.
-- **Wenn etwas passiert** läuft jedes Mal, wenn etwas Neues passiert, zum Beispiel **Eine Aufgabe wird geschlossen**, **Arbeit erscheint in einem Release**, oder bei einem Ereignis von etwas, das du in den Einstellungen verbunden hast.
-
-**Arbeit erscheint in einem Release** passiert, wenn deine Crew die Arbeit einer Aufgabe zum ersten Mal in einem Release deines Projekts festhält, was sie tut, wenn sie eines veröffentlicht oder prüft.
-Ein Projekt, das nie Releases festhält, hat es nie.
+- **Wenn etwas passiert** läuft jedes Mal, wenn etwas Neues passiert, zum Beispiel **Eine Aufgabe wird geschlossen**, **Arbeit erreicht ein Tag**, oder bei einem Ereignis von etwas, das du in den Einstellungen verbunden hast.
 
 **Arbeit erreicht ein Tag** passiert, sobald eines der Tags deines Projekts die gesamte zusammengeführte Arbeit der Aufgaben enthält, die du nennst, und es sagt, welches Tag. Du kannst ein Muster für den Tag-Namen angeben, etwa `^v[0-9]`, damit nur Tags zählen, deren Namen passen. Infinitary sieht alle 5 Minuten nach, und ein Tag, das entstand, während die App geschlossen war, zählt beim nächsten Nachsehen.
 

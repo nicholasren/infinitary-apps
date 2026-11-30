@@ -32,7 +32,6 @@ import {
   type RequiredActionText,
   requiredActionSchema,
 } from "@shared/requiredActions";
-import { type FirstReleaseReport, firstReleaseReportSchema } from "@shared/taskRelease";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import {
@@ -63,7 +62,7 @@ import type {
   TaskRecord,
 } from "../storage/taskRecords";
 import { decideValidation, recordValidation } from "./liveValidation";
-import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
+import { TaskGraphRefusal } from "./taskGraph";
 import { TaskService } from "./taskService";
 import { type DeliveryObservation, keyOrId, type TaskWriter } from "./taskWriter";
 import { liveWaitCycle } from "./waitCycles";
@@ -101,7 +100,7 @@ export type ChangeEvidenceUpdate = Partial<
 
 /**
  * The delivery records of a task's change: its evidence and presentation,
- * live validation, write asks, a pending settle, releases, and the required
+ * live validation, write asks, a pending settle, and the required
  * actions the captain completes. Reached as `tasks.delivery`.
  */
 export class TaskDeliveries {
@@ -109,64 +108,6 @@ export class TaskDeliveries {
     private readonly writer: TaskWriter,
     private readonly tasks: TaskService,
   ) {}
-
-  /** A verified release report writes all its same-project attributions together, with provenance. */
-  recordFirstRelease(reporterId: string, input: FirstReleaseReport): number {
-    const report = firstReleaseReportSchema.parse(input);
-    const { tasks: refs, corrects, ...release } = report;
-    const at = this.writer.now();
-    let recorded = 0;
-    const run = this.writer.write(() => {
-      const reporter = this.writer.mustGet(reporterId);
-      if (!reporter.repoId) throw new TaskGraphRefusal("Release attribution needs a project.");
-      const targets = [
-        ...new Set(
-          refs.map((ref) => {
-            const target = this.tasks.resolve(ref);
-            if (!target) throw new TaskGraphRefusal(`Unknown release task "${ref}".`);
-            return target.id;
-          }),
-        ),
-      ].map((id) => this.writer.mustGet(id));
-      // Check the entire batch before writing any attribution.
-      for (const target of targets) {
-        if (target.repoId !== reporter.repoId || target.projectId !== reporter.projectId)
-          throw new TaskGraphRefusal("Release tasks must belong to your own project.");
-        // The same merge a release-moment task waits on (`TaskGraph.workMerged`),
-        // so every wait that holds one can be released.
-        if (!TaskGraph.workMerged(target))
-          throw new TaskGraphRefusal(`Release task ${keyOrId(target)} is not merged work.`);
-        if (corrects !== undefined && target.delivery?.firstRelease?.version !== corrects)
-          throw new TaskGraphRefusal(
-            `Release task ${keyOrId(target)} no longer records ${corrects}. Read it before correcting it.`,
-          );
-      }
-      for (const target of targets) {
-        const previous = target.delivery?.firstRelease;
-        if (previous && corrects === undefined) continue;
-        if (JSON.stringify(previous) === JSON.stringify(release)) continue;
-        this.writer.patch(target.id, {
-          delivery: this.writer.mergeDelivery(target, { firstRelease: release }),
-          updatedAt: at,
-        });
-        this.writer.addEvent({
-          taskId: target.id,
-          at,
-          actor: "crewmate",
-          kind: "note",
-          text: `First verified release: ${release.version}`,
-          data: {
-            firstRelease: release,
-            ...(previous ? { previousFirstRelease: previous } : {}),
-            reportedBy: reporter.id,
-          },
-        });
-        recorded += 1;
-      }
-    });
-    run();
-    return recorded;
-  }
 
   recordLiveValidation(
     id: string,

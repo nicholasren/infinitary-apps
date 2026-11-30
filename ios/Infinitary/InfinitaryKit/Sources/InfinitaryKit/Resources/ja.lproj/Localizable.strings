@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "現在接続されていない連携";
 "settingsAutomationEventReleasePublished" = "リリースが公開される";
 "settingsAutomationEventTaskClosed" = "タスクが終了する";
-"settingsAutomationEventTaskReleased" = "作業がリリースに含まれる";
 "settingsAutomationEventTaskTagged" = "作業がタグに含まれる";
 "settingsAutomationEventsPreview" = "-（届いた各イベントの要約）";
 "settingsAutomationFilterGmailSearch" = "検索語（Gmail の形式。例：from:ada@example.com。空欄ならすべてのメッセージ）";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "%1$@ 待ち";
 "taskQueueWaitEvent" = "%1$@ を待っています";
 "taskQueueWaitPlanParts" = "計画のパートの作成待ち";
-"taskQueueWaitRelease" = "%1$@ のリリース待ち";
 "taskQueueWaitSince" = "%2$@ · %1$@ から";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · 待機開始時刻は記録されていません";
 "taskQueueWaitTag" = "%1$@ を含むタグ待ち";
-"taskReleaseCheckClosed" = "リリース確認が報告しました";
-"taskReleaseCheckReported" = "リリース確認が見つけた内容を報告しました。";
-"taskReleaseCheckTitle" = "マージ済みの作業を最初に含んだリリースを探す";
 "taskStartWaitsTag" = "%1$@ はまだ開始できません。待っているマージ済みの作業すべてをプロジェクトのいずれかのタグが含んだときに開始します。";
 "taskStatusComputerRestarting" = "%1$@ は再起動中";
 "taskStatusComputerUpdating" = "%1$@ は更新中";

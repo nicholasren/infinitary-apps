@@ -143,7 +143,6 @@ export type TaskQueryRow = {
   allowed?: { card: string; words: string; covers: string; at: string; from?: string }[];
   key: string;
   task_id: string;
-  first_release?: TaskDelivery["firstRelease"] | null;
   merge_commit?: string;
   /**
    * A merged or landed task's earliest tag holding its merge commit, read
@@ -230,7 +229,7 @@ export type TaskQueryRow = {
   /** A side-effect task: every wait needs the merge (docs/task-graph.md, "A side-effect task"). */
   side_effect?: true;
   /** A side-effect task's moment, when the first mate set one; merge when absent. */
-  moment?: "release" | "tag" | "merge";
+  moment?: "tag" | "merge";
   /** A tag-moment task's tag name expression, when the first mate set one; any tag when absent. */
   moment_tag?: string;
   /** The branch name the first mate wrote, which the app adds a code to when it starts. */
@@ -566,7 +565,6 @@ function toRow(
             tasks.graph.linksTo(record.id),
             children,
             tasks.graph.awaitsFirstmateGo(record),
-            tasks.graph.awaitingRelease(record),
             tasks.graph.awaitingTag(record),
           ),
         )?.line
@@ -588,11 +586,8 @@ function toRow(
   return {
     key: record.key || record.id,
     task_id: record.id,
-    ...(isMergedOrLanded(record)
-      ? {
-          first_release: record.delivery?.firstRelease ?? null,
-          ...(record.delivery?.mergedSha ? { merge_commit: record.delivery.mergedSha } : {}),
-        }
+    ...(isMergedOrLanded(record) && record.delivery?.mergedSha
+      ? { merge_commit: record.delivery.mergedSha }
       : {}),
     ...(record.delivery?.captainAction ? { required_action: record.delivery.captainAction } : {}),
     ...(cardBody && record.delivery?.requiredActionOffer?.chain

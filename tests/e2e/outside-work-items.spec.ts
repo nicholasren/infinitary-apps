@@ -48,9 +48,9 @@ import { pressKey } from "./windowKeys";
  * "Outside work items"; INF-6845's approved plan, piece 1).
  *
  * - Promised result: the captain names an outside item; the first mate files
- *   its waiting task in one call, waiting on the fix that merged and shipped
- *   in a recorded release, and that task starts with a brief naming the fix's
- *   first release and its reported summary, and the runbook's crew section,
+ *   its waiting task in one call, waiting on the fix that merged, and that
+ *   task starts with a brief naming the fix's merge commit and its reported
+ *   summary, and the runbook's crew section,
  *   which an ordinary crewmate's brief never holds.
  *   On GitHub the task is an unsafe data reader: it reads the issue, and its
  *   reply and its close wait as two rows on the app's one approval card;
@@ -61,7 +61,7 @@ import { pressKey } from "./windowKeys";
  *   adds the note once.
  * - Data: a project on GitHub over a bare repository here, the GitHub
  *   stand-in signed in with its one open issue, the fix seeded merged with
- *   its first release recorded, and the MCP notes stand-in
+ *   its merge commit recorded, and the MCP notes stand-in
  *   (`tests/helpers/mcpStandIn.ts`) over a scratch notes file.
  * - Completion signal: the task record, the model's requests, GitHub's
  *   requests and the issue's comments and state, and the notes file.
@@ -89,7 +89,7 @@ test.afterEach(async () => {
   github = undefined;
 });
 
-/** A fresh folder holding meterlab on GitHub and its fix, merged and first shipped in 1.4.0. */
+/** A fresh folder holding meterlab on GitHub and its merged fix. */
 function arrange(prefix: string): string {
   const userDataDir = scratchDir(prefix);
   const origin = "https://github.com/octo/meterlab.git";
@@ -127,7 +127,7 @@ function arrange(prefix: string): string {
     text: OUTSIDE_FIX.summary,
     summary: OUTSIDE_FIX.summary,
   });
-  seedDelivery(tasks, OUTSIDE_FIX.id, { firstRelease: OUTSIDE_FIX.release });
+  seedDelivery(tasks, OUTSIDE_FIX.id, { mergedSha: OUTSIDE_FIX.mergedSha });
   tasks.close(OUTSIDE_FIX.id, { status: "done", reason: "merged", actor: "host" });
   db.close();
   seedGitHubSignIn(userDataDir);
@@ -207,13 +207,11 @@ test("an issue on GitHub hears how its fix ended: a reply and a close on one cli
   await expect(rows.nth(0)).toContainText(reply as string);
   await expect(rows.nth(1)).toContainText(close as string);
 
-  // Its brief named the fix's first release and its reported summary, and
+  // Its brief named the fix's merge commit and its reported summary, and
   // carried the runbook's crew section.
   const brief = briefText(crewRequest(OUTSIDE_ISSUE_GOAL));
   expect(brief).toContain(OUTSIDE_ISSUE_URL);
-  expect(brief).toContain(
-    `merged; first shipped in release ${OUTSIDE_FIX.release.version} (${OUTSIDE_FIX.release.url})`,
-  );
+  expect(brief).toContain(`merged at commit ${OUTSIDE_FIX.mergedSha}`);
   expect(brief).toContain(`Reported: ${OUTSIDE_FIX.summary}`);
   expect(brief).toContain(CREW_LINE);
   // It read the issue, and nothing was written before the captain's click.

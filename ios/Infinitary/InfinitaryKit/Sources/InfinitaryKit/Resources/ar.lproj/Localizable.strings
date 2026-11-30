@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "تكامل غير متصل الآن";
 "settingsAutomationEventReleasePublished" = "يُنشر إصدار";
 "settingsAutomationEventTaskClosed" = "تُغلق مهمة";
-"settingsAutomationEventTaskReleased" = "يصدر العمل في إصدار";
 "settingsAutomationEventTaskTagged" = "يصل العمل إلى وسم";
 "settingsAutomationEventsPreview" = "- (ملخص لكل حدث وصل)";
 "settingsAutomationFilterGmailSearch" = "كلمات البحث (بصيغة Gmail، مثل from:ada@example.com؛ اتركها فارغة لكل رسالة)";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "بانتظار %1$@";
 "taskQueueWaitEvent" = "بانتظار %1$@";
 "taskQueueWaitPlanParts" = "بانتظار إنشاء أجزاء الخطة";
-"taskQueueWaitRelease" = "بانتظار صدور %1$@ في إصدار";
 "taskQueueWaitSince" = "%2$@ · منذ %1$@";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · لم يُسجَّل بدء الانتظار";
 "taskQueueWaitTag" = "بانتظار وسم يتضمن %1$@";
-"taskReleaseCheckClosed" = "أبلغ فحص الإصدار";
-"taskReleaseCheckReported" = "أبلغ فحص الإصدار بما وجده.";
-"taskReleaseCheckTitle" = "البحث عن أول إصدار يضم العمل المدمج";
 "taskStartWaitsTag" = "لا يمكن بدء %1$@ بعد: تبدأ حين يحمل أحد وسوم مشروعها كل العمل المدمج الذي تنتظره.";
 "taskStatusComputerRestarting" = "%1$@ قيد إعادة التشغيل";
 "taskStatusComputerUpdating" = "%1$@ قيد التحديث";

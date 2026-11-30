@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "Une intégration non connectée pour l’instant";
 "settingsAutomationEventReleasePublished" = "Une version est publiée";
 "settingsAutomationEventTaskClosed" = "Une tâche se termine";
-"settingsAutomationEventTaskReleased" = "Le travail paraît dans une version publiée";
 "settingsAutomationEventTaskTagged" = "Le travail atteint un tag";
 "settingsAutomationEventsPreview" = "- (un résumé de chaque événement arrivé)";
 "settingsAutomationFilterGmailSearch" = "Mots de recherche (au format de Gmail, comme from:ada@example.com ; vide pour chaque message)";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "Attend %1$@";
 "taskQueueWaitEvent" = "Attend %1$@";
 "taskQueueWaitPlanParts" = "Attend la création des parties du plan";
-"taskQueueWaitRelease" = "Attend la publication de %1$@ dans une version";
 "taskQueueWaitSince" = "%2$@ · depuis %1$@";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · début de l’attente non enregistré";
 "taskQueueWaitTag" = "Attend un tag qui contienne %1$@";
-"taskReleaseCheckClosed" = "la vérification des versions a répondu";
-"taskReleaseCheckReported" = "La vérification des versions a indiqué ce qu’elle a trouvé.";
-"taskReleaseCheckTitle" = "Trouver la première version contenant le travail fusionné";
 "taskStartWaitsTag" = "Impossible de démarrer %1$@ pour l’instant : elle démarre dès qu’un des tags de son projet contient tout le travail fusionné qu’elle attend.";
 "taskStatusComputerRestarting" = "%1$@ redémarre";
 "taskStatusComputerUpdating" = "%1$@ se met à jour";

@@ -94711,42 +94711,6 @@
                       ]
                     }
                   },
-                  "firstRelease": {
-                    "type": "object",
-                    "properties": {
-                      "version": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "url": {
-                        "type": "string",
-                        "format": "uri"
-                      },
-                      "evidence": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "tasks": {
-                        "minItems": 1,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "corrects": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "version",
-                      "url",
-                      "evidence",
-                      "tasks"
-                    ],
-                    "additionalProperties": false
-                  },
                   "validation": {
                     "oneOf": [
                       {

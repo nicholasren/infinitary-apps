@@ -83,7 +83,7 @@ export function buildRowShape(row: Pick<BuildRowAsk, "start" | "issue" | "issueU
  * The section an unsafe data reader's brief gains from the task record
  * (docs/agents-reach.md, "A reader's Build rows"): each issue of its project
  * linked to a task, with every linked task's kind, state, closing reason,
- * first release and typed result, and nothing else, so a reader files no
+ * merge commit and typed result, and nothing else, so a reader files no
  * row for an issue a task already answers and knows how each one ended. A
  * title is left out: a reader's own follow-up's title is a stranger's words.
  */
@@ -102,21 +102,21 @@ export function linkedIssuesSection(
   for (const task of linked) {
     const number = task.shape?.issue?.number ?? 0;
     const result = tasks.latestResult(task.id)?.value;
-    const release = task.delivery?.firstRelease;
+    const merged = task.delivery?.mergedSha;
     // i18n-exempt: served to the crewmate's model, never shown to a person
     const line = [
       `- ${task.key || task.id}`,
       task.shape?.kind ?? task.kind,
       task.status,
       ...(task.closedReason ? [`closed ${task.closedReason}`] : []),
-      ...(release ? [`first release ${release.version} (${release.url})`] : []),
+      ...(merged ? [`merged at commit ${merged}`] : []),
       ...(result ? [`result ${JSON.stringify(result)}`] : []),
     ].join(", ");
     byIssue.set(number, [...(byIssue.get(number) ?? []), line]);
   }
   // i18n-exempt: served to the crewmate's model, never shown to a person
   return [
-    "Issues of this project already linked to a task, from the task record, each with its tasks newest first: key, kind, state, how it closed, its first release once its change shipped, and its typed result. File no Build row for an issue listed here unless its report asks for something these tasks do not cover:",
+    "Issues of this project already linked to a task, from the task record, each with its tasks newest first: key, kind, state, how it closed, its merge commit once its change merged, and its typed result. File no Build row for an issue listed here unless its report asks for something these tasks do not cover:",
     ...[...byIssue].flatMap(([number, lines]) => [`#${number}:`, ...lines]),
   ].join("\n");
 }

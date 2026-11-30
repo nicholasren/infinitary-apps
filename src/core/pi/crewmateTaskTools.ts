@@ -239,22 +239,6 @@ export const REPORT_TOOL = crewmateTool({
   label: "Report",
   description: REPORT_TOOL_DESCRIPTION,
   parameters: Type.Object({
-    first_release: Type.Optional(
-      Type.Object(
-        {
-          version: Type.String({ minLength: 1 }),
-          url: Type.String(),
-          evidence: Type.String({ minLength: 1 }),
-          tasks: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
-          corrects: Type.Optional(Type.String({ minLength: 1 })),
-        },
-        {
-          additionalProperties: false,
-          description:
-            "After verifying a published release, report each included merged task, internal ones too, with its earliest release, page and evidence of membership and first publication. Collect every key with tasks skip; report each earliest-release group. Arrange missing verification; never infer from merge time or call unknown unshipped. Existing attribution stays unless corrects names the previous version and evidence explains the correction.",
-        },
-      ),
-    ),
     // Plain schemas keep the fixed context small; the host parses each with its owner's schema.
     work_wait: Type.Optional(
       Type.Object(
@@ -403,7 +387,6 @@ export const REPORT_TOOL = crewmateTool({
                   })),
                 }
               : {}),
-            ...(params.first_release ? { firstRelease: params.first_release } : {}),
             ...(params.validation
               ? {
                   validation: await keepValidationEvidence(

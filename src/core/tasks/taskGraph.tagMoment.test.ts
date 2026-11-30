@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedProject } from "../workspace/seedProject";
+import { TaskGraph } from "./taskGraph";
 import { queryTasks } from "./taskQuery";
 import { TaskService } from "./taskService";
 
@@ -22,7 +23,10 @@ function setup() {
   });
   const work = (id: string, extra: Partial<Parameters<TaskService["create"]>[0]> = {}) =>
     tasks.create({ id, title: id.toUpperCase(), prompt: "p", repoId: null, ...extra });
-  return { tasks, work };
+  // The tag watcher's look found a tag holding exactly these merges for the task (`TagWaits.look`).
+  const tagHolds = (task: string, merged: readonly { id: string }[]) =>
+    tasks.graph.holdTagged(new Map([[task, TaskGraph.tagInputs(undefined, merged)]]));
+  return { tasks, work, tagHolds };
 }
 
 // The captain's merge click, spent by the merge it allowed.
@@ -51,12 +55,12 @@ const approveConsumed = (tasks: TaskService, id: string) =>
     },
   });
 
-describe("a side-effect task whose moment is the release", () => {
-  // INF-7198 part 1, the captain's "Approve and build": a release-moment side-effect task
-  // starts only once each merged wait has a recorded first release, never at the merge,
-  // and says on its queue line which work it waits for to ship.
-  it("starts a release-moment side-effect task only once each merged wait has a first release", () => {
-    const { tasks, work } = setup();
+describe("a side-effect task whose moment is a tag", () => {
+  // INF-7198 part 1, the captain's "Approve and build", moved to tags by INF-7716's plan:
+  // a tag-moment side-effect task starts only once a tag holds each merged wait, never at
+  // the merge, and says on its queue line which work it waits for a tag to hold.
+  it("starts a tag-moment side-effect task only once a tag holds each merged wait", () => {
+    const { tasks, work, tagHolds } = setup();
     const inProject = { repoId: "r1", startPolicy: "on-request" } as const;
     const fix = work("fix", inProject);
     const answer = work("answer", {
@@ -66,7 +70,7 @@ describe("a side-effect task whose moment is the release", () => {
     const waits = { repoId: "r1", blockedBy: ["fix", "answer"] };
     work("reply", {
       ...waits,
-      shape: { kind: "implement", side_effect: true, side_effect_moment: "release" },
+      shape: { kind: "implement", side_effect: true, side_effect_moment: "tag" },
     });
     work("at-merge", {
       ...waits,
@@ -90,55 +94,43 @@ describe("a side-effect task whose moment is the release", () => {
     });
     const reply = tasks.get("reply")!;
     expect(queryTasks(tasks, { key: reply.key }).rows[0]?.waiting).toMatch(
-      new RegExp(`^Waiting for ${fix.key} to ship in a release · since `),
+      new RegExp(`^Waiting for a tag holding ${fix.key} · since `),
     );
 
-    const check = work("release-check", { repoId: "r1", startPolicy: "on-request" });
-    tasks.delivery.recordFirstRelease(check.id, {
-      version: "1.4.0",
-      url: "https://example.com/releases/1.4.0",
-      evidence: "The 1.4.0 tag holds the fix's merge commit.",
-      tasks: [fix.key],
-    });
+    tagHolds("reply", [fix]);
     expect(ready()).toEqual(["at-merge", "reply", "unset"]);
     expect(tasks.graph.waitingOn("reply")).toEqual([]);
   });
 
-  // INF-7216 review: the recorder takes every merge the release hold waits on,
-  // so no merged wait can hold a release-moment task for good.
-  it("records a first release for a wait merged by the captain's approval, whatever its close", () => {
-    const { tasks, work } = setup();
+  // INF-7216 review: a wait merged by the captain's approval is merged work whatever its
+  // close, so a tag holding it clears the wait and no merged wait holds the task for good.
+  it("clears a wait merged by the captain's approval, whatever its close, once a tag holds it", () => {
+    const { tasks, work, tagHolds } = setup();
     const fix = work("fix", { repoId: "r1", startPolicy: "on-request" });
     work("reply", {
       repoId: "r1",
       blockedBy: ["fix"],
-      shape: { kind: "implement", side_effect: true, side_effect_moment: "release" },
+      shape: { kind: "implement", side_effect: true, side_effect_moment: "tag" },
     });
     approveConsumed(tasks, fix.id);
     tasks.close(fix.id, { status: "done", reason: "finished", actor: "firstmate" });
     expect(tasks.graph.waitingOn("reply").map((r) => r.id)).toEqual(["fix"]);
 
-    const check = work("release-check", { repoId: "r1", startPolicy: "on-request" });
-    tasks.delivery.recordFirstRelease(check.id, {
-      version: "1.4.0",
-      url: "https://example.com/releases/1.4.0",
-      evidence: "The 1.4.0 tag holds the fix's merge commit.",
-      tasks: [fix.key],
-    });
+    tagHolds("reply", [fix]);
     expect(tasks.graph.waitingOn("reply")).toEqual([]);
     expect(tasks.graph.listReady().map((r) => r.id)).toContain("reply");
   });
 
   // INF-7238 review, from the approved plan's INF-6932 row: a parent the host closes finished
-  // when its last part merges holds its release-moment waiter on that part's release.
-  it("holds a release-moment task on a finished parent's merged part, naming the part", () => {
-    const { tasks, work } = setup();
+  // when its last part merges holds its tag-moment waiter until a tag holds that part.
+  it("holds a tag-moment task on a finished parent's merged part, naming the part", () => {
+    const { tasks, work, tagHolds } = setup();
     const parent = work("parent", { repoId: "r1", startPolicy: "on-request" });
     const part = work("part", { repoId: "r1", startPolicy: "on-request", parentId: parent.id });
     work("reply", {
       repoId: "r1",
       blockedBy: ["parent"],
-      shape: { kind: "implement", side_effect: true, side_effect_moment: "release" },
+      shape: { kind: "implement", side_effect: true, side_effect_moment: "tag" },
     });
     tasks.close(part.id, { status: "done", reason: "merged", actor: "host" });
     tasks.close(parent.id, { status: "done", reason: "finished", actor: "host" });
@@ -147,16 +139,10 @@ describe("a side-effect task whose moment is the release", () => {
     expect(tasks.graph.waitingOn("reply").map((r) => r.id)).toEqual(["part"]);
     const reply = tasks.get("reply")!;
     expect(queryTasks(tasks, { key: reply.key }).rows[0]?.waiting).toMatch(
-      new RegExp(`^Waiting for ${part.key} to ship in a release · since `),
+      new RegExp(`^Waiting for a tag holding ${part.key} · since `),
     );
 
-    const check = work("release-check", { repoId: "r1", startPolicy: "on-request" });
-    tasks.delivery.recordFirstRelease(check.id, {
-      version: "1.4.0",
-      url: "https://example.com/releases/1.4.0",
-      evidence: "The 1.4.0 tag holds the part's merge commit.",
-      tasks: [part.key],
-    });
+    tagHolds("reply", [part]);
     expect(tasks.graph.waitingOn("reply")).toEqual([]);
     expect(tasks.graph.listReady().map((r) => r.id)).toContain("reply");
   });

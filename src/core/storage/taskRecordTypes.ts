@@ -15,7 +15,6 @@ import type { RiskAssessment } from "@shared/risk";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { LevelWaitCause } from "@shared/taskHold";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
-import type { FirstRelease } from "@shared/taskRelease";
 import type { ReviewFrom, RunChecks, TaskDeliveryMode } from "@shared/tasks";
 import type { IntegrationAllowance, WriteAsk } from "@shared/writeAsk";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
@@ -500,8 +499,6 @@ export type TaskDelivery = {
   landedHead?: string;
   /** The resulting merge, not the proposed branch head. */
   mergedSha?: string;
-  /** Earliest published release verified to contain the change; absent is unknown. */
-  firstRelease?: FirstRelease;
   /**
    * The independent review's latest verdict on a reviewed task (delivery
    * rigor phase 2), recorded on the BUILDER: the verdict, the head the

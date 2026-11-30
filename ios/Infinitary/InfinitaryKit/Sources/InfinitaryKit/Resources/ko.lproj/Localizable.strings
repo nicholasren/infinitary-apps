@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "지금 연결되지 않은 연동";
 "settingsAutomationEventReleasePublished" = "릴리스가 게시됨";
 "settingsAutomationEventTaskClosed" = "작업이 닫힘";
-"settingsAutomationEventTaskReleased" = "작업이 릴리스에 포함됨";
 "settingsAutomationEventTaskTagged" = "작업이 태그에 포함됨";
 "settingsAutomationEventsPreview" = "- (도착한 각 이벤트의 요약)";
 "settingsAutomationFilterGmailSearch" = "검색어(Gmail 형식, 예: from:ada@example.com. 비워 두면 모든 메시지)";
@@ -4798,13 +4797,9 @@
 "taskPostureWaitingFor" = "%1$@ 기다리는 중";
 "taskQueueWaitEvent" = "%1$@ 대기 중";
 "taskQueueWaitPlanParts" = "계획의 부분 생성 대기 중";
-"taskQueueWaitRelease" = "%1$@ 릴리스 대기 중";
 "taskQueueWaitSince" = "%2$@ · %1$@부터";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · 대기 시작 시각이 기록되지 않음";
 "taskQueueWaitTag" = "%1$@을(를) 포함한 태그 대기 중";
-"taskReleaseCheckClosed" = "릴리스 확인이 보고했어요";
-"taskReleaseCheckReported" = "릴리스 확인이 찾은 내용을 보고했어요.";
-"taskReleaseCheckTitle" = "병합된 작업이 처음 포함된 릴리스 찾기";
 "taskStartWaitsTag" = "%1$@은(는) 아직 시작할 수 없어요. 기다리는 병합된 일을 프로젝트의 태그 하나가 모두 담게 되면 시작해요.";
 "taskStatusComputerRestarting" = "%1$@ 다시 시작하는 중";
 "taskStatusComputerUpdating" = "%1$@ 업데이트 중";

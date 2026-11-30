@@ -121,7 +121,6 @@ export function listenableOf(
  */
 const APP_EVENT_LABELS: Record<string, (() => string) | undefined> = {
   "tasks/task_closed": m.settingsAutomationEventTaskClosed,
-  "tasks/task_released": m.settingsAutomationEventTaskReleased,
   "github/release_published": m.settingsAutomationEventReleasePublished,
   "tasks/task_tagged": m.settingsAutomationEventTaskTagged,
 };

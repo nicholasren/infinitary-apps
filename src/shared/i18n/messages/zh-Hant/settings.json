@@ -103,7 +103,6 @@
   "settingsAutomationEventNotConnected": "目前未連結的整合",
   "settingsAutomationEventReleasePublished": "發布了新版本",
   "settingsAutomationEventTaskClosed": "任務關閉",
-  "settingsAutomationEventTaskReleased": "工作隨版本發布",
   "settingsAutomationEventTaskTagged": "工作進入標籤",
   "settingsAutomationEventsPreview": "- （每個到達事件的摘要）",
   "settingsAutomationFilterGmailSearch": "搜尋字詞（Gmail 自己的格式，例如 from:ada@example.com；留空則接收每封郵件）",

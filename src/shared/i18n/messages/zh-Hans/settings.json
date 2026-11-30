@@ -103,7 +103,6 @@
   "settingsAutomationEventNotConnected": "当前未连接的集成",
   "settingsAutomationEventReleasePublished": "发布了新版本",
   "settingsAutomationEventTaskClosed": "任务关闭",
-  "settingsAutomationEventTaskReleased": "工作随版本发布",
   "settingsAutomationEventTaskTagged": "工作进入标签",
   "settingsAutomationEventsPreview": "- （每个到达事件的摘要）",
   "settingsAutomationFilterGmailSearch": "搜索词（Gmail 自己的格式，例如 from:ada@example.com；留空则接收每封邮件）",

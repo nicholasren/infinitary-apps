@@ -1,0 +1,148 @@
+import type { WorkShape } from "@shared/routingPolicy";
+import { describe, expect, it } from "vitest";
+import { tmpUserData } from "../../../tests/helpers/migrations";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { seedTask } from "../tasks/seedTask";
+import { TaskService } from "../tasks/taskService";
+import { openDatabase, RELEASE_WAITS_TO_TAGS_VERSION } from "./db";
+import { type ScheduleRecord, ScheduleStore } from "./scheduleStore";
+import type { TaskDelivery } from "./taskRecords";
+
+/**
+ * INF-7716's approved plan, Part 3, "Saved data": rules and holds on
+ * tasks/task_released move to tasks/task_tagged with no expression, side-effect
+ * tasks with moment release move to tag, and old first releases stay saved
+ * untouched. The rows are what the release before this step saved: a hold the
+ * first mate put on a side-effect task, a release moment, an open release
+ * check with the in_place facts its filing wrote, and a merged task's
+ * recorded first release.
+ */
+describe("moving release waits to tags (INF-7716 Part 3)", () => {
+  it("moves each release rule, hold and moment to tags, drops an open release check, and keeps first releases saved", () => {
+    const dir = tmpUserData();
+    const older = openDatabase(dir, RELEASE_WAITS_TO_TAGS_VERSION - 1);
+    const tasks = new TaskService({ db: older, now: () => 1_000 });
+    seedTask(tasks, { id: "fix", title: "Fix the negative reading", status: "idle" });
+    tasks.close("fix", { status: "done", reason: "merged", actor: "host" });
+    const firstRelease = {
+      version: "1.4.0-alpha.2",
+      url: "https://github.com/example/nimbus-api/releases/tag/v1.4.0-alpha.2",
+      evidence: "The release's notes list the fix.",
+    };
+    // The release before this step saved a first release on the delivery record.
+    seedDelivery(tasks, "fix", {
+      mergedSha: "8b1d4e7a2c5f9e0b3d6a1c4f7e2b5d8a0c3f6e9b",
+      firstRelease,
+    } as Partial<TaskDelivery>);
+    const fixKey = tasks.get("fix")?.key ?? "";
+    seedTask(tasks, {
+      id: "tell-item",
+      title: "Tell the issue how the fix ended",
+      status: "queued",
+      blockedBy: ["fix"],
+      shape: {
+        kind: "unclear",
+        side_effect: true,
+        side_effect_moment: "release",
+      } as unknown as WorkShape,
+    });
+    seedTask(tasks, {
+      id: "check",
+      title: "Find the first release of merged work",
+      status: "idle",
+      shape: {
+        kind: "research",
+        deliverable: "answer",
+        in_place: { release: { tasks: ["fix"] } },
+      } as unknown as WorkShape,
+    });
+    seedTask(tasks, {
+      id: "old-check",
+      title: "Find the first release of merged work",
+      status: "idle",
+      shape: {
+        kind: "research",
+        in_place: { release: { tasks: ["fix"] } },
+      } as unknown as WorkShape,
+    });
+    tasks.close("old-check", { status: "done", reason: "answered", actor: "host" });
+    const schedules = new ScheduleStore(older);
+    const rule = (id: string, event: string, extra: Partial<ScheduleRecord> = {}): void =>
+      schedules.insert({
+        id,
+        spec: { kind: "event", integration: "tasks", event, filter: { task: fixKey } },
+        prompt: "Tell the issue the fix shipped.",
+        nextFire: 2_000,
+        createdAt: 1_000,
+        state: "enabled",
+        revision: 1,
+        ...extra,
+      });
+    rule("hold-release", "task_released", { task: "tell-item" });
+    rule("rule-release", "task_released");
+    rule("rule-closed", "task_closed");
+    const saved = (table: string, id: string) =>
+      (
+        older.prepare(`SELECT value_json FROM ${table} WHERE task_id = ?`).get(id) as {
+          value_json: string;
+        }
+      ).value_json;
+    const before = {
+      tell: saved("task_placement_requests", "tell-item"),
+      check: saved("task_workspace_facts", "check"),
+      filter: schedules.get("hold-release")?.spec,
+    };
+    older.close();
+
+    const db = openDatabase(dir);
+    const after = new ScheduleStore(db);
+    expect(after.get("hold-release")?.spec).toEqual({
+      kind: "event",
+      integration: "tasks",
+      event: "task_tagged",
+      filter: { tasks: fixKey },
+    });
+    expect(after.get("hold-release")?.task).toBe("tell-item");
+    expect(after.get("rule-release")?.spec).toEqual({
+      kind: "event",
+      integration: "tasks",
+      event: "task_tagged",
+      filter: { tasks: fixKey },
+    });
+    expect(after.get("rule-closed")?.spec).toEqual({
+      kind: "event",
+      integration: "tasks",
+      event: "task_closed",
+      filter: { task: fixKey },
+    });
+
+    const read = new TaskService({ db, now: () => 3_000 });
+    expect(read.get("tell-item")?.shape).toMatchObject({
+      side_effect: true,
+      side_effect_moment: "tag",
+    });
+    expect(read.get("check")).toMatchObject({ status: "dropped", closedReason: "superseded" });
+    expect(read.get("check")?.shape?.in_place).toBeUndefined();
+    expect(read.get("old-check")).toMatchObject({ status: "done", closedReason: "answered" });
+    expect(read.get("old-check")?.shape?.in_place).toBeUndefined();
+    expect(read.get("fix")?.delivery).toMatchObject({ firstRelease });
+
+    // The backfill keeps each value as it was saved, so the step can be undone.
+    const backfill = db
+      .prepare("SELECT kind, row_id, saved FROM release_wait_backfill ORDER BY kind, row_id")
+      .all() as { kind: string; row_id: string; saved: string }[];
+    expect(backfill.map(({ kind, row_id }) => `${kind}:${row_id}`)).toEqual([
+      "check:check",
+      "check:old-check",
+      "moment:tell-item",
+      "rule:hold-release",
+      "rule:rule-release",
+    ]);
+    expect(backfill.find((row) => row.row_id === "tell-item")?.saved).toBe(before.tell);
+    expect(backfill.find((row) => row.row_id === "check")?.saved).toBe(before.check);
+    expect(JSON.parse(backfill.find((row) => row.row_id === "hold-release")?.saved ?? "")).toEqual(
+      before.filter?.kind === "event" ? before.filter.filter : undefined,
+    );
+    db.close();
+  });
+});

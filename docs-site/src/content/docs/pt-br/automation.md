@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: 6fbb30d5a271bed4
 title: Automação
 description: Dê ao seu imediato um pedido que roda em um horário marcado ou quando algo acontece, e pause, mude ou releia qualquer um deles em Ajustes.
 ---
@@ -43,10 +43,7 @@ Nada é enviado.
 - **Todo dia** roda em um horário do dia.
 - **Nos dias escolhidos** roda nos dias da semana que você escolher, em um horário do dia.
 - **Uma vez** roda em uma data e um horário.
-- **Quando algo acontece** roda sempre que algo novo acontece, como **Uma tarefa é fechada**, **O trabalho sai em uma versão publicada**, ou um evento de algo que você conectou em Ajustes.
-
-**O trabalho sai em uma versão publicada** acontece quando sua tripulação registra pela primeira vez o trabalho de uma tarefa em uma versão do seu projeto, o que ela faz quando publica ou confere uma.
-Um projeto que nunca registra versões nunca tem esse evento.
+- **Quando algo acontece** roda sempre que algo novo acontece, como **Uma tarefa é fechada**, **O trabalho chega a uma tag**, ou um evento de algo que você conectou em Ajustes.
 
 **O trabalho chega a uma tag** acontece quando uma das tags do seu projeto contém todo o trabalho mesclado das tarefas que você nomeia, e diz qual tag é. Você pode dar um padrão de nome de tag, como `^v[0-9]`, para que só contem as tags cujo nome combina. O Infinitary olha a cada 5 minutos, e uma tag criada enquanto o app estava fechado conta na próxima olhada.
 

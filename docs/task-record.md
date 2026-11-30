@@ -820,40 +820,21 @@ That agent-facing record carries proof identities and digests, not duplicate tra
 
 Proof for a different committed version remains readable, with its scenario result marked Another version rather than a current live pass.
 
-## First release of merged work
+## First tag of merged work
 
 The delivery evidence keeps `mergedSha` from the forge's merge receipt, distinct from the proposed branch's `headSha`.
-A merged or locally landed task's `tasks` read exposes `merge_commit` when known and `first_release`, which is null until verified, not a claim that it is unreleased.
+A merged or locally landed task's `tasks` read exposes `merge_commit` when known.
 It also gives `first_tag`, the earliest tag in the project folder whose history holds the merge commit, ordered by the tagged commit's date.
 The read works it out with git each time and stores nothing, so it is null while no tag holds the commit, when the folder lacks the commit, or when the task has no merge commit.
 A keyed read's `tag` names a regular expression, and `first_tag` then counts only tags whose names match, such as one product's tags in a project that tags several.
 A tag means only what the project tagged, not that people can download a release.
-A crewmate verifying a published release declares `report.first_release`: its earliest published version, release page, included merged task keys and evidence of membership and earliest publication.
-The agent verifies publication and source membership; the host stores that declaration rather than guessing from merge time, release names or version ordering.
-The report parameter instructs the releasing crewmate to verify every included merged task, including changes with no release note, and report groups sharing an earliest release.
-`TaskService.delivery.recordFirstRelease` records an entire same-project batch atomically with the reporting task as provenance, and refuses unknown, unmerged or other-project tasks before writing any attribution.
-Later release reports preserve existing first releases; an explicit `corrects` names the previous version before replacing an attribution and keeps both declarations in the timeline.
-Repeating an attribution adds no event.
-Old tasks and projects with no verified release remain unknown until that verification, and no release attribution changes their closed status or merge permissions.
-The crewmate's `tasks skip` pages row lists beyond the per-read limit; release verifiers collect all keys before attribution writes change the list's ordering.
-
-## A release check
-
-While an open release-moment side-effect task waits on merged work with no recorded first release (`TaskGraph.awaitingRelease`), the host files one short read-only check in that work's project, "Find the first release of merged work" (`ReleaseChecks`, `src/core/orchestrator/releaseChecks.ts`).
-A project with nothing listed is never read, and a project whose folder is missing gets no check.
-The host looks every five minutes: a project gets a check when origin shows tags its last check did not see and that check started at least three hours ago, or when a day has passed since its last check or, with none, since its oldest listed merge.
-The host reads origin's tags itself (`WorkspaceService.originTags`), since the folder's own fetches skip tags; a tag is only a hint to look sooner, never a release, and the host knows nothing else of how a project ships.
-At most one check of a project is open at a time.
-It is a task that works in place, like "Close the pull request" ("A folder a merge left behind"): its shape's `in_place.release` names the listed tasks and the tags it was filed on, and it ships nothing.
-Its brief lists each listed task still merged with no first release, with its key, title, merge time and merge commit, and tells the crewmate to find how the project publishes from the project itself, to count only a published release and to declare what it verifies through `report.first_release` ("First release of merged work").
-A report that hands nothing on wakes nobody (`docs/report-sort.md`, `rule:host-check`) and the host closes the check as soon as it reported; one that declares a wait on the captain, `needs_firstmate`, a work wait, recovery ways or a check-back sorts as any task's report does and keeps the check open for whoever it names, so a check that could not look never closes quietly.
-It is filed with deliverable `change`, as the folder and pull request repairs are, so its brief carries no answer's card or free edits in the folder.
-A declared release fires "Work ships in a release" (`docs/automation.md`) and the next start sweep starts the waiting task.
-A task still in no published release keeps its waiting task unstarted until a later check finds it.
+The record keeps no first release and no crewmate declares one: whether merged work shipped is read from the project's tags, and work waits for a tag through a tag wait ("A tag wait").
+A `delivery.firstRelease` an earlier build saved stays in the record, and nothing reads or writes it (`docs/saved-data-compatibility.md`, "Release waits moved to tags").
 
 ## A tag wait
 
 A `tasks/task_tagged` rule or a tag-moment side-effect task waits until one of the project's tags holds every merged part of the work it names (`TagWaits`, `src/core/orchestrator/tagWaits.ts`).
+The host files no task to look for a release: it reads the tags itself, and a project that makes no tags never ends a tag wait, so the first mate tells the person a tag wait needs their releases tagged.
 A tag holds a merge once the merge commit (`mergedSha`) is in the tag's history, which git answers in the project's folder with `merge-base --is-ancestor`.
 A wait may give a regular expression the tag's name must match, such as `^v[0-9]` for one kind of tag; it names a kind of tag, never a predicted tag name, and one that does not compile is refused when the wait is made (`tagExpressionRefusal`, `src/shared/tagExpression.ts`).
 The answer is the earliest matching tag, by its commit's time, that holds every merge; a tag belongs to one project, so work merged in more than one project never reaches one.

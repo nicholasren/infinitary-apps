@@ -3147,7 +3147,6 @@
 "settingsAutomationEventNotConnected" = "Uma integração não conectada agora";
 "settingsAutomationEventReleasePublished" = "Uma versão é publicada";
 "settingsAutomationEventTaskClosed" = "Uma tarefa é fechada";
-"settingsAutomationEventTaskReleased" = "O trabalho sai em uma versão publicada";
 "settingsAutomationEventTaskTagged" = "O trabalho chega a uma tag";
 "settingsAutomationEventsPreview" = "- (um resumo de cada evento que chegou)";
 "settingsAutomationFilterGmailSearch" = "Palavras de busca (no formato do Gmail, como from:ada@example.com; vazio para toda mensagem)";
@@ -4796,13 +4795,9 @@
 "taskPostureWaitingFor" = "Aguardando %1$@";
 "taskQueueWaitEvent" = "Aguardando %1$@";
 "taskQueueWaitPlanParts" = "Aguardando a criação das partes do plano";
-"taskQueueWaitRelease" = "Aguardando %1$@ sair em uma versão";
 "taskQueueWaitSince" = "%2$@ · desde %1$@";
 "taskQueueWaitSinceUnrecorded" = "%1$@ · início da espera não registrado";
 "taskQueueWaitTag" = "Aguardando uma tag que contenha %1$@";
-"taskReleaseCheckClosed" = "a verificação de versões informou";
-"taskReleaseCheckReported" = "A verificação de versões informou o que encontrou.";
-"taskReleaseCheckTitle" = "Encontrar a primeira versão com o trabalho mesclado";
 "taskStartWaitsTag" = "Ainda não é possível iniciar %1$@: ela começa quando uma das tags do projeto contém todo o trabalho mesclado que ela aguarda.";
 "taskStatusComputerRestarting" = "%1$@ está reiniciando";
 "taskStatusComputerUpdating" = "%1$@ está atualizando";
