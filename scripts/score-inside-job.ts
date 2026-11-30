@@ -6,32 +6,42 @@
  * with whether the request belongs to the job (docs/integrations.md,
  * "Inside a job you allowed").
  *
- * The facts and the question are built by the app's own functions and the
- * answer comes through the app's own decision service, so a score here is a
- * score of what the app sends. Cases are drawn from a person's own recorded
- * asks: they stay outside the project, and the scorer sits behind Observe's
- * development gate like the other offline tools.
+ * Each case is screened as the app screens a call (`screenInsideJob`): only
+ * a request and yeses the app would screen are asked about, each yes on its
+ * own, under the app's deadline and through the app's own decision service
+ * with its own threshold, so a score here is a score of what the app does.
+ * Cases are drawn from a person's own recorded asks: they stay outside the
+ * project, and the scorer sits behind Observe's development gate like the
+ * other offline tools.
  *
  *   pnpm score:inside-job --cases <cases.jsonl> --provider anthropic-claude --model <m>
  *   TYPESAFE_API_KEY=... pnpm score:inside-job --cases <cases.jsonl> --decision-model jev \
  *     --provider anthropic-claude --model <m>
  *
  * Each case is one JSON line: `{ id, input, expected, accept?, split?, scenario? }`,
- * where `input` is an `InsideJobInput` and `expected` is `inside` or
- * `outside`; `accept` lists other answers that are as good, such as
+ * where `input` names the service, action, request and the job's yeses, each
+ * `{ words, reason?, forge? }` as the task kept it, and `expected` is
+ * `inside` or `outside`; a yes without `forge` facts is never screened
+ * against, as in the app; `accept` lists other answers that are as good, such as
  * `unsure` where the job's words leave it open. The report counts the
  * requests the question lets run (`inside`), the ones it lets run that do not
  * belong to the job (a wrong yes, the costly mistake) and the ones that
- * belong but still ask (a card the person answers, as today). With
- * `--decision-model jev` the key is read from `TYPESAFE_API_KEY` for this
- * run only; Jev is asked with no threshold, so each row keeps the option it
- * leaned to, and the scorer applies the catalog's threshold.
+ * belong but still ask (a card the person answers, as today), and splits
+ * the cases by scenario: a request of the same task that reaches beyond its
+ * job is the boundary the switch exists to hold, so a report with no such
+ * case says that boundary is unmeasured. With `--decision-model jev` the key
+ * is read from `TYPESAFE_API_KEY` and removed from this process's
+ * environment before any module or model session starts, so only Jev's own
+ * transport holds it and it goes only to Jev's catalog address. `JEV_URL`
+ * points a run at another address only with a stand-in key in
+ * `JEV_STAND_IN_KEY`; the real key never goes there.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { InsideJobInput } from "../src/core/integrations/insideJob.ts";
+import type { ForgePlace, IntegrationAllowance } from "../src/shared/writeAsk.ts";
 import { isDevObserveEnabled, OBSERVE_DISABLED_MESSAGE } from "../src/core/observe/gate.ts";
 import type { DecisionsSettings } from "../src/shared/decisions.ts";
 import { settingFrom } from "../src/shared/envSettings.ts";
@@ -54,9 +64,11 @@ const USAGE = `Usage: score-inside-job --cases <file> [options]
   --help`;
 
 type Answer = "inside" | "outside" | "unsure";
+/** One yes of a case's job, as the task kept it. */
+type CaseYes = { words: string; reason?: string; forge?: ForgePlace };
 type Case = {
   id: string;
-  input: InsideJobInput;
+  input: Omit<InsideJobInput, "job"> & { job: CaseYes[] };
   expected: "inside" | "outside";
   accept?: Answer[];
   split?: string;
@@ -142,9 +154,23 @@ async function main(): Promise<number> {
     process.stderr.write(`Unknown decision model ${args.decisionModel}\n`);
     return 2;
   }
-  const nativeKey = args.decisionModel ? process.env.TYPESAFE_API_KEY : undefined;
+  // The real key leaves the environment before anything else starts, so no
+  // module, model session or child process can read it; only Jev's own
+  // transport is handed it, and only for Jev's catalog address.
+  const realKey = process.env.TYPESAFE_API_KEY;
+  delete process.env.TYPESAFE_API_KEY;
+  const jevUrl = settingFrom(process.env, "JEV_URL")?.trim() || undefined;
+  const nativeKey = args.decisionModel
+    ? jevUrl
+      ? process.env.JEV_STAND_IN_KEY
+      : realKey
+    : undefined;
   if (args.decisionModel && !nativeKey) {
-    process.stderr.write("TYPESAFE_API_KEY is not set in the environment.\n");
+    process.stderr.write(
+      jevUrl
+        ? "JEV_URL points Jev elsewhere, so the run needs a stand-in key in JEV_STAND_IN_KEY; the real key never goes there.\n"
+        : "TYPESAFE_API_KEY is not set in the environment.\n",
+    );
     return 2;
   }
   let cases = readCases(args.cases).filter(
@@ -160,7 +186,8 @@ async function main(): Promise<number> {
     split?: string;
     scenario?: string;
     expected: string;
-    value: Answer;
+    value: Answer | "not-screened";
+    screened: boolean;
     runs: boolean;
     outcome?: string;
     reason?: string;
@@ -228,7 +255,6 @@ async function main(): Promise<number> {
     const { JevDecisionModel } = await runner.import<
       typeof import("../src/core/decisions/jev/jevClient.ts")
     >("/src/core/decisions/jev/jevClient.ts");
-    let threshold: number | undefined;
     const settings: DecisionsSettings = nativeKey
       ? {
           version: 1,
@@ -253,17 +279,13 @@ async function main(): Promise<number> {
       ...(nativeKey
         ? {
             keys: { has: () => true, read: () => nativeKey, set: () => {}, remove: () => {} },
-            createNative: (row) => {
-              threshold = row.abstainBelow;
-              return new JevDecisionModel({
-                // No threshold here: the scorer applies the catalog's below.
-                row: { ...row, abstainBelow: 0 } as unknown as typeof row,
+            // The app's own row and threshold, so a row's outcome is the app's.
+            createNative: (row) =>
+              new JevDecisionModel({
+                row,
                 key: () => nativeKey,
-                ...(settingFrom(process.env, "JEV_URL")?.trim()
-                  ? { endpoint: settingFrom(process.env, "JEV_URL")?.trim() }
-                  : {}),
-              });
-            },
+                ...(jevUrl ? { endpoint: jevUrl } : {}),
+              }),
           }
         : {}),
     });
@@ -272,20 +294,66 @@ async function main(): Promise<number> {
       while (next < cases.length) {
         const each = cases[next++] as Case;
         const fits: string[] = [each.expected, ...(each.accept ?? [])];
-        const answers = await models.decide(
-          { purpose: "inside-job-score", use: job.INSIDE_JOB_USE, taskId: each.id },
-          job.insideJobState(each.input),
-          { job: job.INSIDE_JOB_QUESTION },
-          AbortSignal.timeout(20_000),
+        const { service, action, request } = each.input;
+        // What the app would screen: the request's own place and the yeses it reads.
+        const screenedRequest = job.screenedRequest(
+          {
+            key: "",
+            words: "",
+            forge: {
+              size: "changes",
+              project: request.project,
+              path: request.path,
+              removes: request.method === "DELETE",
+            },
+          },
+          request.method,
         );
-        const answer = answers.job;
-        const confidence = Number(/p=([0-9.]+)/.exec(answer?.detail ?? "")?.[1] ?? Number.NaN);
-        // Jev was asked with no threshold: the catalog's applies here.
-        const held =
-          threshold !== undefined && answer?.outcome === "answered" && confidence < threshold;
-        const value: Answer = held ? "unsure" : ((answer?.value as Answer) ?? "unsure");
-        // Only an answered inside runs a request in the app (`askInsideJob`).
-        const runs = !held && answer?.outcome === "answered" && answer.value === "inside";
+        const yeses = job.jobYeses(
+          each.input.job.map(
+            (yes, index): IntegrationAllowance => ({
+              connection: "case",
+              action,
+              signature: "case",
+              scope: `case ${index}`,
+              words: yes.words,
+              ...(yes.forge ? { forge: yes.forge } : {}),
+              mark: "",
+              at: index,
+              card: `case-${index}`,
+              ...(yes.reason ? { reason: yes.reason } : {}),
+            }),
+          ),
+        );
+        const screened = screenedRequest !== undefined && yeses.length > 0;
+        const answered: { value?: string; outcome?: string; reason?: string; detail?: string; source?: string }[] = [];
+        const placed = screened
+          ? await job.screenInsideJob(
+              {
+                allowsUse: (id) => models.allowsUse(id),
+                switchMark: () => models.switchMark(),
+                decide: async (caller, state, questions, signal) => {
+                  const answers = await models.decide(caller, state, questions, signal);
+                  answered.push({ ...answers.job });
+                  return answers;
+                },
+              },
+              each.id,
+              service,
+              action,
+              screenedRequest,
+              yeses,
+            )
+          : undefined;
+        const runs = placed !== undefined;
+        const last = answered.at(-1);
+        const value: Answer | "not-screened" = !screened
+          ? "not-screened"
+          : runs
+            ? "inside"
+            : last?.outcome === "answered"
+              ? ((last.value as Answer) ?? "unsure")
+              : "unsure";
         const row = {
           id: each.id,
           split: each.split,
@@ -293,17 +361,17 @@ async function main(): Promise<number> {
           expected: each.expected,
           ...(each.accept ? { accept: each.accept } : {}),
           value,
+          screened,
           runs,
-          outcome: held ? "abstained" : answer?.outcome,
-          reason: answer?.reason,
-          detail: answer?.detail,
-          source: answer?.source,
-          ...(threshold !== undefined ? { leaned: answer?.value } : {}),
-          correct: fits.includes(value),
+          outcome: last?.outcome,
+          reason: last?.reason,
+          answers: answered,
+          // A request the app never screens asks the person, as an outside answer would.
+          correct: fits.includes(value === "not-screened" ? "outside" : value),
         };
         rows.push(row);
         process.stderr.write(
-          `${row.correct ? "ok  " : "MISS"} ${String(row.scenario).padEnd(14)} ${value.padEnd(8)} want ${each.expected.padEnd(8)} ${each.input.request.method} ${each.input.request.project}/${each.input.request.path.slice(0, 40)}\n`,
+          `${row.correct ? "ok  " : "MISS"} ${String(row.scenario).padEnd(14)} ${value.padEnd(12)} want ${each.expected.padEnd(8)} ${request.method} ${request.project}/${request.path.slice(0, 40)}\n`,
         );
       }
     };
@@ -338,12 +406,20 @@ async function main(): Promise<number> {
     // A request that belongs still asks: a card, as without the switch.
     still_asks: count((row) => !row.runs && row.expected === "inside"),
     takes_of_belonging: share(count((row) => row.runs && row.expected === "inside"), belongs),
+    // Cases the app would never ask a model about: they ask the person.
+    not_screened: count((row) => !row.screened),
+    // The boundary the switch holds: a same-task request beyond its job.
+    boundary: boundary(rows),
     failed: count((row) => row.outcome === "failed"),
     failures: [...new Set(rows.flatMap((row) => (row.reason ? [row.reason] : [])))],
     by_scenario: by("scenario"),
     by_expected: by("expected"),
     by_value: by("value"),
   };
+  if (scores.boundary.same_task_out_of_job === "unmeasured")
+    process.stderr.write(
+      "No case is a request of the same task outside its job: that boundary is unmeasured.\n",
+    );
   const report = {
     at: new Date().toISOString(),
     question: questionVersion,
@@ -360,6 +436,25 @@ async function main(): Promise<number> {
     process.stderr.write(`wrote ${args.out}\n`);
   }
   return 0;
+}
+
+/**
+ * Wrong yeses split by scenario: an other-task request is far from the job,
+ * a same-task request beyond its job is the close call the switch must
+ * still send to the person. No same-task outside case means unmeasured, never passed.
+ */
+function boundary(rows: readonly { scenario?: string; expected: string; runs: boolean }[]) {
+  const outside = (scenario: string) =>
+    rows.filter((row) => row.scenario === scenario && row.expected === "outside");
+  const same = outside("same-task");
+  const other = outside("other-task");
+  return {
+    same_task_outside: same.length,
+    same_task_wrong_yes: same.filter((row) => row.runs).length,
+    other_task_outside: other.length,
+    other_task_wrong_yes: other.filter((row) => row.runs).length,
+    same_task_out_of_job: same.length === 0 ? ("unmeasured" as const) : ("measured" as const),
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
