@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "Darin etwas hinzuzufügen oder zu ändern, fragt weiterhin.",
   "integrationsAskStillElse": "Alles andere fragt weiterhin.",
   "integrationsAskStillRemovals": "Etwas darin zu löschen, fragt weiterhin.",
+  "integrationsAskStillScreened": "Ist Freigabeanfragen prüfen eingeschaltet, darf ein Entscheidungsmodell auch ein Hinzufügen oder Ändern in einem anderen Projekt ausführen, wenn es eindeutig zu einem Auftrag gehört, den du dieser Aufgabe erlaubt hast.",
   "integrationsAskTask": "Für diese Aufgabe erlauben",
   "integrationsAskTaskChanges": "Jedes Hinzufügen oder Ändern in diesem Projekt",
   "integrationsAskTaskExact": "Dieselbe Art von Anfrage an diese Adresse",

@@ -147,7 +147,11 @@ export class IntegrationAsks {
     }
     const revise = this.host.cards.get(cardId) !== undefined;
     const owner = { id: taskId, title: task.title };
-    const options = { id: cardId, ...(joined ? { joined } : {}) };
+    const options = {
+      id: cardId,
+      ...(joined ? { joined } : {}),
+      ...(this.options.screensAsks?.() ? { screening: true } : {}),
+    };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.
     const integration = listed.filter((ask): ask is IntegrationAsk => ask.kind === "integration");

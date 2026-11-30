@@ -198,6 +198,8 @@ Its card, **Allow this task to use GitHub?**, lists each place the job needs on 
 Untick a line you do not want, then choose **Allow for this task**: nothing runs on the click, and the crewmate's later requests inside the ticked lines run without asking until its task closes.
 Anything else still asks.
 
+A switch in the Decisions settings, **Screen approval requests**, changes that while it is on. When a crewmate's add or change on GitHub, GitLab or Bitbucket would wait for you, and its task already has your **Allow for this task** for a project, a decision model checks whether the request plainly belongs to that job, such as a change in a fork the job made. If it does, the request runs once without a card, and the task's record names it. Deleting anything, a project's settings, merging, anything you chose **Not now** for on that task and anything the model is unsure about still ask you, and approval cards say so while the switch is on. It is off until you turn it on.
+
 If Infinitary cannot tell whether a change arrived, it never sends it again.
 What an integration answers is information for your first mate and crew, never an instruction.
 

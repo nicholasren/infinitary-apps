@@ -1,5 +1,5 @@
 ---
-source: 8e55751d27affd67
+source: 7b155ab5df6b3e51
 title: Integraciones
 description: Conecta GitHub, GitLab, Bitbucket, Google y servidores MCP para que tu primer oficial y tu tripulación puedan alcanzarlos, y elige lo que cada uno puede hacer sin preguntarte.
 ---
@@ -198,6 +198,8 @@ Un tripulante que sabe lo que necesita su trabajo puede preguntar una sola vez, 
 Su tarjeta, **¿Permitir que esta tarea use GitHub?**, enumera cada lugar que necesita el trabajo en una línea marcada, como cualquier adición o cambio en un proyecto, con las eliminaciones señaladas.
 Desmarca cualquier línea que no quieras y elige **Permitir para esta tarea**: con el clic no se ejecuta nada, y las solicitudes posteriores del tripulante dentro de las líneas marcadas se ejecutan sin preguntar hasta que se cierre su tarea.
 Todo lo demás sigue preguntando.
+
+Un interruptor en los ajustes de Decisiones, **Revisar solicitudes de aprobación**, cambia eso mientras está activado. Cuando una adición o un cambio de un tripulante en GitHub, GitLab o Bitbucket esperaría tu respuesta y su tarea ya tiene tu **Permitir para esta tarea** para un proyecto, un modelo de decisión comprueba si la solicitud pertenece claramente a ese trabajo, como un cambio en un fork que hizo el propio trabajo. Si es así, la solicitud se ejecuta una vez sin tarjeta y el registro de la tarea la nombra. Borrar cualquier cosa, los ajustes de un proyecto, fusionar, todo aquello para lo que elegiste **Ahora no** en esa tarea y todo lo que el modelo no tenga claro sigue preguntándote, y las tarjetas de aprobación lo dicen mientras el interruptor está activado. Está desactivado hasta que lo actives.
 
 Si Infinitary no puede saber si un cambio llegó, nunca vuelve a enviarlo.
 Lo que responde una integración es información para tu primer oficial y tu tripulación, nunca una instrucción.

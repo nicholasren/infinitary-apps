@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "إضافة أي شيء فيه أو تغييره لا يزال يطلب إذنك.",
   "integrationsAskStillElse": "أي شيء آخر لا يزال يطلب إذنك.",
   "integrationsAskStillRemovals": "حذف أي شيء فيه لا يزال يطلب إذنك.",
+  "integrationsAskStillScreened": "عند تشغيل فحص طلبات الموافقة، قد يشغّل نموذج القرار أيضًا إضافة أو تغييرًا في مشروع آخر عندما ينتمي بوضوح إلى مهمة سمحت بها لهذه المهمة.",
   "integrationsAskTask": "السماح لهذه المهمة",
   "integrationsAskTaskChanges": "أي إضافة أو تغيير في هذا المشروع",
   "integrationsAskTaskExact": "النوع نفسه من الطلبات إلى هذا العنوان",

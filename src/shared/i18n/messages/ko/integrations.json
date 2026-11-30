@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "그 안의 추가나 변경은 계속 확인합니다.",
   "integrationsAskStillElse": "그 밖의 것은 계속 확인합니다.",
   "integrationsAskStillRemovals": "그 안의 삭제는 계속 확인합니다.",
+  "integrationsAskStillScreened": "승인 요청 검토하기가 켜져 있으면, 이 작업에 허용한 일에 분명히 속하는 경우 결정 모델이 다른 프로젝트의 추가나 변경도 실행할 수 있습니다.",
   "integrationsAskTask": "이 작업에 허용",
   "integrationsAskTaskChanges": "이 프로젝트의 모든 추가 또는 변경",
   "integrationsAskTaskExact": "이 주소에 대한 같은 종류의 요청",

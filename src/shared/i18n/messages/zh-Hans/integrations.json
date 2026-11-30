@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "在其中添加或更改任何内容仍会询问。",
   "integrationsAskStillElse": "其他一切仍会询问。",
   "integrationsAskStillRemovals": "删除其中任何内容仍会询问。",
+  "integrationsAskStillScreened": "开启筛查批准请求后，如果另一个项目中的添加或更改明显属于你为此任务允许的工作，决策模型也可能运行它。",
   "integrationsAskTask": "在此任务中允许",
   "integrationsAskTaskChanges": "此项目中的任何添加或更改",
   "integrationsAskTaskExact": "对此地址的同类请求",

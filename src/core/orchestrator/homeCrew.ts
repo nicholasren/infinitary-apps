@@ -14,6 +14,7 @@ import type { startHomeFiles } from "../files/homeFiles";
 import type { HomeForges } from "../forge/homeForges";
 import type { HostCapabilities } from "../host";
 import type { HomeIntegrations } from "../integrations/homeIntegrations";
+import { INSIDE_JOB_USE } from "../integrations/insideJob";
 import type { IntegrationsService } from "../integrations/service";
 import type { JobManager } from "../jobs/jobManager";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
@@ -224,6 +225,7 @@ export function startHomeCrew({
     commitName: resolveCommitName,
     readerCheck: cardReader(decisions),
     reviewerChooser: reviewerChooser(decisions, knowledge.directions),
+    screensAsks: () => decisions.allowsUse(INSIDE_JOB_USE),
     prepareContribution: (taskId) => later.projectContributions().prepareTask(taskId, tasks, false),
     automaticPlacement,
     // A program's script runs in a process of its own; its ask() is one typed read.

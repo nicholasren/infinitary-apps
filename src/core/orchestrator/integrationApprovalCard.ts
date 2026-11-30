@@ -28,7 +28,7 @@ export const APPROVAL_CARD_META = "Integration approval";
 export function integrationApprovalCard(
   asked: IntegrationAsk | readonly IntegrationAsk[],
   task?: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string> } = {},
+  options: ApprovalCardOptions = {},
 ): Card {
   const listed: readonly IntegrationAsk[] = Array.isArray(asked)
     ? asked
@@ -81,7 +81,7 @@ export function integrationApprovalCard(
     meta: task ? task.title : APPROVAL_CARD_META,
     answeredBy: task ? "crewmate" : "firstmate",
     body: scope
-      ? scopedAskBody(ask, scope)
+      ? scopedAskBody(ask, scope, options.screening === true)
       : [
           `<p>${asker} wants to use this action. ${effect}</p>`,
           `<p>${text(ask.description ?? "")}</p>`,
@@ -130,7 +130,7 @@ function alwaysParagraph(ask: IntegrationAsk): string {
  * task's yes leaves asking. No method or path text shows until the fold
  * opens, except the path inside the plain words.
  */
-function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
+function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope, screening: boolean): string {
   const text = escapeCardText;
   const words = INTEGRATION_ASK_WORDS;
   const forge = scope.forge;
@@ -153,7 +153,7 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
               ? words.taskProject
               : words.taskExact,
       );
-  const still = stillAsks([scope]);
+  const still = stillAsks([scope], screening);
   return [
     '<dl class="inf-grants" data-inf-ask-facts>',
     forge?.project
@@ -182,15 +182,43 @@ function scopedAskBody(ask: IntegrationAsk, scope: IntegrationScope): string {
 /**
  * What the task's yes on these scopes leaves asking: removals when every one
  * is an add or change in a project, adds and changes when every one is a
- * removal there, and anything else otherwise.
+ * removal there, and anything else otherwise. With Screen approval requests
+ * on, a forge's card also says a decision model may run an add or change
+ * elsewhere that belongs to the job (`screenedWords`).
  */
-function stillAsks(scopes: readonly (IntegrationScope | undefined)[]): string {
+function stillAsks(scopes: readonly (IntegrationScope | undefined)[], screening: boolean): string {
   const words = INTEGRATION_ASK_WORDS;
   const sizes = new Set(scopes.map((scope) => scope?.forge?.size));
-  if (sizes.size === 1 && sizes.has("changes")) return words.stillRemovals;
-  if (sizes.size === 1 && sizes.has("removals")) return words.stillChanges;
-  return words.stillElse;
+  const still =
+    sizes.size === 1 && sizes.has("changes")
+      ? words.stillRemovals
+      : sizes.size === 1 && sizes.has("removals")
+        ? words.stillChanges
+        : words.stillElse;
+  return screenedWords(still, scopes, screening);
 }
+
+/**
+ * A promise that what the yes leaves still asks, qualified while Screen
+ * approval requests is on for a forge's asks, the only ones a decision model
+ * screens (docs/integrations.md, "Inside a job you allowed").
+ */
+export function screenedWords(
+  still: string,
+  scopes: readonly (IntegrationScope | undefined)[],
+  screening: boolean,
+): string {
+  return screening && scopes.some((scope) => scope?.forge)
+    ? `${still} ${INTEGRATION_ASK_WORDS.stillScreened}`
+    : still;
+}
+
+/** What an approval card is drawn with: its id, the asks that joined, and whether Screen approval requests is on. */
+export type ApprovalCardOptions = {
+  id?: string;
+  joined?: ReadonlySet<string>;
+  screening?: boolean;
+};
 
 /**
  * A catalog sentence with one fill, escaped as a whole: the catalog's own
@@ -216,7 +244,7 @@ export function withMono(sentence: (fill: string) => string, value: string): str
 function integrationApprovalsCard(
   listed: readonly IntegrationAsk[],
   task: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string> },
+  options: ApprovalCardOptions,
 ): Card {
   const text = escapeCardText;
   const first = listed[0] as IntegrationAsk;
@@ -287,7 +315,12 @@ function integrationApprovalsCard(
       "</dl>",
       ...(scoped
         ? [
-            `<p class="inf-grants-note" data-inf-ask-still>${text(stillAsks(listed.map((ask) => ask.scope)))}</p>`,
+            `<p class="inf-grants-note" data-inf-ask-still>${text(
+              stillAsks(
+                listed.map((ask) => ask.scope),
+                options.screening === true,
+              ),
+            )}</p>`,
           ]
         : []),
       `<p class="inf-muted">Calls run oldest first, each once, with your ${place} sign-in.</p>`,

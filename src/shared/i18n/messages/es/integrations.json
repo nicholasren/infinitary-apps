@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "Añadir o cambiar cualquier cosa en él sigue preguntando.",
   "integrationsAskStillElse": "Todo lo demás sigue preguntando.",
   "integrationsAskStillRemovals": "Eliminar cualquier cosa en él sigue preguntando.",
+  "integrationsAskStillScreened": "Con Revisar solicitudes de aprobación activado, un modelo de decisión también puede ejecutar una adición o un cambio en otro proyecto cuando pertenece claramente a un trabajo que permitiste a esta tarea.",
   "integrationsAskTask": "Permitir para esta tarea",
   "integrationsAskTaskChanges": "Cualquier adición o cambio en este proyecto",
   "integrationsAskTaskExact": "El mismo tipo de solicitud a esta dirección",

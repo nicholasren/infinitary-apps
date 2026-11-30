@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "Ajouter ou modifier quoi que ce soit dedans demande toujours.",
   "integrationsAskStillElse": "Tout le reste demande toujours.",
   "integrationsAskStillRemovals": "Supprimer quoi que ce soit dedans demande toujours.",
+  "integrationsAskStillScreened": "Avec Filtrer les demandes d’approbation activé, un modèle de décision peut aussi exécuter un ajout ou une modification dans un autre projet quand il appartient clairement à un travail que vous avez autorisé pour cette tâche.",
   "integrationsAskTask": "Autoriser pour cette tâche",
   "integrationsAskTaskChanges": "Tout ajout ou toute modification dans ce projet",
   "integrationsAskTaskExact": "Le même type de requête à cette adresse",

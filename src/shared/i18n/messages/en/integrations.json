@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "Adding or changing anything in it still asks.",
   "integrationsAskStillElse": "Anything else still asks.",
   "integrationsAskStillRemovals": "Deleting anything in it still asks.",
+  "integrationsAskStillScreened": "With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.",
   "integrationsAskTask": "Allow for this task",
   "integrationsAskTaskChanges": "Any add or change in this project",
   "integrationsAskTaskExact": "The same kind of request to this address",

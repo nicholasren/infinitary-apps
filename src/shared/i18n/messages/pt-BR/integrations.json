@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "Adicionar ou alterar qualquer coisa nele ainda pede permissão.",
   "integrationsAskStillElse": "Todo o resto ainda pede permissão.",
   "integrationsAskStillRemovals": "Excluir qualquer coisa nele ainda pede permissão.",
+  "integrationsAskStillScreened": "Com Triar pedidos de aprovação ativado, um modelo de decisão também pode executar uma adição ou alteração em outro projeto quando ela claramente pertence a um trabalho que você permitiu para esta tarefa.",
   "integrationsAskTask": "Permitir nesta tarefa",
   "integrationsAskTaskChanges": "Qualquer adição ou alteração neste projeto",
   "integrationsAskTaskExact": "O mesmo tipo de solicitação a este endereço",

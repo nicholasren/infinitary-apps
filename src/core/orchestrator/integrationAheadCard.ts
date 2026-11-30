@@ -11,7 +11,12 @@ import type { IntegrationAsk } from "@shared/writeAsk";
 import { WHOLE_ACTION } from "../integrations/scopes";
 import { escapeCardText } from "./cardText";
 import { HOST_CARD_PRIORITY } from "./hostCards";
-import { inputLines, withMono } from "./integrationApprovalCard";
+import {
+  type ApprovalCardOptions,
+  inputLines,
+  screenedWords,
+  withMono,
+} from "./integrationApprovalCard";
 
 /**
  * The card for a crewmate's rows asked ahead to one connection (INF-7339
@@ -25,7 +30,7 @@ import { inputLines, withMono } from "./integrationApprovalCard";
 export function integrationAheadCard(
   listed: readonly IntegrationAsk[],
   task: { id: string; title: string },
-  options: { id?: string; joined?: ReadonlySet<string> } = {},
+  options: ApprovalCardOptions = {},
 ): Card {
   const text = escapeCardText;
   const first = listed[0];
@@ -66,7 +71,13 @@ export function integrationAheadCard(
       `<dt>${text(AHEAD_CARD_WORDS.needs)}</dt>`,
       `<dd><ol class="inf-asks" data-inf-ahead>${rows.join("")}</ol></dd>`,
       "</dl>",
-      `<p class="inf-grants-note" data-inf-ask-still>${text(AHEAD_CARD_WORDS.note)}</p>`,
+      `<p class="inf-grants-note" data-inf-ask-still>${text(
+        screenedWords(
+          AHEAD_CARD_WORDS.note,
+          listed.map((ask) => ask.scope),
+          options.screening === true,
+        ),
+      )}</p>`,
     ].join(""),
     actions: (["deny", "task"] as const).map((choice) => ({
       id: choice,

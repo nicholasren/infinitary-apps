@@ -25,6 +25,7 @@
   "integrationsAskStillChanges": "その中の追加や変更は引き続き確認します。",
   "integrationsAskStillElse": "それ以外は引き続き確認します。",
   "integrationsAskStillRemovals": "その中の削除は引き続き確認します。",
+  "integrationsAskStillScreened": "承認リクエストを審査するがオンのときは、このタスクに許可したジョブに明らかに属する場合、判断モデルが別のプロジェクトでの追加や変更も実行することがあります。",
   "integrationsAskTask": "このタスクで許可",
   "integrationsAskTaskChanges": "このプロジェクト内の追加や変更すべて",
   "integrationsAskTaskExact": "このアドレスへの同じ種類のリクエスト",

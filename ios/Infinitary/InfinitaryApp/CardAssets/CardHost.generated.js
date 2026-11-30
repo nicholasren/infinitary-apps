@@ -45147,6 +45147,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Deleting anything in it still asks.`;
   }
+  function integrationsAskStillScreened() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عند تشغيل فحص طلبات الموافقة، قد يشغّل نموذج القرار أيضًا إضافة أو تغييرًا في مشروع آخر عندما ينتمي بوضوح إلى مهمة سمحت بها لهذه المهمة.`;
+      case "de":
+        return `Ist Freigabeanfragen prüfen eingeschaltet, darf ein Entscheidungsmodell auch ein Hinzufügen oder Ändern in einem anderen Projekt ausführen, wenn es eindeutig zu einem Auftrag gehört, den du dieser Aufgabe erlaubt hast.`;
+      case "es":
+        return `Con Revisar solicitudes de aprobación activado, un modelo de decisión también puede ejecutar una adición o un cambio en otro proyecto cuando pertenece claramente a un trabajo que permitiste a esta tarea.`;
+      case "fr":
+        return `Avec Filtrer les demandes d’approbation activé, un modèle de décision peut aussi exécuter un ajout ou une modification dans un autre projet quand il appartient clairement à un travail que vous avez autorisé pour cette tâche.`;
+      case "ja":
+        return `承認リクエストを審査するがオンのときは、このタスクに許可したジョブに明らかに属する場合、判断モデルが別のプロジェクトでの追加や変更も実行することがあります。`;
+      case "ko":
+        return `승인 요청 검토하기가 켜져 있으면, 이 작업에 허용한 일에 분명히 속하는 경우 결정 모델이 다른 프로젝트의 추가나 변경도 실행할 수 있습니다.`;
+      case "pt-BR":
+        return `Com Triar pedidos de aprovação ativado, um modelo de decisão também pode executar uma adição ou alteração em outro projeto quando ela claramente pertence a um trabalho que você permitiu para esta tarefa.`;
+      case "zh-Hans":
+        return `开启筛查批准请求后，如果另一个项目中的添加或更改明显属于你为此任务允许的工作，决策模型也可能运行它。`;
+      case "zh-Hant":
+        return `開啟篩查核准請求後，如果另一個專案中的新增或變更明顯屬於你為此任務允許的工作，決策模型也可能執行它。`;
+      case "en-XA":
+        return `[Ŵîţĥ Šçŕééñ áþþŕöṽáļ ŕéǫûéšţš öñ, á ðéçîšîöñ ɱöðéļ ɱáý áļšö ŕûñ áñ áðð öŕ çĥáñĝé îñ áñöţĥéŕ þŕöĵéçţ ŵĥéñ îţ þļáîñļý ƀéļöñĝš ţö á ĵöƀ ýöû áļļöŵéð ţĥîš ţášķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.‬`;
+    }
+    return `With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.`;
+  }
   function integrationsAskTask() {
     switch (currentLanguage()) {
       case "ar":
@@ -125345,6 +125372,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsAskStillChanges,
     integrationsAskStillElse,
     integrationsAskStillRemovals,
+    integrationsAskStillScreened,
     integrationsAskTask,
     integrationsAskTaskChanges,
     integrationsAskTaskExact,
@@ -129339,6 +129367,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsAskStillChanges": [],
     "integrationsAskStillElse": [],
     "integrationsAskStillRemovals": [],
+    "integrationsAskStillScreened": [],
     "integrationsAskTask": [],
     "integrationsAskTaskChanges": [],
     "integrationsAskTaskExact": [],

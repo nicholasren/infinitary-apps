@@ -35,6 +35,7 @@ import {
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { WRITE_ANSWERED_LEAD } from "./deliveryWakes";
 import type { WriteAskSent } from "./githubGateway";
+import { integrationAheadCard } from "./integrationAheadCard";
 import { integrationApprovalCard } from "./integrationApprovalCard";
 import { renderWake } from "./wakes";
 
@@ -514,6 +515,35 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
       },
     };
     expect(still([ask(1), removal])).toBe("Anything else still asks.");
+  });
+
+  // INF-7339 piece 6, review finding scope-of-approval-copy: while Screen
+  // approval requests is on, a card's promise that the rest still asks says
+  // a decision model may run an add or change that belongs to the job.
+  it("qualifies what still asks on a forge's cards while Screen approval requests is on", () => {
+    const task = { id: "task-1", title: "Prove the queue" };
+    const still = (card: { body?: string }) =>
+      /<p class="inf-grants-note" data-inf-ask-still>([^<]*)<\/p>/.exec(card.body ?? "")?.[1];
+    const screened =
+      "With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.";
+    expect(still(integrationApprovalCard(ask(1), task, { screening: true }))).toBe(
+      `Deleting anything in it still asks. ${screened}`,
+    );
+    expect(still(integrationApprovalCard([ask(1), ask(2)], task, { screening: true }))).toBe(
+      `Deleting anything in it still asks. ${screened}`,
+    );
+    expect(
+      still(
+        integrationAheadCard([{ ...ask(1), ahead: { signature: "s", request: 1 } }], task, {
+          screening: true,
+        }),
+      ),
+    ).toBe(
+      `Your yes covers the ticked lines until this task closes. Anything else still asks. ${screened}`,
+    );
+    expect(still(integrationApprovalCard(ask(1), task))).toBe(
+      "Deleting anything in it still asks.",
+    );
   });
 
   it("drops the oldest waiting ask from the card past the cap and tells the crewmate it never ran", async () => {

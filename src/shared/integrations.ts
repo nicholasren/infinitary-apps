@@ -949,6 +949,10 @@ export const INTEGRATION_ASK_WORDS = {
   get stillElse() {
     return m.integrationsAskStillElse();
   },
+  /** What Screen approval requests adds to those lines while it is on (INF-7339 piece 6). */
+  get stillScreened() {
+    return m.integrationsAskStillScreened();
+  },
 };
 
 /**
