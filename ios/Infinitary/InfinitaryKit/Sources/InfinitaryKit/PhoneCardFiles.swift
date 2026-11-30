@@ -62,9 +62,8 @@ public struct PhoneCardFileStore: Sendable {
         let last = name.replacingOccurrences(of: "\\", with: "/").split(separator: "/", omittingEmptySubsequences: true).last
             .map(String.init) ?? ""
         let plain = String(last.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f })
-        // Spaces go before and after the dots, so " .." can never become "..".
-        let undotted = plain.trimmingCharacters(in: .whitespacesAndNewlines).drop { $0 == "." }
-        let trimmed = undotted.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Leading spaces and dots go together, so ". .." can never become "..".
+        let trimmed = plain.drop { $0 == "." || $0.isWhitespace }.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "file" : trimmed
     }
 }

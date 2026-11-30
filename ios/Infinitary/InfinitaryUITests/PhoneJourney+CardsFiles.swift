@@ -10,11 +10,14 @@ extension PhoneJourney {
     /// Completion, on the iPhone and the iPad: the rows fold and open; a held read shows progress and Cancel, and folding
     /// keeps that row and its Cancel; Cancel stops it; a refused read keeps the row's name and size and shows the
     /// computer's words; the PDF opens showing its page, Share brings up the system's share sheet, and Done closes it back
-    /// to its row; the two-piece tide table opens whole.
+    /// to its row; the two-piece tide table opens whole. Read from the simulator's own app folder: a copy is there while
+    /// its viewer shows and gone once the viewer closes, the card goes, or the app starts again; Cancel removes a partial
+    /// copy while the computer still holds the next piece.
     func testCardFiles() async throws {
         try await launchJoined()
         let fixture = try await home("answer-note-fixture")
-        showCard(try XCTUnwrap(fixture["title"] as? String))
+        let title = try XCTUnwrap(fixture["title"] as? String)
+        showCard(title)
         let files = try XCTUnwrap(fixture["files"] as? [[String: String]])
         XCTAssertEqual(files.count, 5)
         let lines = files.map { "\($0["name"] ?? "") · \($0["size"] ?? "")" }
@@ -47,6 +50,8 @@ extension PhoneJourney {
         let cancel = survey.buttons["card-file-cancel"]
         XCTAssertTrue(cancel.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(survey.progressIndicators["card-file-progress"].exists, app.debugDescription)
+        let reading = try await copies()
+        XCTAssertTrue(reading.contains { $0.hasSuffix("/.part") }, "A read writes into its part file")
         tapOnPhone(toggle)
         XCTAssertTrue(rows.element(boundBy: 4).waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertEqual(rows.count, 4, "The row still opening stays when the list folds\n\(app.debugDescription)")
@@ -56,10 +61,22 @@ extension PhoneJourney {
         XCTAssertTrue(rows.element(boundBy: 3).waitForAbsence(timeout: 10), "Cancelled, the row folds away\n\(app.debugDescription)")
         XCTAssertEqual(rows.count, 3)
         _ = try await home("release-card-action")
+        try await noCopies("Cancel left the survey's part file")
         let viewerDone = app.navigationBars.buttons["Done"]
 
-        // The computer refuses the next read: the row keeps its name and size and says why, in the computer's words.
+        // The computer holds the tide table's second piece: the first is written, and Cancel removes it while held.
         let tides = rows.element(boundBy: 1)
+        _ = try await home("hold-card-action", body: #"{"channel":"inf:cards:file","from":1048576}"#)
+        tapOnPhone(tides.buttons["card-file-open"])
+        _ = try await home("card-action-held")
+        let firstPiece = try await copies()
+        XCTAssertTrue(firstPiece.contains { $0.hasSuffix("/.part") }, "The first piece waits in its part file")
+        tapOnPhone(tides.buttons["card-file-cancel"])
+        XCTAssertTrue(tides.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
+        try await noCopies("Cancel left the tide table's first piece while its second was held")
+        _ = try await home("release-card-action")
+
+        // The computer refuses the next read: the row keeps its name and size and says why, in the computer's words.
         let refusal = "The app no longer keeps tide-table.csv: its card copies were removed. Ask for the file again."
         _ = try await home("refuse-next-change", body: #"{"channel":"inf:cards:file","words":"\#(refusal)"}"#)
         tapOnPhone(tides.buttons["card-file-open"])
@@ -78,6 +95,8 @@ extension PhoneJourney {
         let page = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "3 to 5 December")).firstMatch
         XCTAssertTrue(page.waitForPresence(timeout: 20), "The viewer does not show the PDF's page\n\(app.debugDescription)")
         picture("card-file-viewer")
+        let shownCopy = try await copies()
+        XCTAssertTrue(shownCopy.contains { $0.hasSuffix("/harbour-launch-window.pdf") }, "No copy under its name")
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(share)
@@ -91,6 +110,7 @@ extension PhoneJourney {
         tapOnPhone(viewerDone)
         XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertTrue(pdf.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
+        try await noCopies("The viewer closed and left its copy")
 
         // The tide table, two pieces, arrives whole and opens; Done closes it back to its row.
         tapOnPhone(tides.buttons["card-file-open"])
@@ -99,5 +119,44 @@ extension PhoneJourney {
         tapOnPhone(viewerDone)
         XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertTrue(tides.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
+        try await noCopies("The viewer closed and left its copy")
+
+        // The card goes while its viewer shows: the viewer goes with it, and so does the copy.
+        tapOnPhone(pdf.buttons["card-file-open"])
+        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        let cardCopy = try await copies()
+        XCTAssertFalse(cardCopy.isEmpty, "No copy while the viewer shows")
+        _ = try await home("close-titled", body: title)
+        XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), "The viewer outlived its card\n\(app.debugDescription)")
+        try await noCopies("The card went and left its copy")
+
+        // The app is quit while a viewer shows, so nothing closed it: the copy goes when the app starts again.
+        let again = try await home("answer-note-fixture")
+        showCard(try XCTUnwrap(again["title"] as? String))
+        let first = app.otherElements.matching(identifier: "card-file-row").element(boundBy: 0)
+        XCTAssertTrue(first.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(first.buttons["card-file-open"])
+        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        app.terminate()
+        let quitCopy = try await copies()
+        XCTAssertFalse(quitCopy.isEmpty, "The quit app's copy is the one a start must remove")
+        try await launchPhoneApp(app)
+        try await noCopies("The app started again and kept a copy")
+    }
+
+    /// What opened files left in the simulator's own app folder (`card-file-copies`, scripts/test-phone.ts).
+    private func copies() async throws -> [String] {
+        let said = try await home("card-file-copies")
+        return try XCTUnwrap(said["copies"] as? [String])
+    }
+
+    private func noCopies(_ why: String) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        var left = try await copies()
+        while !left.isEmpty, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(250))
+            left = try await copies()
+        }
+        XCTAssertEqual(left, [], why)
     }
 }

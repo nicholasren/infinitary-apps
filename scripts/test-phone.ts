@@ -374,6 +374,16 @@ const recording = {
     // Reproduce a truncated version of the actual saved record, never another simulator's data.
     writeFileSync(saved, bytes.subarray(0, bytes.length - 8));
   },
+  // INF-7850 part 2: what opened card files left in the app's temporary folder, each folder and `<folder>/<name>`
+  // (`PhoneCardFileStore`, docs/ios.md, "Files on a card"), read from this run's own simulator.
+  cardFileCopies: async () => {
+    if (!simulator) throw new Error("No owned simulator exists");
+    const container = resolve((await run("xcrun", ["simctl", "get_app_container", simulator, phoneBundle, "data"])).trim());
+    if (!container.split("/").includes(simulator)) throw new Error("The app container is not on this run's simulator");
+    const store = join(container, "tmp", "card-files");
+    const names = existsSync(store) ? readdirSync(store, { recursive: true, encoding: "utf8" }) : [];
+    return { copies: names.toSorted() };
+  },
   start: async (name = "reconnect") => {
     if (!demo.enabled || recorder || !simulator) return;
     if (!["reconnect", "reopen", "talk", "composer", "character", "conversation", "native-scene-pan", "native-scene-keyboard", "native-orbit-gap", "card-form", "card-paging", "card-reply", "card-picture", "card-recording", "review-recovery"].includes(name)) throw new Error("Unknown phone recording");

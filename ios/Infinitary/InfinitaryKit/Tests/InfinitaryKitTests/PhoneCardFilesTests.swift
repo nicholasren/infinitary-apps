@@ -196,6 +196,8 @@ struct PhoneCardFilesTests {
         #expect(PhoneCardFileStore.copyName("tide\u{0007}-table.csv") == "tide-table.csv")
         #expect(PhoneCardFileStore.copyName("..") == "file")
         #expect(PhoneCardFileStore.copyName(" ..") == "file")
+        #expect(PhoneCardFileStore.copyName(". ..") == "file")
+        #expect(PhoneCardFileStore.copyName(". . tide-table.csv") == "tide-table.csv")
         #expect(PhoneCardFileStore.copyName(" . tide-table.csv") == "tide-table.csv")
     }
 
