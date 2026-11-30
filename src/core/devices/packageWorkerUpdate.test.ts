@@ -79,8 +79,9 @@ describe("a computer brought to this Mac's version while its work is saved", () 
       orders.push("update");
       return { restarts: false, needsPackage: true } as const;
     };
-    // An older Linux computer says nothing of its package, as INF-7685's did.
-    const old = at.start({ appVersion: "0.1.20", update });
+    // An older Linux computer says nothing of its package, as INF-7685's did,
+    // whatever system runs this test.
+    const old = at.start({ appVersion: "0.1.20", systemPackage: false, update });
     await expect.poll(() => old.state().contact).toBe("in-reach");
     at.pairing.noteSystem(at.deviceId, { system: "linux", chip: "x64" });
     const updating = at.computers.update(at.deviceId).then(
@@ -90,7 +91,7 @@ describe("a computer brought to this Mac's version while its work is saved", () 
     await expect.poll(() => at.crew).toEqual([`paused ${at.deviceId}`]);
     // Updated by hand there while its work is saved, and its work started again.
     await old.stop();
-    const updated = at.start({ appVersion: HOME_APP, update });
+    const updated = at.start({ appVersion: HOME_APP, systemPackage: false, update });
     await expect.poll(() => updated.state().contact).toBe("in-reach");
     save.resolve("saved");
 
