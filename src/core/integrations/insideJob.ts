@@ -5,8 +5,8 @@ import type {
   DecisionState,
 } from "@shared/decisions";
 import type { DecisionUseId } from "@shared/decisionUses";
+import { cutText } from "@shared/textCut";
 import type { IntegrationAllowance, IntegrationScope } from "@shared/writeAsk";
-import { clip, LIMITS } from "../routing/decisionKindClassifier";
 
 /**
  * A request inside a job the captain allowed (INF-7339 piece 6,
@@ -57,6 +57,9 @@ export type InsideJobInput = {
   request: { method: string; project: string; path: string };
 };
 
+/** The job's reason as the question reads it, clipped as task classification clips the captain's own words. */
+const JOB_REASON_MAX = 2_000;
+
 export function insideJobState(input: InsideJobInput): DecisionState {
   const reasons = [
     ...new Set(input.job.flatMap((yes) => (yes.reason?.trim() ? [yes.reason.trim()] : []))),
@@ -66,8 +69,7 @@ export function insideJobState(input: InsideJobInput): DecisionState {
       service: input.service,
       action: input.action,
       job_lines: input.job.map((yes) => yes.words).join("\n"),
-      // The job's reason is the crewmate's words the captain read, clipped as task classification clips the captain's own.
-      job_reason: reasons.length ? clip(reasons.join("\n"), LIMITS.userWords) : null,
+      job_reason: reasons.length ? cutText(reasons.join("\n"), JOB_REASON_MAX) : null,
       request_method: input.request.method,
       request_project: input.request.project,
       request_path: input.request.path,
