@@ -149,6 +149,14 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       installedWhenSaved.push(readdirSync(record).includes("installed.deb"));
     });
     const options = { address: sshd.address, pause };
+    // One brought to this Mac's version meanwhile is asked nothing and refused nothing.
+    const caughtUp = new Error("It runs this Mac's version now.");
+    const stillNeeded = () => {
+      throw caughtUp;
+    };
+    await expect(at.remote.update(grant.deviceId, { ...options, stillNeeded })).rejects.toBe(
+      caughtUp,
+    );
     const check = await at.remote.update(grant.deviceId, options);
     if (!("asks" in check) || check.asks !== "confirm")
       throw new Error("Expected the address check before installing.");
@@ -156,6 +164,11 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(readdirSync(record)).toEqual([]);
     const confirmed = { ...options, confirm: check.line };
     joined.join({ ...grant, deviceId: "other-worker" }, Date.now());
+    const heard = at.said.length;
+    await expect(at.remote.update(grant.deviceId, { ...confirmed, stillNeeded })).rejects.toBe(
+      caughtUp,
+    );
+    expect(at.said.slice(heard).filter((event) => event.stage === "refused")).toEqual([]);
     await expect(at.remote.update(grant.deviceId, confirmed)).rejects.toMatchObject({
       refusal: "another-computer",
     });
@@ -168,15 +181,14 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
     expect(readdirSync(record)).not.toContain("installed.deb");
     writeInstalled(them.work, { app: null, service: null });
-    // One brought to this Mac's version while its package was sent installs nothing.
-    const caughtUp = new Error("It runs this Mac's version now.");
-    const stillNeeded = () => {
-      throw caughtUp;
-    };
+    // One brought to this Mac's version while its package was sent installs
+    // nothing, and the package sent there is not left in its cache.
     await expect(at.remote.update(grant.deviceId, { ...confirmed, stillNeeded })).rejects.toBe(
       caughtUp,
     );
     expect(readdirSync(record)).not.toContain("installed.deb");
+    const cache = join(them.home, ".cache");
+    expect(readdirSync(cache).filter((name) => name.startsWith("firstmate-"))).toEqual([]);
     expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
     expect(installedWhenSaved).toEqual([false, false]);
     expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);

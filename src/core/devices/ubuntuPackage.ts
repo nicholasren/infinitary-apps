@@ -132,6 +132,16 @@ export const RECEIVE_DEB = [
   "printf 'infinitary:deb=%s\\n' \"$F\"",
 ].join("\n");
 
+/**
+ * Deletes a deb `RECEIVE_DEB` kept, with `$1` its path, when its install
+ * does not go ahead: only a folder of its own in the account's cache.
+ */
+// i18n-exempt: a shell script run on that computer, never shown to a person.
+export const DISCARD_DEB = [
+  'C="${XDG_CACHE_HOME:-$HOME/.cache}"',
+  'case "$1" in "$C"/firstmate-*/infinitary.deb) rm -rf -- "${1%/infinitary.deb}" ;; esac',
+].join("\n");
+
 /** What the install says when it could not turn on linger, on a line of its own. */
 export const LINGER_OFF_LINE = "infinitary:linger=off";
 

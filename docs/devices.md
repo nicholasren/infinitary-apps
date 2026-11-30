@@ -386,6 +386,7 @@ The look also reads whether the account may install software (`sudo -n true`) an
 An account that may not is refused as `cannot-install`, unless the package already matches this computer's version, in which case no password is asked.
 This computer gets the deb for its own version from the tap, checks it, and sends it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`).
 Root copies the received deb from the account's cache into a root-owned directory under `/tmp`, checks that copy against the SHA-256, and gives only that copy to `apt-get`.
+A deb whose install does not go ahead, because the computer already runs this computer's version, is deleted from the account's cache as that account (`DISCARD_DEB`).
 Only after verification does root allow apt's unprivileged reader into the directory; unverified contents stay private even if the received path points at a root-only file.
 The directory and package allow apt's unprivileged reader to read, but only root may change them, so replacing the account's received file cannot change what apt installs.
 Root removes its private directory on exit, including a failed copy, check or install; a successful install also removes the received deb.
@@ -1265,7 +1266,7 @@ One that takes no work is still connected, so it reads "seen just now" and "no n
 
   A worker that comes back on its old version from the update order without being sent a copy may need a package, so that update is refused, or goes to the package route on a click, as soon as it is back, never after the whole return wait.
   A reconnect before the order is sent, such as a network drop, does not count.
-  Every update over the connection reads the worker's version again right after its work is saved, after this Mac's release is looked up for a Mac that downloads it, and after its copy is prepared; the package route a click takes reads it before its work is saved, again after, and once more before its package is installed or its work restarts there; and a late answer from an older connection gives way to a newer one already on this Mac's version; so a worker brought to this Mac's version meanwhile is neither saved, sent an order, refused nor restarted.
+  Every update over the connection reads the worker's version again right after its work is saved, after this Mac's release is looked up for a Mac that downloads it, and after its copy is prepared; the package route a click takes reads it before its work is saved, again after, and once more before its package is installed or its work restarts there, and before it says a refusal or asks a question; and any late answer from an older connection gives way to a newer one already on this Mac's version; so a worker brought to this Mac's version meanwhile is neither saved, sent an order, refused, asked nor restarted.
   Devices can try a saved address or an eligible direct peer before asking for one, without changing the pairing.
   The worker stays selected while its update sends a request or needs an answer, including an update started from a card.
 - **Any other computer that takes the update order** (`takesUpdate`, a contract from `WORK_UPDATE_SINCE` on, whatever its major): over the connection, below.

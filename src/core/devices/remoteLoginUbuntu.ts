@@ -31,6 +31,7 @@ export type BeforeUpdateSteps = {
 };
 
 import {
+  DISCARD_DEB,
   lingerOff,
   RECEIVE_DEB,
   type SudoRight,
@@ -152,7 +153,16 @@ export class RemoteLoginUbuntu {
     const sent = await this.sendDeb(at.address, build, at);
     if (sent === "stopped") return at.step.stopped(at.name, "timeout");
     if (sent === "failed") return at.step.refuse("failed", { name: at.name });
-    at.beforeRunning?.();
+    try {
+      at.beforeRunning?.();
+    } catch (caught) {
+      await runSsh({
+        ...this.host.sshFor(at.address),
+        command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", sent],
+        timeoutMs: this.host.options.sendTimeoutMs ?? SEND_TIMEOUT_MS,
+      });
+      throw caught;
+    }
     at.step.say(
       at.stage === "updating" ? "updating" : at.stage,
       remoteLoginWords.installing(at.name),

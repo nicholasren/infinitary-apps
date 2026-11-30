@@ -1144,8 +1144,9 @@ export class Computers {
         }
         counted();
       }
+      // A late answer from an older connection gives way to a newer one on this Mac's version.
+      if (this.runsThisVersion(device)) return this.ranThisVersion(device);
       if (answer.needsPackage) {
-        if (this.runsThisVersion(device)) return this.ranThisVersion(device);
         if (fallback) return "package-address";
         return packageMissing();
       }

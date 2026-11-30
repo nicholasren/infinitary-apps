@@ -226,37 +226,43 @@ describe("a computer brought to this Mac's version while its work is saved", () 
     ]);
   });
 
-  it("is not refused by an older connection's late answer once a newer one runs this Mac's version", async () => {
-    const answer = deferred<{ restarts: false; needsPackage: true }>();
-    const at = await world({ fromAnotherMac: true });
-    const orders: string[] = [];
-    const old = at.start({
-      appVersion: "0.1.20",
-      system: LINUX,
-      changes: BEFORE_PACKAGE_HELLO,
-      update: () => {
-        orders.push("update");
-        return answer.promise;
-      },
-    });
-    await expect.poll(() => old.state().contact).toBe("in-reach");
-    const updating = at.computers.update(at.deviceId).then(
-      (view) => view,
-      (error: unknown) => error,
-    );
-    await expect.poll(() => orders).toEqual(["update"]);
-    // A newer connection's hello, on this Mac's version, read while the older
-    // connection's order is still out: one computer's run cannot start twice here.
-    const reading = at.work.version(at.deviceId);
-    if (!reading) expect.fail("The computer is connected.");
-    vi.spyOn(at.work, "version").mockReturnValue({ ...reading, app: HOME_APP });
-    answer.resolve({ restarts: false, needsPackage: true });
+  it.each([
+    { late: "that it needs its package", answer: { restarts: false, needsPackage: true } as const },
+    { late: "that it must be started again", answer: { restarts: false } as const },
+  ])(
+    "takes no older connection's late answer $late once a newer one runs this Mac's version",
+    async ({ answer: late }) => {
+      const answer = deferred<{ restarts: false; needsPackage?: true }>();
+      const at = await world({ fromAnotherMac: true });
+      const orders: string[] = [];
+      const old = at.start({
+        appVersion: "0.1.20",
+        system: LINUX,
+        changes: BEFORE_PACKAGE_HELLO,
+        update: () => {
+          orders.push("update");
+          return answer.promise;
+        },
+      });
+      await expect.poll(() => old.state().contact).toBe("in-reach");
+      const updating = at.computers.update(at.deviceId).then(
+        (view) => view,
+        (error: unknown) => error,
+      );
+      await expect.poll(() => orders).toEqual(["update"]);
+      // A newer connection's hello, on this Mac's version, read while the older
+      // connection's order is still out: one computer's run cannot start twice here.
+      const reading = at.work.version(at.deviceId);
+      if (!reading) expect.fail("The computer is connected.");
+      vi.spyOn(at.work, "version").mockReturnValue({ ...reading, app: HOME_APP });
+      answer.resolve(late);
 
-    expect(await updating).toMatchObject({ id: at.deviceId });
-    expect(at.feed().at(-1)).toBe(
-      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
-    );
-  });
+      expect(await updating).toMatchObject({ id: at.deviceId });
+      expect(at.feed().at(-1)).toBe(
+        remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+      );
+    },
+  );
 });
 
 describe("a joined Linux computer answering its package route's question", () => {
