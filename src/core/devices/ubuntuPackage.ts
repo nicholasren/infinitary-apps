@@ -121,6 +121,7 @@ export const UBUNTU_KEPT_LINES: readonly string[] = [
  * SHA-256) and says where it is and its folder's inode number, which
  * `DISCARD_DEB` takes to know that folder again. Exit 4: it did not arrive whole.
  */
+// i18n-exempt: a shell script run on that computer, never shown to a person.
 export const RECEIVE_DEB = [
   "umask 077",
   'C="${XDG_CACHE_HOME:-$HOME/.cache}"',
