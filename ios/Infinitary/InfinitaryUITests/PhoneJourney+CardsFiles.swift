@@ -123,6 +123,11 @@ extension PhoneJourney {
         // The tide table, two pieces, arrives whole and opens; its close button takes it back to its row.
         tapOnPhone(tides.buttons["card-file-open"])
         XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
+        // Its close shows while the viewer still slides in over the card: the picture waits for its title, the file's
+        // name, to stand still.
+        let tideTitle = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "tide-table")).firstMatch
+        XCTAssertTrue(tideTitle.waitForPresence(timeout: 20), app.debugDescription)
+        waitForSteadyTarget(tideTitle)
         picture("card-file-tide-table")
         // The viewer opens over an error page too: the copy the viewer holds must be the whole table, by its sha256.
         let tideCopy = try await copyDigests().first { $0.key.hasSuffix("/tide-table.csv") }
