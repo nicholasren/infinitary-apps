@@ -9,6 +9,8 @@ import {
   type DecisionUseSwitches,
 } from "@shared/decisionUses";
 import { describe, expect, it, vi } from "vitest";
+import { openInMemoryDatabase } from "../storage/db";
+import { UsageStore } from "../storage/usageStore";
 import { CARD_READINGS } from "./cardReader";
 import {
   AdaptedDecisionModel,
@@ -435,6 +437,65 @@ it("does not move an unavailable named custom decision connection to another acc
   expect(result.answers.q).toMatchObject({ outcome: "failed", reason: "no-model" });
   expect(selectAccount).not.toHaveBeenCalled();
   expect(runtimeFor).not.toHaveBeenCalled();
+});
+
+// The usage ledger's request marks (docs/usage.md, "What a request was"): a
+// Pi request no accounting reader had a record for reaches Observe alone.
+it("keeps an adapted question's request with no usage for Observe alone, outside accounting", async () => {
+  const db = openInMemoryDatabase();
+  const store = new UsageStore(db);
+  const session = {
+    subscribe: (listener: (event: unknown) => void) => {
+      session.listener = listener;
+      return () => {};
+    },
+    listener: (_event: unknown) => {},
+    prompt: async () => {
+      session.listener({
+        type: "turn_end",
+        taskId: "task-9",
+        observed: { request: { kind: "turn" } },
+      });
+      session.listener({ type: "turn_closed", taskId: "task-9", text: "left" });
+    },
+    abort: async () => {},
+    dispose: () => {},
+  };
+  const adapted = new AdaptedDecisionModel({
+    homeDir: "/synthetic",
+    availableModels: () => [{ provider: "xai", id: "grok-cheap", slot: "low" }],
+    quotaModels: () => undefined,
+    selectAccount: () => "acct_a",
+    flagshipAccountId: () => null,
+    runtimeFor: async () => ({}) as never,
+    sessions: {
+      pi: {
+        backend: "pi",
+        controlProfile: {
+          steer: "native",
+          interruptGranularity: "turn",
+          quotaEvents: false,
+          backgroundWork: "host",
+          failureSignals: "text",
+        },
+        open: async () => session as never,
+      },
+    },
+  });
+  const service = serviceWith(adapted, undefined, DEFAULT_DECISIONS, (input) =>
+    store.record({ ...input, at: Date.now() }),
+  );
+  const answers = await service.decide(
+    { purpose: "kind", use: "kind", taskId: "task-9" },
+    { facts: {} },
+    { q: QUESTION },
+    new AbortController().signal,
+  );
+  expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
+  expect(db.prepare("SELECT COUNT(*) AS rows FROM usage_events").get()).toEqual({ rows: 0 });
+  expect(
+    store.requestsOf("task-9", 0)?.kinds.map(({ kind, records }) => ({ kind, records })),
+  ).toEqual([{ kind: "turn", records: 1 }]);
 });
 
 describe("what a pinned offering comes to", () => {

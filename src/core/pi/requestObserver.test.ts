@@ -12,7 +12,7 @@ import { UsageStore } from "../storage/usageStore";
 import { customApiStream } from "./customApiStream";
 import type { CustomApiTransport } from "./customApiTransport";
 import { setCustomCacheRetention } from "./customCompaction";
-import { piSessionEvents, REQUEST_END_ENTRY } from "./piEvents";
+import { type PiSessionShared, piSessionEvents, REQUEST_END_ENTRY } from "./piEvents";
 import { observeRequests } from "./requestObserver";
 import { holdingRecoverableAttempt, rewriteTimedOutTurn } from "./session";
 import type { ModelRuntime } from "./types";
@@ -502,7 +502,11 @@ describe("the requests a session's runtime sent", () => {
      * before the next call or still running when the summary ends. Returns the
      * ledger's rows for the summary and the pause of the turn after it.
      */
-    async function summarize(calls: Call[], failed: boolean, options: { handoff?: true } = {}) {
+    async function summarize(
+      calls: Call[],
+      failed: boolean,
+      options: { handoff?: true; warmSavedAfterFirst?: true } = {},
+    ) {
       const queue = [...calls];
       const observed = observeRequests({
         streamSimple: () => {
@@ -514,13 +518,13 @@ describe("the requests a session's runtime sent", () => {
       } as unknown as ModelRuntime);
       // The session's saved entries, and the summary its subscriptions share, as session.ts keeps them.
       const saved: unknown[] = [];
-      const shared: { from?: number } = {};
+      const shared: PiSessionShared = {};
       const clock = {
         cacheLifetimeMs: () => 5 * MINUTE,
         entries: () => saved,
         now: Date.now,
         requests: () => observed.requests,
-        summary: () => shared,
+        shared: () => shared,
         keepEnd: (endedAt: number) =>
           saved.push({ type: "custom", customType: REQUEST_END_ENTRY, data: { endedAt } }),
       };
@@ -544,6 +548,10 @@ describe("the requests a session's runtime sent", () => {
         );
         if (call.warm === "running") continue;
         await sent.result();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        // A cache warm Pi saved after the first call, so before the summary's kept end.
+        if (options.warmSavedAfterFirst && saved.length === 0)
+          saved.push({ type: "usage", timestamp: new Date(Date.now()).toISOString() });
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       if (options.handoff) translate = closing;
@@ -611,7 +619,17 @@ describe("the requests a session's runtime sent", () => {
       reopened({ type: "message_start", message: next });
       const again = reopened({ type: "turn_end", message: next, toolResults: [] });
       const reopenedRequest = again.find((event) => event.type === "turn_end")?.usage?.request;
-      return { rows, parts, stored, calls: each, request, reopenedRequest };
+      return {
+        rows,
+        parts,
+        stored,
+        calls: each,
+        request,
+        reopenedRequest,
+        nextStart: next.timestamp,
+        saved,
+        closing,
+      };
     }
 
     it("keeps Pi's combined result as the one record Settings counts, and each call for Observe", async () => {
@@ -657,6 +675,37 @@ describe("the requests a session's runtime sent", () => {
       const pauseMs = (reopenedRequest as { pauseMs?: number } | undefined)?.pauseMs;
       expect(pauseMs).toBeGreaterThanOrEqual(0);
       expect(pauseMs).toBeLessThan(MINUTE);
+    });
+
+    it("measures a reopened conversation from a cache warm saved before the failed summary's kept end", async () => {
+      const { reopenedRequest, nextStart, saved } = await summarize(
+        [{ reply: reply(usage(90_000, 3_000), "stop") }, { reply: reply(usage(0, 0), "error") }],
+        true,
+        { warmSavedAfterFirst: true },
+      );
+      // Saved in this order: the warm, then the first call's older end.
+      expect(saved.map((entry) => (entry as { type: string }).type)).toEqual(["usage", "custom"]);
+      const warmEnd = Date.parse((saved[0] as { timestamp: string }).timestamp);
+      expect((reopenedRequest as { pauseMs?: number } | undefined)?.pauseMs).toBe(
+        nextStart - warmEnd,
+      );
+    });
+
+    it("never gives an earlier summary's calls to a later completion with no start of its own", async () => {
+      const { closing, saved } = await summarize(
+        [{ reply: reply(usage(90_000, 3_000), "stop") }, { reply: reply(usage(0, 0), "error") }],
+        true,
+      );
+      // Pi's overflow recovery reports a failed completion it sent no start for.
+      const recovery = closing({
+        type: "compaction_end",
+        reason: "overflow",
+        aborted: false,
+        errorMessage: "failed",
+      });
+      const end = recovery.find((event) => event.type === "tool_end");
+      expect(end?.type === "tool_end" && (end.usage ?? end.observed)).toBeFalsy();
+      expect(saved).toHaveLength(1);
     });
 
     it("records the summary once through a listener that subscribed while it ran", async () => {

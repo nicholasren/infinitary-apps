@@ -213,10 +213,13 @@ export const readCatalog = {
     args: sessionArgs,
     toRequest: (args) => [args.id],
     invalidate: {
-      // A summary's usage arrives on a tool_end, after which no turn_end may follow for a while.
+      // A summary's usage arrives on a tool_end, after which no turn_end may follow for a while;
+      // Observe also counts the calls of a summary only it records (`observed`).
       events: (event, args) =>
         OBSERVE_RELOAD_EVENTS.has(event.type) ||
-        (event.type === "tool_end" && event.usage !== undefined && event.taskId === args.id),
+        (event.type === "tool_end" &&
+          (event.usage !== undefined || event.observed !== undefined) &&
+          event.taskId === args.id),
     },
     description: "One session's header and transcript, read from its file.",
   }),

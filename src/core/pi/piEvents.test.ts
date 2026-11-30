@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   fmEventsFromPiEvent,
   type ObservedRequest,
+  type PiSessionShared,
   piSessionEvents,
   seatEventsFromPiEvent,
   usageFromMessage,
@@ -675,6 +676,37 @@ describe("what each Pi request was", () => {
       kind: "turn",
       pauseMs: MINUTE,
       reread: false,
+    });
+  });
+
+  it("carries a turn's pause to a listener that subscribed after the request began", () => {
+    const shared: PiSessionShared = {};
+    const clock = {
+      cacheLifetimeMs: () => 5 * MINUTE,
+      entries: () => [],
+      now: () => START,
+      shared: () => shared,
+    };
+    const first = piSessionEvents("task", () => "openai-codex", clock);
+    const earlier = { role: "assistant", timestamp: START, durationMs: 2_000, stopReason: "stop" };
+    first({ type: "message_start", message: earlier });
+    first({ type: "message_end", message: earlier });
+    const at = START + 2_000 + 12 * MINUTE;
+    const cold = {
+      role: "assistant",
+      timestamp: at,
+      durationMs: 2_000,
+      stopReason: "toolUse",
+      usage: { input: 150_000, output: 600, cacheRead: 0, cacheWrite: 0 },
+    };
+    first({ type: "message_start", message: { role: "assistant", timestamp: at } });
+    // As a disposed crewmate hands over while the reply's tool runs: the closing listener takes the turn's end.
+    const closing = piSessionEvents("task", () => "openai-codex", clock);
+    closing({ type: "message_end", message: cold });
+    const ended = closing({ type: "turn_end", message: cold, toolResults: [] });
+    expect(ended.find((event) => event.type === "turn_end")?.usage?.request).toMatchObject({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
     });
   });
 

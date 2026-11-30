@@ -141,6 +141,7 @@ describe("the Pi coding session's production contract", () => {
 
   // The usage ledger's request marks (docs/usage.md, "What a request was").
   it("hands a running summary to a listener subscribed during it, and saves its first call's end once", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const listeners = new Set<(event: unknown) => void>();
     piMocks.agentSession.subscribe.mockImplementation(((listener: (event: unknown) => void) => {
       listeners.add(listener);
@@ -150,6 +151,10 @@ describe("the Pi coding session's production contract", () => {
     const appendCustomEntry = vi.fn((customType: string, data: unknown) =>
       saved.push({ type: "custom", customType, data }),
     );
+    // The first save fails: the summary is still delivered, and the next listener saves the end.
+    appendCustomEntry.mockImplementationOnce(() => {
+      throw new Error("The disk is full.");
+    });
     Object.assign(piMocks.agentSession, {
       sessionManager: { getBranch: () => saved, appendCustomEntry },
     });
@@ -199,9 +204,13 @@ describe("the Pi coding session's production contract", () => {
       expect((ended as { usage?: unknown }).usage).toBeUndefined();
       expect(first.some((event) => (event as { type: string }).type === "tool_end")).toBe(false);
       // Pi saved no compaction; the first call's end is kept once for a reopened conversation.
-      expect(appendCustomEntry).toHaveBeenCalledTimes(1);
-      expect(appendCustomEntry.mock.calls[0]?.[0]).toBe("fm-request-end");
+      expect(appendCustomEntry).toHaveBeenCalledTimes(2);
+      expect(saved).toEqual([
+        { type: "custom", customType: "fm-request-end", data: { endedAt: expect.any(Number) } },
+      ]);
+      expect(logged).toHaveBeenCalledTimes(1);
     } finally {
+      logged.mockRestore();
       Reflect.deleteProperty(piMocks.agentSession, "sessionManager");
       piMocks.agentSession.subscribe.mockImplementation(() => () => {});
     }

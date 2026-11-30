@@ -332,16 +332,26 @@ export type PiRequestClock = {
   /** The session's newest model requests, oldest first; absent when nothing observes them. */
   requests?(): readonly ObservedRequest[];
   /**
-   * The running summary's first request, shared by every subscription to the
-   * session: a listener subscribed while the summary runs (the closing
-   * listener a disposed crewmate hands over to) never saw its start.
+   * What every subscription to the session shares, so a listener subscribed
+   * mid-request (the closing listener a disposed crewmate hands over to)
+   * marks it as the listener it replaced would have.
    */
-  summary?(): { from?: number };
+  shared?(): PiSessionShared;
   /**
    * Saves when a request ended that left no entry of its own, so a reopened
    * session measures its next pause from it (`REQUEST_END_ENTRY`).
    */
   keepEnd?(endedAt: number): void;
+};
+
+/** A session's request facts its subscriptions share (`PiRequestClock.shared`). */
+export type PiSessionShared = {
+  /** The running summary's first request, by its place among the session's requests. */
+  summaryFrom?: number;
+  /** The newest summary completion and its calls: Pi's one event, read once by all listeners. */
+  summaryEnded?: { event: unknown; calls: ObservedRequest[] | undefined };
+  /** The current request's start and the end of the request before it. */
+  turn?: { start: number; previousEnd: number | undefined };
 };
 
 /**
@@ -401,13 +411,18 @@ function requestEnd(entry: unknown): number | undefined {
   return Number.isNaN(stamp) ? undefined : stamp;
 }
 
-/** When the newest saved request that finished before `start` ended. */
+/**
+ * When the newest saved request that finished before `start` ended. Entries
+ * are in the order saved, not finished: a failed summary's kept end is saved
+ * after a newer cache warm's.
+ */
 function previousRequestEnd(entries: readonly unknown[], start: number): number | undefined {
-  for (let index = entries.length - 1; index >= 0; index--) {
-    const end = requestEnd(entries[index]);
-    if (end !== undefined && end <= start) return end;
+  let newest: number | undefined;
+  for (const entry of entries) {
+    const end = requestEnd(entry);
+    if (end !== undefined && end <= start && (newest === undefined || end > newest)) newest = end;
   }
-  return undefined;
+  return newest;
 }
 
 /**
@@ -494,11 +509,13 @@ export function piSessionEvents(
       // Read before Pi saves this response, which would otherwise be its own predecessor.
       const start = typeof assistant.timestamp === "number" ? assistant.timestamp : Infinity;
       endBeforeCurrent = lastEnd ?? previousRequestEnd(clock.entries(), start);
+      const shared = clock.shared?.();
+      if (shared) shared.turn = { start, previousEnd: endBeforeCurrent };
     }
     if (type === "compaction_start") {
       summaryFrom = (clock.requests?.().at(-1)?.seq ?? -1) + 1;
-      const shared = clock.summary?.();
-      if (shared) shared.from = summaryFrom;
+      const shared = clock.shared?.();
+      if (shared) shared.summaryFrom = summaryFrom;
     }
     if (assistant?.role === "assistant" && type === "message_end" && !failedRequest(assistant)) {
       lastEnd =
@@ -508,7 +525,7 @@ export function piSessionEvents(
     }
     let summaryCalls: ObservedRequest[] | undefined;
     if (type === "compaction_end") {
-      summaryCalls = takeSummaryCalls();
+      summaryCalls = takeSummaryCalls(event);
       // The newest summary call that went through is the conversation's newest
       // request, even when a later call of the same summary failed.
       const end = summaryCalls?.filter((call) => !failedRequest(call.message)).at(-1)?.endedAt;
@@ -554,10 +571,14 @@ export function piSessionEvents(
       if (!usage) return seat;
       if (failedRequest(message) && refused(usage, measuredCounts(message)))
         return { ...seat, usage: { ...usage, measured: [] } };
+      // A listener subscribed after this request began takes its predecessor from the one it replaced.
+      const handed = clock.shared?.().turn;
+      const previousEnd =
+        endBeforeCurrent ?? (handed && handed.start === start ? handed.previousEnd : undefined);
       const request = turnRequest(
         message,
         usage,
-        endBeforeCurrent,
+        previousEnd,
         sent ? sent.lifetimeMs : clock.cacheLifetimeMs(),
       );
       return observed
@@ -578,14 +599,28 @@ export function piSessionEvents(
   /**
    * The calls the running summary made, by request identity: a cache warm Pi
    * sends while the summary runs shares the runtime but is no summary call.
-   * Undefined when nothing observes the session's requests.
+   * Undefined when nothing observes the session's requests. The first
+   * listener to read Pi's completion ends the summary for every listener, so
+   * a later completion with no start of its own (an overflow recovery's)
+   * never takes an earlier summary's calls again.
    */
-  function takeSummaryCalls(): ObservedRequest[] | undefined {
-    const from = summaryFrom ?? clock?.summary?.().from;
+  function takeSummaryCalls(event: unknown): ObservedRequest[] | undefined {
+    const local = summaryFrom;
     summaryFrom = undefined;
+    const shared = clock?.shared?.();
+    const ended = shared?.summaryEnded;
+    if (ended && ended.event === event) return ended.calls;
+    const from = local ?? shared?.summaryFrom;
     const requests = clock?.requests?.();
-    if (!requests || from === undefined) return undefined;
-    return requests.filter((request) => request.seq >= from && request.summary && request.message);
+    const calls =
+      requests && from !== undefined
+        ? requests.filter((request) => request.seq >= from && request.summary && request.message)
+        : undefined;
+    if (shared) {
+      shared.summaryFrom = undefined;
+      shared.summaryEnded = { event, calls };
+    }
+    return calls;
   }
   /**
    * A summary's usage. Pi's combined result stays the record's counts, as

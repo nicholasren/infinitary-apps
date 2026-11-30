@@ -18,6 +18,8 @@ export type QuestionUsage = {
   accountId?: string;
   model?: { provider: string; id: string };
   usage: FmUsage;
+  /** A request no accounting reader had a record for, kept for Observe alone (`observed` on turn_end). */
+  observed?: true;
 };
 
 export type QuestionTurn =
@@ -194,11 +196,13 @@ export class QuestionTurns {
             this.options.noteCutOff?.(binding.accountId, event.cutOff);
           }
         }
-        if (event.type === "turn_end" && event.usage) {
+        const counted = event.type === "turn_end" ? (event.usage ?? event.observed) : undefined;
+        if (counted) {
           burned = {
             ...(binding.accountId ? { accountId: binding.accountId } : {}),
             model,
-            usage: event.usage,
+            usage: counted,
+            ...(event.type === "turn_end" && !event.usage ? { observed: true as const } : {}),
           };
         }
       });

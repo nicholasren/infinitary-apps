@@ -703,16 +703,19 @@ export type FmEvent = z.infer<typeof fmEventSchema>;
  * again whole on its next event and never needs replayed. The connection
  * keeps these out of its numbering and sends them only to views that use
  * them (docs/connection.md, "Live pushes"). A
- * tool's end with usage stays numbered, since the usage reads follow it.
+ * tool's end with usage, or with requests Observe alone records
+ * (`observed`), stays numbered, since the usage reads follow it.
  */
-export function isStreamedEvent(event: Pick<FmEvent, "type"> & { usage?: unknown }): boolean {
+export function isStreamedEvent(
+  event: Pick<FmEvent, "type"> & { usage?: unknown; observed?: unknown },
+): boolean {
   switch (event.type) {
     case "assistant_delta":
     case "thinking_delta":
     case "tool_start":
       return true;
     case "tool_end":
-      return event.usage === undefined;
+      return event.usage === undefined && event.observed === undefined;
     default:
       return false;
   }

@@ -757,6 +757,7 @@ export class DecisionModels {
         ...(burned.accountId ? { accountId: burned.accountId } : {}),
         ...(burned.model ? { model: burned.model } : {}),
         usage: burned.usage,
+        ...(burned.observed ? { observed: true as const } : {}),
       });
     }
     if (model.native) this.recordNative(model, run);
