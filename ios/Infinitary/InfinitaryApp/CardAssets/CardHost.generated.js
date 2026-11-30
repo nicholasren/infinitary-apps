@@ -72278,6 +72278,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Turn on this automation?`;
   }
+  function settingsAutomationUpdateForTimes() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعمل هذه الأتمتة عدة مرات في اليوم، وهذا ما لا يستطيع هذا الإصدار من التطبيق عرضه. حدّث التطبيق لتغييرها.`;
+      case "de":
+        return `Diese Automatisierung läuft mehrmals am Tag, was diese Version der App nicht anzeigen kann. Aktualisieren Sie die App, um sie zu ändern.`;
+      case "es":
+        return `Esta automatización se ejecuta varias veces al día, algo que esta versión de la app no puede mostrar. Actualiza la app para cambiarla.`;
+      case "fr":
+        return `Cette automatisation s’exécute plusieurs fois par jour, ce que cette version de l’app ne peut pas afficher. Mettez l’app à jour pour la modifier.`;
+      case "ja":
+        return `この自動化は1日に複数回実行されますが、このバージョンのアプリでは表示できません。変更するにはアプリをアップデートしてください。`;
+      case "ko":
+        return `이 자동화는 하루에 여러 번 실행되며, 이 버전의 앱에서는 표시할 수 없습니다. 변경하려면 앱을 업데이트하세요.`;
+      case "pt-BR":
+        return `Esta automação roda várias vezes ao dia, o que esta versão do app não consegue mostrar. Atualize o app para alterá-la.`;
+      case "zh-Hans":
+        return `此自动化每天运行多次，此版本的应用无法显示。请更新应用后再更改它。`;
+      case "zh-Hant":
+        return `此自動化每天執行多次，此版本的應用程式無法顯示。請更新應用程式後再變更它。`;
+      case "en-XA":
+        return `[Ţĥîš áûţöɱáţîöñ ŕûñš áţ šéṽéŕáļ ţîɱéš á ðáý, ŵĥîçĥ ţĥîš ṽéŕšîöñ öƒ ţĥé áþþ çáññöţ šĥöŵ. Ûþðáţé ţĥé áþþ ţö çĥáñĝé îţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This automation runs at several times a day, which this version of the app cannot show. Update the app to change it.‬`;
+    }
+    return `This automation runs at several times a day, which this version of the app cannot show. Update the app to change it.`;
+  }
   function settingsAutomationVersion(input2) {
     const version2 = input2.version;
     switch (currentLanguage()) {
@@ -126219,6 +126246,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationTurnOn,
     settingsAutomationTurnOnLabel,
     settingsAutomationTurnOnQuestion,
+    settingsAutomationUpdateForTimes,
     settingsAutomationVersion,
     settingsAutomationWed,
     settingsAutomationWednesday,
@@ -130212,6 +130240,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationTurnOn": [],
     "settingsAutomationTurnOnLabel": [],
     "settingsAutomationTurnOnQuestion": [],
+    "settingsAutomationUpdateForTimes": [],
     "settingsAutomationVersion": ["version"],
     "settingsAutomationWed": [],
     "settingsAutomationWednesday": [],

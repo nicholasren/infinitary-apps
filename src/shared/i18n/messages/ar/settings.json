@@ -263,6 +263,7 @@
   "settingsAutomationTurnOn": "تشغيل",
   "settingsAutomationTurnOnLabel": "تشغيل هذه الأتمتة",
   "settingsAutomationTurnOnQuestion": "تشغيل هذه الأتمتة؟",
+  "settingsAutomationUpdateForTimes": "تعمل هذه الأتمتة عدة مرات في اليوم، وهذا ما لا يستطيع هذا الإصدار من التطبيق عرضه. حدّث التطبيق لتغييرها.",
   "settingsAutomationVersion": "النسخة {version}",
   "settingsAutomationWed": "أربعاء",
   "settingsAutomationWednesday": "الأربعاء",

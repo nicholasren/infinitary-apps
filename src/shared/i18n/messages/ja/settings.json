@@ -238,6 +238,7 @@
   "settingsAutomationTurnOn": "オンにする",
   "settingsAutomationTurnOnLabel": "この自動化をオンにする",
   "settingsAutomationTurnOnQuestion": "この自動化をオンにしますか？",
+  "settingsAutomationUpdateForTimes": "この自動化は1日に複数回実行されますが、このバージョンのアプリでは表示できません。変更するにはアプリをアップデートしてください。",
   "settingsAutomationVersion": "バージョン {version}",
   "settingsAutomationWed": "水",
   "settingsAutomationWednesday": "水曜日",

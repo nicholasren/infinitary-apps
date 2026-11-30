@@ -238,6 +238,7 @@
   "settingsAutomationTurnOn": "打开",
   "settingsAutomationTurnOnLabel": "打开这项自动化",
   "settingsAutomationTurnOnQuestion": "打开这项自动化？",
+  "settingsAutomationUpdateForTimes": "此自动化每天运行多次，此版本的应用无法显示。请更新应用后再更改它。",
   "settingsAutomationVersion": "版本 {version}",
   "settingsAutomationWed": "周三",
   "settingsAutomationWednesday": "星期三",

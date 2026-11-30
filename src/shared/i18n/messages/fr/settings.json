@@ -248,6 +248,7 @@
   "settingsAutomationTurnOn": "Activer",
   "settingsAutomationTurnOnLabel": "Activer cette automatisation",
   "settingsAutomationTurnOnQuestion": "Activer cette automatisation ?",
+  "settingsAutomationUpdateForTimes": "Cette automatisation s’exécute plusieurs fois par jour, ce que cette version de l’app ne peut pas afficher. Mettez l’app à jour pour la modifier.",
   "settingsAutomationVersion": "version {version}",
   "settingsAutomationWed": "Mer",
   "settingsAutomationWednesday": "Mercredi",

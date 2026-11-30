@@ -2448,6 +2448,7 @@
   {"said":{"m":"settingsAutomationTurnOn"},"words":"Turn on"},
   {"said":{"m":"settingsAutomationTurnOnLabel"},"words":"Turn on this automation"},
   {"said":{"m":"settingsAutomationTurnOnQuestion"},"words":"Turn on this automation?"},
+  {"said":{"m":"settingsAutomationUpdateForTimes"},"words":"This automation runs at several times a day, which this version of the app cannot show. Update the app to change it."},
   {"said":{"m":"settingsAutomationVersion","a":{"version":"‹version›"}},"words":"version ‹version›"},
   {"said":{"m":"settingsAutomationWed"},"words":"Wed"},
   {"said":{"m":"settingsAutomationWednesday"},"words":"Wednesday"},

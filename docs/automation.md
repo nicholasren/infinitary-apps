@@ -46,6 +46,7 @@ A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say the
   The first mate's prompt names that project's key and name while it is live; an archived or removed project is left out.
 - Schedules are every N minutes (15 at least), every day at a time, on chosen weekdays at a time, once, or each time an integration's event arrives ("Events").
   A daily or weekly schedule may hold further times of day (`alsoAt`, each once and at least 15 minutes from the next, the floor a repeating rule has), so one rule with one page of notes and one history runs a job several times a day; it runs at each of its times on its days, its prompt's `{{scheduled time}}` telling them apart, Settings' Setup adds and removes them with Add a time, and the first mate lists them in `schedule_prompt`'s `daily_at`.
+  A device on a build from before further times reads a schedule strictly, so the home leaves those rules out of its automation list and refuses it a change to one, which would keep the first time alone, with words to update; it reads and changes every other rule as before (`src/core/connection/automationCompatibility.ts`).
   A rule saved before them, or with none, runs once a day as it always did; its saved row keeps them as `HH:MM` in `schedules.also_at`.
 - `card` names a card the rule shows again instead of a prompt ("A rule that shows a card").
 - `brought` marks the rule a runbook's wake brings ("The heartbeat"): read from its reserved id, never saved in a column.

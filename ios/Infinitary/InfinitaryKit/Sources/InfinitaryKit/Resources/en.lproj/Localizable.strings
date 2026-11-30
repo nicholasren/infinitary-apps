@@ -3211,6 +3211,7 @@
 "settingsAutomationTurnOn" = "Turn on";
 "settingsAutomationTurnOnLabel" = "Turn on this automation";
 "settingsAutomationTurnOnQuestion" = "Turn on this automation?";
+"settingsAutomationUpdateForTimes" = "This automation runs at several times a day, which this version of the app cannot show. Update the app to change it.";
 "settingsAutomationVersion" = "version %1$@";
 "settingsAutomationWed" = "Wed";
 "settingsAutomationWednesday" = "Wednesday";

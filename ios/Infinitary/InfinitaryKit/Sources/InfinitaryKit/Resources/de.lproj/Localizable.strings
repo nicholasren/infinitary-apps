@@ -3211,6 +3211,7 @@
 "settingsAutomationTurnOn" = "Einschalten";
 "settingsAutomationTurnOnLabel" = "Diese Automatisierung einschalten";
 "settingsAutomationTurnOnQuestion" = "Diese Automatisierung einschalten?";
+"settingsAutomationUpdateForTimes" = "Diese Automatisierung läuft mehrmals am Tag, was diese Version der App nicht anzeigen kann. Aktualisieren Sie die App, um sie zu ändern.";
 "settingsAutomationVersion" = "Version %1$@";
 "settingsAutomationWed" = "Mi";
 "settingsAutomationWednesday" = "Mittwoch";
