@@ -1,4 +1,4 @@
-import { type SentFile, sentFileSchema, sentFilesOf } from "@shared/attachments";
+import { type SentFile, sentFileSchema } from "@shared/attachments";
 
 /**
  * Files you sent (docs/composer.md, "Files you sent"): the text files a
@@ -22,11 +22,8 @@ export function filesIn(value: unknown): SentFile[] {
   return value.flatMap((entry: unknown) => {
     if (!entry || typeof entry !== "object" || (entry as { kind?: unknown }).kind !== "text")
       return [];
-    const file = sentFileSchema.safeParse({
-      name: (entry as { name?: unknown }).name,
-      bytes: (entry as { bytes?: unknown }).bytes,
-    });
-    return file.success ? (sentFilesOf([file.data]) ?? []) : [];
+    const file = sentFileSchema.safeParse(entry);
+    return file.success ? [file.data] : [];
   });
 }
 
@@ -35,9 +32,13 @@ export function askFiles(json: string | null): SentFile[] {
   return filesIn(parsed(json));
 }
 
-/** A captain's thread line's text files (`card_messages.files_json`). */
+/**
+ * A captain's thread line's text files (`card_messages.files_json`), kept by
+ * name and size alone; a line a build before that kept whole entries reads
+ * the same.
+ */
 export function lineFiles(json: string | null | undefined): SentFile[] {
-  return filesIn(parsed(json));
+  return listed(parsed(json));
 }
 
 /** A footer choice's text files (`ChoiceCarriedRecord.sentFiles`), from its saved action. */

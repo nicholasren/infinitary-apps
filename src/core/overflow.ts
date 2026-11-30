@@ -91,6 +91,11 @@ export type MessageFile = {
   path: string;
   bytes: number;
   sha256: string;
+  /**
+   * It came with no name, pasted into the message box, so `name` is the
+   * app's; absent from a file saved before, which a view shows by its name.
+   */
+  pasted?: true;
 };
 
 /**
@@ -130,6 +135,7 @@ export function withPastedFiles(
             path,
             bytes: Buffer.byteLength(file.text),
             sha256: createHash("sha256").update(file.text).digest("hex"),
+            ...(name ? {} : { pasted: true as const }),
           }),
       });
       // A short many-line paste is written to a file too, with nothing cut.

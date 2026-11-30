@@ -1,8 +1,10 @@
+import { sentFilesOf } from "@shared/attachments";
 import { LEGACY_CLOSE_CONTROL_IDS } from "@shared/cardLeave";
 import type { CardAction } from "@shared/cards";
 import { migrateLegacyActions } from "@shared/legacyCardActions";
 import { addColumn } from "./addColumn";
 import type { AppDatabase } from "./db";
+import { askFiles } from "./sentFiles";
 import { askPictures } from "./sentPictureRead";
 
 /**
@@ -259,8 +261,8 @@ export function addCardMessagePictures(db: AppDatabase): void {
 
 /**
  * Files you sent (docs/composer.md, "Files you sent"): a line typed under a
- * card keeps its text files' names, sizes and copies, so its thread draws a
- * row for each in place of the preview its author read. An older line typed
+ * card keeps its text files' names and sizes, never where their copies live,
+ * so its thread draws a row for each in place of the preview its author read. An older line typed
  * under the first mate's own card takes them from the message that names it,
  * as its pictures do; an older reply to a crewmate keeps none.
  */
@@ -279,22 +281,7 @@ export function addCardMessageFiles(db: AppDatabase): void {
       WHERE id = ? AND card_id = ? AND who = 'captain' AND files_json IS NULL`,
   );
   for (const row of rows) {
-    const files = keptFiles(row.images_json);
-    if (files.length) link.run(JSON.stringify(files), row.typed_line, row.typed_card_id);
-  }
-}
-
-/** The text-file entries of a message's kept list, as it saved them. */
-function keptFiles(json: string): unknown[] {
-  try {
-    const list: unknown = JSON.parse(json);
-    return Array.isArray(list)
-      ? list.filter(
-          (entry) =>
-            !!entry && typeof entry === "object" && (entry as { kind?: unknown }).kind === "text",
-        )
-      : [];
-  } catch {
-    return [];
+    const files = sentFilesOf(askFiles(row.images_json));
+    if (files) link.run(JSON.stringify(files), row.typed_line, row.typed_card_id);
   }
 }

@@ -302,14 +302,14 @@ export function wordsWithFiles(words: string, files: readonly { name: string }[]
 /** The name a pasted text's kept copy takes when it came with none (`withPastedFiles`). */
 export const PASTED_TEXT_NAME = "pasted-text.txt";
 
-/** The view of a line's text files, or undefined when it sent none. */
+/**
+ * The view of a line's text files, or undefined when it sent none: each by
+ * name, size and whether it was pasted, never where its copy lives or its
+ * digest. Every record that keeps a line's files keeps this alone.
+ */
 export function sentFilesOf(
-  files: readonly { name: string; bytes: number }[] | undefined,
+  files: readonly { name: string; bytes: number; pasted?: true | undefined }[] | undefined,
 ): SentFile[] | undefined {
   if (!files?.length) return undefined;
-  return files.map(({ name, bytes }) => ({
-    name,
-    bytes,
-    ...(name === PASTED_TEXT_NAME ? { pasted: true as const } : {}),
-  }));
+  return files.map(({ name, bytes, pasted }) => ({ name, bytes, ...(pasted ? { pasted } : {}) }));
 }

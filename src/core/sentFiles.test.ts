@@ -28,6 +28,7 @@ import type { CrewmateSpec } from "./orchestrator/crewSession";
 import { CUT_FILE_FIRSTMATE_HINT, initOverflowDir } from "./overflow";
 import { EMIT_CARD_TOOL } from "./pi/cardTool";
 import { bindTool } from "./session/tools";
+import { addCardMessageFiles } from "./storage/cardMigrations";
 import { transcriptLines } from "./tasks/crewTranscript";
 
 fakeCrewTimersEachTest();
@@ -103,6 +104,11 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     const span = steer?.data?.words as { from: number; to: number };
     expect(steer?.text.slice(span.from, span.to)).toBe("Here is the log");
     expect(steer?.data?.files).toEqual([PASTED]);
+    // The line's record keeps the file by name and size, never where its copy lives.
+    const row = h.db.prepare("SELECT files_json FROM card_messages WHERE id = ?").get(line?.id) as {
+      files_json: string;
+    };
+    expect(JSON.parse(row.files_json)).toEqual([PASTED]);
   });
 
   it("keeps a reply's words and row in the Crewmate tab when the timeline redacts a secret in the pasted log", async () => {
@@ -189,6 +195,39 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     // The first mate still reads the preview.
     const askId = sent?.type === "user_turn" ? sent.askId : undefined;
     expect(askId && h.tasks.capture.getAsk(askId)?.text).toContain("vite: transformed module");
+  });
+
+  it("gives an older reply under the first mate's card its file by name and size alone", async () => {
+    prepared();
+    const h = setupFirstmate({ silent: true });
+    const id = h.supervisor.cards.addFirstmateCard({
+      title: "Why did the build slow down",
+      body: "<p>Paste the build log and I will look.</p>",
+      actions: [],
+    });
+    h.supervisor.cardActions.replyToCard(id, "Here is the log", undefined, undefined, undefined, [
+      { text: LOG },
+    ]);
+    await tickFirstmate();
+    // A line saved before the column, whose files the message that names it kept.
+    h.db.prepare("UPDATE card_messages SET files_json = NULL WHERE card_id = ?").run(id);
+    addCardMessageFiles(h.db);
+    const row = h.db
+      .prepare("SELECT files_json FROM card_messages WHERE card_id = ? AND who = 'captain'")
+      .get(id) as { files_json: string };
+    expect(JSON.parse(row.files_json)).toEqual([PASTED]);
+  });
+
+  it("names a dropped file by its own name even when it is the one a paste is given", async () => {
+    prepared();
+    const h = setupFirstmate();
+    await h.agent.converse(
+      prepareComposerTurn({ text: "", files: [{ name: "pasted-text.txt", text: LOG }] }),
+    );
+    await drained(h.session, 1);
+    const [round] = h.tasks.capture.conversation().rounds;
+    if (round?.kind !== "message") throw new Error("the message drew no round");
+    expect(round.files).toEqual([{ name: "pasted-text.txt", bytes: LOG_BYTES }]);
   });
 
   it("names a file the captain dropped by its own name", async () => {

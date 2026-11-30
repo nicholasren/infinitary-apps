@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { type AttachmentRef, attachmentRefSchema, sentPicturesOf } from "@shared/attachments";
+import {
+  type AttachmentRef,
+  attachmentRefSchema,
+  sentFilesOf,
+  sentPicturesOf,
+} from "@shared/attachments";
 import { type CardFile, cardFileSchema } from "@shared/cardFiles";
 import { type CardNote, cardNotesSchema } from "@shared/cardNotes";
 import { withPictureSizes } from "@shared/cardPictureSizes";
@@ -1152,7 +1157,7 @@ export class CardStore {
         through ?? null,
         ...(original ? [input.captainText] : []),
         ...(kept ? [JSON.stringify(z.array(attachmentRefSchema).parse(kept))] : []),
-        ...(files ? [JSON.stringify(files)] : []),
+        ...(files ? [JSON.stringify(sentFilesOf(files))] : []),
       );
     const id = Number(result.lastInsertRowid);
     const message: CardMessage = {
