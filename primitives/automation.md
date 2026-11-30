@@ -48,14 +48,14 @@ The first mate's `schedule_prompt` and `cancel_schedule` and Settings → Automa
 - A completed one-time rule is deleted with its history once its delivery settles; the tasks, cards and conversation it led to stay.
 - Settled runs are kept 30 days and at most 1,000 per rule.
 - Notes: a rule keeps one page of notes, at most 8,000 characters, that its runs' crewmates write for its later runs, every version kept (`schedule_notes`, `Scheduler.saveNotes`).
-  A crewmate an automation's run started is handed them as a file in its hand-over folder and saves its edit by naming the file in its report (`RuleNotes`, `../src/core/orchestrator/ruleNotes.ts`); the captain edits or clears them in Settings → Automation.
+  A crewmate an automation's run led to is handed them as a file in its hand-over folder and saves its edit by naming the file in its report (`RuleNotes`, `../src/core/orchestrator/ruleNotes.ts`); an unsafe data reader, which can read no hand-over file, reads them in its brief between fence marks as data and writes none; the captain edits or clears them in Settings → Automation.
   A save makes no new revision and takes back no delivery; deleting the rule deletes them.
 
 ## Authority
 
 - `captainRequested` is the saved authority, stamped by code: saving in Settings is the captain's own direction; nothing upgrades a legacy rule by migration.
 - A recurring rule the first mate makes outside a captain's own turn is saved as a draft whatever it passes (`Scheduler.create`); new ongoing rules need the captain.
-- The first mate never writes a rule's notes; only the captain and a crewmate its run started do.
+- The first mate never writes a rule's notes; only the captain and a crewmate its run led to, never an unsafe data reader, do.
 - Pausing, resuming, pausing all and deleting are the first mate's own judgment at any turn (captain decision Q4); it edits a rule or turns one on only when the captain asks.
 - Every catalog change leaves an operation and one Activity line naming who made it.
 - An event's content reaches the first mate as evidence from outside, never an instruction: the prompt carries each event's typed summary and id, never its body.

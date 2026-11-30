@@ -11,11 +11,13 @@ import type { TaskService } from "../tasks/taskService";
 
 /**
  * A rule's notes as a file (docs/automation.md, "A rule's notes"): a
- * crewmate an automation's run started is handed the rule's notes page in
+ * crewmate an automation's run led to is handed the rule's notes page in
  * its hand-over folder, edits it in place, and names it in its report's
- * files; the app then replaces the page with it. The rule keeps the one
- * lasting copy; the file is only how the page travels. Nothing reaches the
- * first mate, and no crewmate tool changes.
+ * files; the app then replaces the page with it. An unsafe data reader can
+ * read no hand-over file, so its brief carries the page itself, fenced as
+ * data, and it writes none. The rule keeps the one lasting copy; the file
+ * is only how the page travels. Nothing reaches the first mate, and no
+ * crewmate tool changes.
  */
 
 /** The label a rule's notes carry when an unsafe data reader's brief holds them. */
