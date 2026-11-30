@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sentFilesOf } from "@shared/attachments";
 import {
   CARD_ANSWERS_BOUND_REFUSAL,
   CARD_ANSWERS_MAX_BYTES,
@@ -11,7 +12,7 @@ import {
 import { type ChoiceCarried, cardChromeValueSchema } from "@shared/choiceCarried";
 import { z } from "zod";
 import { keepImages } from "../attachments";
-import { withoutFirstmateHint, withPastedFiles } from "../overflow";
+import { type MessageFile, withoutFirstmateHint, withPastedFiles } from "../overflow";
 import type { WakeChoice } from "./captainWakes";
 
 /**
@@ -55,15 +56,16 @@ export type NotePress = { words: string; carried?: ChoiceCarried };
 export type KeptCarried = { record: ChoiceCarriedRecord; images?: ChoiceCarried["images"] };
 
 export function keepCarried(carried: ChoiceCarried): KeptCarried {
-  const files = carried.files?.length
-    ? withPastedFiles("", carried.files, undefined, "firstmate")
-    : "";
+  const cut: MessageFile[] = [];
+  const files = carried.files?.length ? withPastedFiles("", carried.files, cut, "firstmate") : "";
+  const sentFiles = sentFilesOf(cut);
   const pictures = carried.images?.length ? keepImages(randomUUID(), carried.images) : undefined;
   return {
     record: {
       ...(carried.notes?.length ? { notes: carried.notes } : {}),
       ...(files ? { files } : {}),
       ...(pictures?.length ? { pictures } : {}),
+      ...(sentFiles ? { sentFiles } : {}),
     },
     ...(carried.images?.length ? { images: carried.images } : {}),
   };

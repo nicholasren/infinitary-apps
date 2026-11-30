@@ -16,7 +16,7 @@ import { parseDeliveryFacts } from "../orchestrator/answerDelivery";
 import { askReceipt, replyOf } from "./askStore";
 import { attachmentsOf } from "./cardThreadRows";
 import type { AppDatabase } from "./db";
-import { askFiles, lineFiles } from "./sentFiles";
+import { askFiles, choiceFiles, lineFiles } from "./sentFiles";
 import { askPictures, choicePictures } from "./sentPictureRead";
 import { prepared } from "./statements";
 
@@ -266,7 +266,16 @@ function roundOf(
     { kind: "choice", id: item.row.seq },
     choicePictures(item.row.payload_json),
   );
-  return { id, at, kind: "choice", card, label, ...(sent ? { sent } : {}) };
+  const files = choiceFiles(item.row.payload_json);
+  return {
+    id,
+    at,
+    kind: "choice",
+    card,
+    label,
+    ...(sent ? { sent } : {}),
+    ...(files.length ? { files } : {}),
+  };
 }
 
 /**

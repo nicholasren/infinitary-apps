@@ -119,8 +119,9 @@ describe("a card button carries what waits in the card's field", () => {
     expect(kept.notes).toEqual([note]);
     expect(kept.files).toContain("panic: the window closed before it drew");
     expect(kept.pictures).toHaveLength(1);
-    // The past card names what went: the note as sent, and the picture by
-    // name and by the choice that sent it, never where its copy lives.
+    // The past card names what went: the note as sent, the picture by name
+    // and by the choice that sent it, never where its copy lives, and the file
+    // by name and size, never its words (INF-7521's plan, part 2).
     const choice = (h.cardStore.observations(h.card.id) as { kind: string; seq: number }[])
       .filter((event) => event.kind === "action")
       .at(-1);
@@ -138,6 +139,7 @@ describe("a card button carries what waits in the card's field", () => {
           },
         ],
       },
+      files: [{ name: "crash.log", bytes: "panic: the window closed before it drew".length }],
     });
   });
 

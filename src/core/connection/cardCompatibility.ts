@@ -90,7 +90,8 @@ export const PAST_CARD_TASK_KEY = contractChange("past-card-task-key");
 /**
  * A past card for its reader, which reads it strictly: one whose hello does not list
  * `choice-attachments` gets it without what its closing choice carried, one that lists it but not
- * `sent-pictures` gets what was carried without the pictures' `sent`, and one that does not list
+ * `sent-pictures` gets what was carried without the pictures' `sent`, one that does not list
+ * `sent-files` gets it without its text files' `files`, and one that does not list
  * `past-card-task-key` gets it without its task key, which such a window reads for itself.
  */
 export function pastCardFor(
@@ -105,20 +106,25 @@ export function pastCardFor(
     ...(listsChange(changes, PAST_CARD_TASK_KEY) ? [] : ["taskKey"]),
   ];
   const record = value as Record<string, unknown>;
-  const carried = record.carried;
-  const dropsSent =
-    readsCarried &&
-    !listsChange(changes, SENT_PICTURES) &&
-    !!carried &&
-    typeof carried === "object" &&
-    "sent" in carried;
-  if (!dropsSent && !unread.some((field) => field in record)) return value;
+  const carried =
+    readsCarried && record.carried && typeof record.carried === "object"
+      ? (record.carried as Record<string, unknown>)
+      : undefined;
+  const carriedUnread = [
+    ...(listsChange(changes, SENT_PICTURES) ? [] : ["sent"]),
+    ...(listsChange(changes, SENT_FILES) ? [] : ["files"]),
+  ].filter((field) => carried && field in carried);
+  if (!carriedUnread.length && !unread.some((field) => field in record)) return value;
   const rest = Object.fromEntries(
     Object.entries(record).filter(([field]) => !unread.includes(field)),
   );
-  if (!dropsSent) return rest;
-  const { sent: _sent, ...kept } = carried as Record<string, unknown>;
-  return { ...rest, carried: kept };
+  if (!carried || !carriedUnread.length) return rest;
+  return {
+    ...rest,
+    carried: Object.fromEntries(
+      Object.entries(carried).filter(([field]) => !carriedUnread.includes(field)),
+    ),
+  };
 }
 
 /** A crewmate card's declared live reads and views (`card-live-reads.md`). */

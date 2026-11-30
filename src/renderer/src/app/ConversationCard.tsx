@@ -258,7 +258,11 @@ function RoundView({
     return (
       <>
         <CardTile card={round.card} onOpen={onOpen} />
-        <You words={m.shellConversationChose({ label: round.label })} sent={round.sent} />
+        <You
+          words={m.shellConversationChose({ label: round.label })}
+          sent={round.sent}
+          files={round.files}
+        />
       </>
     );
   }

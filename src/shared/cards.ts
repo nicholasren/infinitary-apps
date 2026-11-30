@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { afterMergeShownListSchema } from "./afterMerge.ts";
-import { attachmentRefSchema, sentLineFields, sentPicturesSchema } from "./attachments.ts";
+import {
+  attachmentRefSchema,
+  sentFilesSchema,
+  sentLineFields,
+  sentPicturesSchema,
+} from "./attachments.ts";
 import {
   cardEffectSchema,
   forgeSignInOnSchema,
@@ -1268,6 +1273,8 @@ export const pastCardSchema = z.strictObject({
       pictures: z.array(z.string().max(120)).optional(),
       /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
       sent: sentPicturesSchema.optional(),
+      /** The text files it sent, by name and size, never their previews (docs/composer.md, "Files you sent"). */
+      files: sentFilesSchema.optional(),
     })
     .optional(),
   messages: z.array(cardMessageSchema),
@@ -1666,6 +1673,12 @@ export const choiceCarriedRecordSchema = z.strictObject({
     .max(64 * 1024)
     .optional(),
   pictures: z.array(attachmentRefSchema).max(TURN_IMAGES_MAX).optional(),
+  /**
+   * The text files in `files`, by name and size alone (docs/composer.md,
+   * "Files you sent"), which the past card and the conversation draw as
+   * rows; absent from a choice saved before.
+   */
+  sentFiles: sentFilesSchema.optional(),
 });
 export type ChoiceCarriedRecord = z.infer<typeof choiceCarriedRecordSchema>;
 

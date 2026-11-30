@@ -7,6 +7,7 @@
  * its harness and reads back what a view reads: the card thread, the
  * conversation, the strip's last turn and the steer the Crewmate tab reads.
  */
+import { withAnythingElse } from "@shared/cards";
 import { describe, expect, it } from "vitest";
 import {
   fakeCrewmate,
@@ -126,6 +127,23 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
       files: [{ name: "pasted-text.txt", bytes: Buffer.byteLength(log), pasted: true }],
     });
     expectNoPreview(line);
+  });
+
+  it("keeps a footer choice's pasted log as a row on the past card and in the conversation", async () => {
+    const h = await crewmateCard();
+    h.supervisor.cardActions.act(h.card.id, "skip", "chrome", {
+      answers: withAnythingElse([], ""),
+      files: [{ text: LOG }],
+    });
+    await tick();
+    const carried = h.supervisor.cards.past(h.card.id)?.carried;
+    expect(carried).toMatchObject({ files: [PASTED] });
+    expectNoPreview(carried);
+    const choice = h.tasks.capture
+      .conversation()
+      .rounds.find((round) => round.kind === "choice" && round.card.id === h.card.id);
+    expect(choice).toMatchObject({ label: "Skip it", files: [PASTED] });
+    expectNoPreview(choice);
   });
 
   it("shows a reply under the first mate's card in the conversation and the strip as their words and a row", async () => {

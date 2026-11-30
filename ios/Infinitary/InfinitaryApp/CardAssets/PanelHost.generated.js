@@ -136222,7 +136222,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       notes: cardNotesSchema.optional(),
       pictures: array(string().max(120)).optional(),
       /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
-      sent: sentPicturesSchema.optional()
+      sent: sentPicturesSchema.optional(),
+      /** The text files it sent, by name and size, never their previews (docs/composer.md, "Files you sent"). */
+      files: sentFilesSchema.optional()
     }).optional(),
     messages: array(cardMessageSchema)
   });
@@ -136366,7 +136368,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const choiceCarriedRecordSchema = strictObject({
     notes: cardNotesSchema.optional(),
     files: string().max(64 * 1024).optional(),
-    pictures: array(attachmentRefSchema).max(TURN_IMAGES_MAX).optional()
+    pictures: array(attachmentRefSchema).max(TURN_IMAGES_MAX).optional(),
+    /**
+     * The text files in `files`, by name and size alone (docs/composer.md,
+     * "Files you sent"), which the past card and the conversation draw as
+     * rows; absent from a choice saved before.
+     */
+    sentFiles: sentFilesSchema.optional()
   });
   const cardActionPayloadSchema = strictObject({
     actionId: string(),

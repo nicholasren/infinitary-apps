@@ -999,11 +999,12 @@ export class CardStore {
         closing.actor === "captain"
           ? sentPicturesOf({ kind: "choice", id: closing.seq }, sent?.pictures)
           : undefined;
-      if (sent?.notes?.length || sent?.pictures?.length)
+      if (sent?.notes?.length || sent?.pictures?.length || sent?.sentFiles?.length)
         carried = {
           ...(sent.notes?.length ? { notes: sent.notes } : {}),
           ...(sent.pictures?.length ? { pictures: sent.pictures.map((ref) => ref.name) } : {}),
           ...(pictures ? { sent: pictures } : {}),
+          ...(sent.sentFiles?.length ? { files: sent.sentFiles } : {}),
         };
     } else if (closing?.kind === "exit") {
       how = closing.payload.reason;

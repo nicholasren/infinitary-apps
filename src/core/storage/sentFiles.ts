@@ -40,9 +40,19 @@ export function lineFiles(json: string | null | undefined): SentFile[] {
   return filesIn(parsed(json));
 }
 
+/** A footer choice's text files (`ChoiceCarriedRecord.sentFiles`), from its saved action. */
+export function choiceFiles(payloadJson: string): SentFile[] {
+  const payload = parsed(payloadJson) as { carried?: { sentFiles?: unknown } } | null | undefined;
+  return listed(payload?.carried?.sentFiles);
+}
+
 /** A steer's text files (`SteerEventData.files`). */
 export function steerFiles(event: { data: Record<string, unknown> | null }): SentFile[] {
-  const files = event.data?.files;
+  return listed(event.data?.files);
+}
+
+/** Each entry of a list of rows already kept by name and size. */
+function listed(files: unknown): SentFile[] {
   if (!Array.isArray(files)) return [];
   return files.flatMap((entry: unknown) => {
     const file = sentFileSchema.safeParse(entry);

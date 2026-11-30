@@ -24,6 +24,7 @@ import {
   cardPushFor,
   legacyCardSnapshot,
   pastCardFor,
+  SENT_FILES,
   SENT_PICTURES,
   threadLinesFor,
 } from "./cardCompatibility";
@@ -495,5 +496,27 @@ describe("sent files compatibility", () => {
     expect(pushed(false).messages[0]).not.toHaveProperty("files");
     expect(pushed(false).messages[0]).not.toHaveProperty("words");
     expect(pushed(true)).toEqual(withFile);
+  });
+
+  it("leaves a past card's carried files out for a view without the change", () => {
+    const past = pastCardSchema.parse({
+      id: "log-card",
+      author: "crewmate",
+      title: "Which step is slow",
+      meta: "now",
+      body: "<p>Paste the log.</p>",
+      actions: [],
+      ending: { how: "chose", at: 2, actionId: "look", label: "Look into it", by: "captain" },
+      answers: [],
+      carried: { files: [{ name: "pasted-text.txt", bytes: 4712, pasted: true }] },
+      messages: [],
+    });
+    const olderPast = pastCardSchema.extend({
+      carried: pastCardSchema.shape.carried.unwrap().omit({ files: true }).strict().optional(),
+    });
+    const older = pastCardFor("inf:cards:past", past, [CHOICE_ATTACHMENTS, SENT_PICTURES]);
+    expect(olderPast.parse(older)).toEqual({ ...past, carried: {} });
+    const reads = [CHOICE_ATTACHMENTS, SENT_PICTURES, SENT_FILES];
+    expect(pastCardFor("inf:cards:past", past, reads)).toEqual(past);
   });
 });
