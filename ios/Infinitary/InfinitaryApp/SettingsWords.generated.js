@@ -17677,22 +17677,6 @@ ${events}` : prompt;
     const off = usable.length - on;
     return off > 0 ? `${on} on · ${off} off` : `${on} on`;
   }
-  const REPLY_EMOTES = ["nod", "salute", "tick", "tuck", "aww"];
-  const FIRSTMATE_EMOTES = [
-    "greet",
-    "celebrate",
-    "ponder",
-    "confused",
-    "fidget",
-    ...REPLY_EMOTES
-  ];
-  const EMOTE_WORDS_MAX = 40;
-  function emoteWords(raw) {
-    const text = (raw ?? "").replace(/\s+/gu, " ").replace(new RegExp("\\p{Cc}", "gu"), "").replace(/ {2,}/g, " ").trim();
-    if (!text) return { kind: "none" };
-    const length = [...text].length;
-    return length > EMOTE_WORDS_MAX ? { kind: "too-long", length } : { kind: "words", text };
-  }
   const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
   strictObject({
     id: string().min(1).max(64),
@@ -17768,10 +17752,26 @@ ${events}` : prompt;
     pasted: literal(true).optional()
   });
   const sentFilesSchema = array(sentFileSchema).min(1);
-  ({
+  const sentLineFields = {
     files: sentFilesSchema.optional(),
     words: string().optional()
-  });
+  };
+  const REPLY_EMOTES = ["nod", "salute", "tick", "tuck", "aww"];
+  const FIRSTMATE_EMOTES = [
+    "greet",
+    "celebrate",
+    "ponder",
+    "confused",
+    "fidget",
+    ...REPLY_EMOTES
+  ];
+  const EMOTE_WORDS_MAX = 40;
+  function emoteWords(raw) {
+    const text = (raw ?? "").replace(/\s+/gu, " ").replace(new RegExp("\\p{Cc}", "gu"), "").replace(/ {2,}/g, " ").trim();
+    if (!text) return { kind: "none" };
+    const length = [...text].length;
+    return length > EMOTE_WORDS_MAX ? { kind: "too-long", length } : { kind: "words", text };
+  }
   const THROUGH_THE_COMMAND = "command";
   const throughSchema = literal(THROUGH_THE_COMMAND);
   const lastTurnEligibilitySchema = _enum(["completed", "queued"]);
@@ -18463,7 +18463,13 @@ ${events}` : prompt;
       /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
       askId: string().optional(),
       /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
-      sentAt: number().optional()
+      sentAt: number().optional(),
+      /**
+       * The text files it sent and the captain's own words, as the last turn
+       * reads them back (`LastTurn`'s `files` and `words`); `text` names the
+       * files for a view that draws no row. Absent from an older core.
+       */
+      ...sentLineFields
     }),
     /**
      * The Firstmate's reply line to the captain's last message, sent as the
