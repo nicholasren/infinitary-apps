@@ -501,8 +501,11 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     );
 
     // Source: INF-7775's approved plan, part B: "past that it stops counting
-    // and one wake names it, once, as rule:job-bound does".
-    it("INF-7775 B: a timer with nothing running past two hours is named to the first mate once, and the ladder climbs", async () => {
+    // and one wake names it, once, as rule:job-bound does". The ladder then
+    // climbs, and its nudge starts a turn, which ends every wait the task
+    // held (docs/report-sort.md): the timer's former time sends nothing. A
+    // timer still standing at its time is steered (the case above at 150).
+    it("INF-7775 B: a timer with nothing running past two hours is named to the first mate once, the ladder climbs, and the nudge's turn ends the timer", async () => {
       const h = await stopped();
       clock.now += 1;
       await h.supervisor.steer.steerCrewmate(h.taskId, "Look again when the vendor resets.");
@@ -513,24 +516,37 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       await endTurn(h.crewmate, h.taskId);
       const reportedAt = clock.now;
       const bound = () => h.ops.filter((op) => op.includes("own check-back"));
+      const nudges = () => h.crewmate.promptCalls.filter((prompt) => prompt === IDLE_NUDGE_TEXT);
+      const steers = () =>
+        h.crewmate.promptCalls.filter((prompt) =>
+          prompt.includes("The time this task was waiting for has come"),
+        );
+      const ticker = new Ticker({ now: hostClock, timers: { repeat: () => 0, cancel: () => {} } });
+      h.supervisor.watch.startWatchdog(ticker);
       const tick = async (at: number) => {
-        clock.now = reportedAt + at;
-        h.supervisor.watch.reconcileIdle(clock.now);
+        clock.now = reportedAt + minutes(at);
+        ticker.tick();
         await settle();
       };
-      await tick(minutes(119));
+      await tick(119);
       expect(bound()).toEqual([]);
-      expect(h.crewmate.promptCalls.filter((prompt) => prompt === IDLE_NUDGE_TEXT)).toEqual([]);
-      await tick(minutes(120));
+      expect(nudges()).toEqual([]);
+      await tick(120);
       expect(bound()).toEqual([
         expect.stringContaining(
           `has waited 2 hours on its crewmate's own check-back, with nothing of its running: "the vendor's sandbox to reset", due in 1h. It no longer counts as the task moving, so the idle ladder now watches the task.`,
         ),
       ]);
       expect(h.sorts.filter(({ rule }) => rule === "job-bound")).toHaveLength(1);
-      await tick(minutes(125));
+      await tick(125);
       expect(bound()).toHaveLength(1);
-      expect(h.crewmate.promptCalls.filter((prompt) => prompt === IDLE_NUDGE_TEXT)).toHaveLength(1);
+      expect(nudges()).toHaveLength(1);
+      await endTurn(h.crewmate, h.taskId);
+      expect(h.tasks.get(h.taskId)?.delivery?.checkBack).toBeUndefined();
+      expect(h.tasks.get(h.taskId)?.gate).toBeNull();
+      await tick(180);
+      expect(steers()).toEqual([]);
+      expect(bound()).toHaveLength(1);
     });
 
     it("INF-1554 F3: keeps a running job as owner across unchanged work-wait reports", async () => {
