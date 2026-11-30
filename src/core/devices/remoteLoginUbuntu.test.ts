@@ -168,8 +168,17 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
     expect(readdirSync(record)).not.toContain("installed.deb");
     writeInstalled(them.work, { app: null, service: null });
+    // One brought to this Mac's version while its package was sent installs nothing.
+    const caughtUp = new Error("It runs this Mac's version now.");
+    const stillNeeded = () => {
+      throw caughtUp;
+    };
+    await expect(at.remote.update(grant.deviceId, { ...confirmed, stillNeeded })).rejects.toBe(
+      caughtUp,
+    );
+    expect(readdirSync(record)).not.toContain("installed.deb");
     expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
-    expect(installedWhenSaved).toEqual([false]);
+    expect(installedWhenSaved).toEqual([false, false]);
     expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
     expect(readFileSync(join(record, "started"), "utf8")).toContain("work update --from-home");
     expect(joined.read()?.grant).toEqual(grant);

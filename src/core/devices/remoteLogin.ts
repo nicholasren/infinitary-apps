@@ -67,7 +67,7 @@ import {
   readDownloadCount,
   UPDATE_STARTING,
 } from "./remoteDownload";
-import { afterLogoutLines, RemoteLoginUbuntu } from "./remoteLoginUbuntu";
+import { afterLogoutLines, type BeforeUpdateSteps, RemoteLoginUbuntu } from "./remoteLoginUbuntu";
 import { runSsh, SSH_FAILED, SSH_OPTIONS, SshMaster, type SshProgram, type SshResult } from "./ssh";
 import { type PasswordMethod, passwordMethods, placeOwnKey } from "./sshPassword";
 import { sshRefusal } from "./sshRefusal";
@@ -564,7 +564,7 @@ export class RemoteLogin {
    */
   async update(
     deviceId: string,
-    options: RemoteLoginUpdateOptions & { pause?: SaveBeforeUpdate } = {},
+    options: RemoteLoginUpdateOptions & BeforeUpdateSteps = {},
   ): Promise<DeviceView | RemoteLoginPasswordQuestion | RemoteLoginConfirmQuestion> {
     const device = this.device(deviceId);
     const oneTime = !device.remoteLogin && options.address !== undefined;

@@ -19,6 +19,17 @@ import { farSystemOf, onHomeMacWord, REMOTE_PATH } from "./farSystems";
 import type { DevicePairing } from "./pairing";
 import { runSsh, SSH_FAILED, type SshProgram, type SshResult } from "./ssh";
 import { sshRefusal } from "./sshRefusal";
+
+/**
+ * The save before an update (`SaveBeforeUpdate`), and a check that throws to
+ * let the update go once nothing there needs it: run after the package is
+ * prepared and sent, before it is installed or the work there restarts.
+ */
+export type BeforeUpdateSteps = {
+  pause?: (lost: () => never) => Promise<void>;
+  stillNeeded?: () => void;
+};
+
 import {
   lingerOff,
   RECEIVE_DEB,
@@ -106,6 +117,8 @@ export class RemoteLoginUbuntu {
       deviceId?: string;
       /** Runs once the install goes ahead, past the password question and before anything is sent. */
       beforeInstall?: () => Promise<void>;
+      /** Runs once the package is there, before it is installed; throws to let the install go. */
+      beforeRunning?: () => void;
     },
   ): Promise<RemoteLoginAddAnswer | UbuntuReady> {
     const need = ubuntuInstallNeed(look, this.host.options.version ?? "");
@@ -139,6 +152,7 @@ export class RemoteLoginUbuntu {
     const sent = await this.sendDeb(at.address, build, at);
     if (sent === "stopped") return at.step.stopped(at.name, "timeout");
     if (sent === "failed") return at.step.refuse("failed", { name: at.name });
+    at.beforeRunning?.();
     at.step.say(
       at.stage === "updating" ? "updating" : at.stage,
       remoteLoginWords.installing(at.name),
@@ -241,7 +255,7 @@ export class RemoteLoginUbuntu {
   async updateUbuntu(
     device: DeviceView,
     look: UbuntuLook,
-    options: { password?: string; pause?: (lost: () => never) => Promise<void> },
+    options: { password?: string } & BeforeUpdateSteps,
     step: UbuntuStep,
     address = device.remoteLogin ?? "",
     verifyReturn = false,
@@ -266,12 +280,14 @@ export class RemoteLoginUbuntu {
         stage: "updating",
         deviceId: device.id,
         beforeInstall: save,
+        ...(options.stillNeeded ? { beforeRunning: options.stillNeeded } : {}),
       });
       if (installed !== "ready" && installed !== "linger-off") {
         if ("asks" in installed && installed.asks === "password") return installed;
         return step.refuse("failed");
       }
       await save();
+      options.stillNeeded?.();
       if (verifyReturn) {
         const name = deviceLabel(device);
         step.say("updating", remoteLoginWords.starting(name), {

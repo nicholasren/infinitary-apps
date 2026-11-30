@@ -22,6 +22,22 @@ export function systemPackageOf(
   return undefined;
 }
 
-export function packageOnly(device: DeviceView, version: WorkDeviceVersion | undefined): boolean {
-  return systemPackageOf(device, version) === true;
+/** Its list entry's `systemPackage`, present only when it has one. */
+export function systemPackageFact(
+  device: DeviceView,
+  version: WorkDeviceVersion | undefined,
+): Pick<DeviceView, "systemPackage"> {
+  const systemPackage = systemPackageOf(device, version);
+  return systemPackage ? { systemPackage } : {};
+}
+
+/**
+ * A Linux worker of its own may keep no copy and restart unchanged after
+ * the update order; one whose hello said it keeps none certainly does.
+ */
+export function mayKeepNoCopy(device: DeviceView, version: WorkDeviceVersion | undefined): boolean {
+  return (
+    (device.system === "linux" && !(device.onThisMac && device.user)) ||
+    systemPackageOf(device, version) === true
+  );
 }

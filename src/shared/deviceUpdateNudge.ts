@@ -45,6 +45,17 @@ export type DeviceUpdateNudgeFacts = {
 
 export type DeviceUpdateRefusalLine = { text: string; said?: Said | undefined };
 
+/** A refusal's lines, each in English and, where the catalog words it, as its saved fact. */
+export function refusalLines(
+  lines: readonly string[],
+  facts?: readonly Said[],
+): DeviceUpdateRefusalLine[] {
+  return lines.map((text, at) => {
+    const fact = facts?.[at];
+    return fact ? { text: englishOf(fact), said: fact } : { text };
+  });
+}
+
 function slug(id: string): string {
   return id
     .toLowerCase()

@@ -225,6 +225,38 @@ describe("a computer brought to this Mac's version while its work is saved", () 
       remoteLoginWords.updated(device, "running"),
     ]);
   });
+
+  it("is not refused by an older connection's late answer once a newer one runs this Mac's version", async () => {
+    const answer = deferred<{ restarts: false; needsPackage: true }>();
+    const at = await world({ fromAnotherMac: true });
+    const orders: string[] = [];
+    const old = at.start({
+      appVersion: "0.1.20",
+      system: LINUX,
+      changes: BEFORE_PACKAGE_HELLO,
+      update: () => {
+        orders.push("update");
+        return answer.promise;
+      },
+    });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId).then(
+      (view) => view,
+      (error: unknown) => error,
+    );
+    await expect.poll(() => orders).toEqual(["update"]);
+    // A newer connection's hello, on this Mac's version, read while the older
+    // connection's order is still out: one computer's run cannot start twice here.
+    const reading = at.work.version(at.deviceId);
+    if (!reading) expect.fail("The computer is connected.");
+    vi.spyOn(at.work, "version").mockReturnValue({ ...reading, app: HOME_APP });
+    answer.resolve({ restarts: false, needsPackage: true });
+
+    expect(await updating).toMatchObject({ id: at.deviceId });
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+    );
+  });
 });
 
 describe("a joined Linux computer answering its package route's question", () => {
@@ -270,6 +302,64 @@ describe("a joined Linux computer answering its package route's question", () =>
     const updated = at.start({ appVersion: HOME_APP, system: LINUX });
     await expect.poll(() => updated.state().contact).toBe("in-reach");
     save.resolve("saved");
+
+    expect(await updating).toMatchObject({ id: at.deviceId });
+    expect(installs).toEqual([]);
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+    );
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+  });
+
+  it("pauses nothing once it is brought there while its host is confirmed", async () => {
+    const confirmed = deferred<void>();
+    const installs: string[] = [];
+    const at = await world({
+      fromAnotherMac: true,
+      updateByAddress: async (deviceId, asked) => {
+        await confirmed.promise;
+        await asked?.pause?.(() => expect.fail("That computer is out of reach."));
+        installs.push(deviceId);
+        return at.view() as never;
+      },
+    });
+    const old = at.start({ appVersion: "0.1.20", system: LINUX, systemPackage: true });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId, { address: ADDRESS });
+    await old.stop();
+    const updated = at.start({ appVersion: HOME_APP, system: LINUX });
+    await expect.poll(() => updated.state().contact).toBe("in-reach");
+    confirmed.resolve();
+
+    expect(await updating).toMatchObject({ id: at.deviceId });
+    expect(installs).toEqual([]);
+    expect(at.crew).toEqual([]);
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+    );
+  });
+
+  it("installs nothing once it is brought there while its package is sent", async () => {
+    const sent = deferred<void>();
+    const installs: string[] = [];
+    const at = await world({
+      fromAnotherMac: true,
+      updateByAddress: async (deviceId, asked) => {
+        await asked?.pause?.(() => expect.fail("That computer is out of reach."));
+        await sent.promise;
+        asked?.stillNeeded?.();
+        installs.push(deviceId);
+        return at.view() as never;
+      },
+    });
+    const old = at.start({ appVersion: "0.1.20", system: LINUX, systemPackage: true });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId, { address: ADDRESS });
+    await expect.poll(() => at.crew).toEqual([`paused ${at.deviceId}`]);
+    await old.stop();
+    const updated = at.start({ appVersion: HOME_APP, system: LINUX });
+    await expect.poll(() => updated.state().contact).toBe("in-reach");
+    sent.resolve();
 
     expect(await updating).toMatchObject({ id: at.deviceId });
     expect(installs).toEqual([]);

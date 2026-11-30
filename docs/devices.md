@@ -566,8 +566,10 @@ So a joined Linux computer whose hello says it keeps no copy of its own (`system
 A Linux computer added by its address is updated by itself over Remote Login as before.
 The card below asks the captain instead when this Mac cannot do it alone:
 
+- **A joined Linux computer that waits for a click.**
+  Its hello says it keeps no copy of its own, or predates saying so either way, so its card goes up at once, with nothing saved there.
 - **A password.**
-  The update asked one there, as an Ubuntu computer's package install does, or will, as a computer on its system package's does.
+  The update asked one there, as an Ubuntu computer's package install may when its account cannot install without one.
 - **It did not go through.**
   The update was refused or failed, and its card carries what it said.
 - **Not this Mac's to do.**
@@ -1263,7 +1265,7 @@ One that takes no work is still connected, so it reads "seen just now" and "no n
 
   A worker that comes back on its old version from the update order without being sent a copy may need a package, so that update is refused, or goes to the package route on a click, as soon as it is back, never after the whole return wait.
   A reconnect before the order is sent, such as a network drop, does not count.
-  Every update over the connection reads the worker's version again right after its work is saved, after this Mac's release is looked up for a Mac that downloads it, and after its copy is prepared; the package route a click takes reads it before its work is saved and again after; so a worker brought to this Mac's version meanwhile is neither sent an order nor refused.
+  Every update over the connection reads the worker's version again right after its work is saved, after this Mac's release is looked up for a Mac that downloads it, and after its copy is prepared; the package route a click takes reads it before its work is saved, again after, and once more before its package is installed or its work restarts there; and a late answer from an older connection gives way to a newer one already on this Mac's version; so a worker brought to this Mac's version meanwhile is neither saved, sent an order, refused nor restarted.
   Devices can try a saved address or an eligible direct peer before asking for one, without changing the pairing.
   The worker stays selected while its update sends a request or needs an answer, including an update started from a card.
 - **Any other computer that takes the update order** (`takesUpdate`, a contract from `WORK_UPDATE_SINCE` on, whatever its major): over the connection, below.

@@ -340,9 +340,10 @@ If it runs Infinitary's Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or
 Remote Login may ask for the password of its account there.
 Otherwise, update Infinitary on that computer."
 An older one that does not say tries the connection update first, then that package route if no copy of its own changed; its strip adds "Its older Infinitary does not say how it was installed.
-Match replaces a copy of its own over this connection.
+If it keeps a copy of its own, Match replaces that copy over this connection.
 If it runs Infinitary's Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, Match updates that package over Remote Login instead.
-Remote Login may ask for the password of its account there."
+Remote Login may ask for the password of its account there.
+Otherwise, update Infinitary on that computer."
 Any other joined Linux worker tries the connection update first, then that package route if it needs a package update.
 The app never updates either of the first two by itself: their card goes up at once, with nothing paused there.
 A strip whose Match makes the command adds neither sentence: the command is its route.

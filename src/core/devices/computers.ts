@@ -23,7 +23,7 @@ import {
   installItThereWords,
   servedAwayWord,
 } from "@shared/devices";
-import type { DeviceUpdateRefusalLine } from "@shared/deviceUpdateNudge";
+import { type DeviceUpdateRefusalLine, refusalLines } from "@shared/deviceUpdateNudge";
 import type { FmEvent } from "@shared/events";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
@@ -80,7 +80,8 @@ import {
 } from "./computerVersions";
 import type { DevicePairing } from "./pairing";
 import { RemoteLoginRefusedError, type SaveBeforeUpdate } from "./remoteLogin";
-import { packageOnly, systemPackageOf } from "./systemPackage";
+import type { BeforeUpdateSteps } from "./remoteLoginUbuntu";
+import { mayKeepNoCopy, systemPackageFact } from "./systemPackage";
 
 /**
  * Your devices as Settings -> Devices lists them, and Remove for a computer
@@ -174,7 +175,7 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
   /** Updates Firstmate on a computer added by its address, over Remote Login (`RemoteLogin.update`). */
   updateOverRemoteLogin?: (
     deviceId: string,
-    options?: RemoteLoginUpdateOptions & { pause?: SaveBeforeUpdate },
+    options?: RemoteLoginUpdateOptions & BeforeUpdateSteps,
   ) => Promise<DeviceView | RemoteLoginPasswordQuestion | RemoteLoginConfirmQuestion>;
   /**
    * Whether this computer has a Firstmate for that computer's system: its own,
@@ -403,9 +404,7 @@ export class Computers {
         ...(otherVersion ? { otherVersion } : {}),
         // On this computer's version, its work's version is said as it is.
         ...(version?.app && !otherVersion ? { workVersion: version.app } : {}),
-        ...(systemPackageOf(device, version)
-          ? { systemPackage: systemPackageOf(device, version) }
-          : {}),
+        ...systemPackageFact(device, version),
         ...(app ? { appVersion: app } : {}),
         ...(seenAt !== undefined ? { seenAt } : {}),
         ...(connectedAt !== undefined ? { connectedAt } : {}),
@@ -526,23 +525,28 @@ export class Computers {
       // refuses the update as out of reach there.
       // A joined computer's package route installs whatever its package
       // says, so one brought to this Mac's version meanwhile, as by an
-      // install by hand there, is left alone before and after its save.
+      // install by hand there, is left alone before and after its save,
+      // and before its package is installed or its work restarts.
       const oneTime = !device.remoteLogin && options?.address !== undefined;
       const caughtUp = () => oneTime && this.runsThisVersion(device);
       if (caughtUp()) return this.ranThisVersion(device);
+      const stillNeeded = () => {
+        if (caughtUp()) throw new UpdateLetGo(true);
+      };
       let paused = false;
       const pause: SaveBeforeUpdate = async (lost) => {
+        stillNeeded();
         paused = true;
         this.follow(deviceId);
         if (!(await this.saveWork(device, lost))) throw new UpdateLetGo();
-        if (caughtUp()) throw new UpdateLetGo(true);
+        stillNeeded();
       };
       const back = oneTime ? this.backOnThisVersion(device, true) : null;
       this.updating.add(deviceId);
       try {
         let updated: Awaited<ReturnType<typeof update>>;
         try {
-          updated = await update(deviceId, { ...options, pause });
+          updated = await update(deviceId, { ...options, pause, stillNeeded });
         } catch (caught) {
           if (!(caught instanceof UpdateLetGo)) throw caught;
           if (caught.caughtUp) return this.ranThisVersion(device);
@@ -562,11 +566,7 @@ export class Computers {
         if (paused) this.options.resumeTasks?.(deviceId);
       }
     }
-    // A Linux worker of its own may keep no copy and restart unchanged; one
-    // whose hello said so keeps none.
-    const packageWorker =
-      (device.system === "linux" && !(device.onThisMac && device.user)) ||
-      packageOnly(device, this.options.work.version(deviceId));
+    const packageWorker = mayKeepNoCopy(device, this.options.work.version(deviceId));
     const fallback = options?.packageFallback === true && packageWorker;
     const answer = await this.updateOverConnection(device, { fallback, packageWorker });
     if (answer !== "package-address") return answer;
@@ -1138,11 +1138,14 @@ export class Computers {
         } catch (caught) {
           counted();
           console.warn(`[devices] could not update ${label}:`, caught);
+          // A newer connection's version outranks the older one's answer.
+          if (this.runsThisVersion(device)) return this.ranThisVersion(device);
           return refuse(caught instanceof DeviceOutOfReachError ? "out-of-reach" : "failed");
         }
         counted();
       }
       if (answer.needsPackage) {
+        if (this.runsThisVersion(device)) return this.ranThisVersion(device);
         if (fallback) return "package-address";
         return packageMissing();
       }
@@ -1152,6 +1155,7 @@ export class Computers {
       }
       start();
       if (await back.came()) say("done", remoteLoginWords.updated(device, "running"));
+      else if (this.runsThisVersion(device)) return this.ranThisVersion(device);
       else if (legacyPackage && !sentBytes) {
         if (fallback) return "package-address";
         return packageMissing();
@@ -1439,10 +1443,7 @@ export class Computers {
       : remoteLoginWords.notBack(device)[0];
   }
 
-  /**
-   * Brought to this Mac's version while its work was saved or its release or
-   * copy prepared, as by an install by hand there: it is not asked again.
-   */
+  /** Brought to this Mac's version meanwhile, as by an install by hand there: not asked again. */
   private runsThisVersion(device: DeviceView): boolean {
     const now = this.options.work.version(device.id);
     return now !== undefined && !compareOtherVersion(device, now, this.options);
@@ -1797,10 +1798,7 @@ export class Computers {
 
   /** A refusal's lines on the feed, each in English, then whole to its card (`refused`). */
   private sayRefusal(device: DeviceView, lines: readonly string[], facts?: readonly Said[]): void {
-    const refusal: DeviceUpdateRefusalLine[] = lines.map((text, at) => {
-      const fact = facts?.[at];
-      return fact ? { text: englishOf(fact), said: fact } : { text };
-    });
+    const refusal = refusalLines(lines, facts);
     const name = deviceLabel(device);
     for (const { text, said } of refusal)
       this.sayUpdate({

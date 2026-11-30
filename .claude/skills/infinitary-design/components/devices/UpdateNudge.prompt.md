@@ -6,8 +6,7 @@ It is the host's own card with the Attention chip, never the first mate's, so it
 **Usually no card.**
 A computer this computer can update with nothing asked of the person is updated as it connects, its running work paused for a moment and carried on after.
 The feed alone says so: "Updating Infinitary on Mac mini." and then "Mac mini runs this computer's version of Infinitary now."
-The card goes up only when the update asked a password there, did not go through, needs a new command run there, or is for a Windows PC, or when the person said Not now for that gap.
-A joined Linux computer that keeps no copy of its own, or is too old to say how it was installed, is never updated by itself: its card goes up at once, with nothing paused there.
+The card goes up only when the computer is a joined Linux computer that keeps no copy of its own or is too old to say how it was installed (never updated by itself: its card goes up at once, with nothing paused there), or when the update asked a password there, did not go through, needs a new command run there, or is for a Windows PC, or when the person said Not now for that gap.
 
 **Card.**
 Meta: the computer's name ("Mac mini", "Running as Builder").
