@@ -27,7 +27,7 @@ struct PhoneSentPictureRow: View {
     @State private var gone: Set<Int> = []
     /// The picture open in the viewer, by its place in the order sent.
     @State private var open: Int?
-    /// The open viewer's pages, each picture's thumbnail encoded once when it opens.
+    /// The open viewer's pages, each picture's thumbnail encoded once, when it opens or as it is read while open.
     @State private var pages: [Int: String] = [:]
     /// Pictures the open viewer heard are gone, drawn gone only once the viewer closes, so its pages never move.
     @State private var closing: Set<Int> = []
@@ -93,7 +93,7 @@ struct PhoneSentPictureRow: View {
     }
 
     private func show(_ index: Int) {
-        pages = shown.compactMapValues { image in image.pngData().map { "data:image/png;base64,\($0.base64EncodedString())" } }
+        pages = shown.compactMapValues(Self.source)
         open = index
     }
 
@@ -105,8 +105,19 @@ struct PhoneSentPictureRow: View {
             // read again the next time the row appears or the computer comes back in reach.
             guard let read else { continue }
             // A picture that cannot be drawn small draws gone too: the row never keeps the picture sent.
-            if let data = read.image, let image = Self.small(data) { shown[index] = image } else { gone.insert(index) }
+            if let data = read.image, let image = Self.small(data) {
+                shown[index] = image
+                // An open viewer takes a picture read after it opened as a page in the order sent; it stays on the
+                // picture it shows, which it finds by its place in the order sent.
+                if open != nil { pages[index] = Self.source(image) }
+            } else {
+                gone.insert(index)
+            }
         }
+    }
+
+    private static func source(_ image: UIImage) -> String? {
+        image.pngData().map { "data:image/png;base64,\($0.base64EncodedString())" }
     }
 
     /// The widest a tile draws, in points: a wide picture fits within it and the tile's height.
@@ -146,7 +157,7 @@ struct PhoneSentPictureRow: View {
 private struct PhoneSentPictureViewer: View {
     let sent: PhoneSentPictures
     let session: ReadOnlySession
-    /// Each page's thumbnail source, fixed by the row while the viewer is open.
+    /// Each page's thumbnail source; the row adds a picture read while the viewer is open.
     let thumbnails: [Int: String]
     let showing: Int
     let onShowing: (Int) -> Void
@@ -161,8 +172,9 @@ private struct PhoneSentPictureViewer: View {
         CardMediaView(presentation: presentation, session: session,
                       title: PhoneMessages.sentPicturesViewerTitle(),
                       onIndex: { at in if pages.indices.contains(at) { onShowing(pages[at]) } })
-            .task {
-                for index in [showing] + pages.filter({ $0 != showing }) {
+            // Again as a page joins, for that page; a read cut off by the restart is read again.
+            .task(id: pages) {
+                for index in [showing] + pages.filter({ $0 != showing }) where full[index] == nil && !gone.contains(index) {
                     guard let answer = await session.sentPicture(sent, number: index + 1) else { continue }
                     if Task.isCancelled { return }
                     if let data = answer.image {
