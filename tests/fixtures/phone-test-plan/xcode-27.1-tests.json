@@ -75,6 +75,7 @@
   "InfinitaryUITests/PhoneJourney/testRevisionKeepsTheThreadShowing",
   "InfinitaryUITests/PhoneJourney/testCardTopBar",
   "InfinitaryUITests/PhoneJourney/testRevisedCardScrollsToItsChoices",
+  "InfinitaryUITests/PhoneJourney/testRunCard",
   "InfinitaryUITests/PhoneJourney/testProjectFilter",
   "InfinitaryUITests/PhoneJourney/testProjectFilterCards",
   "InfinitaryUITests/PhoneJourney/testFirstMateStaysWhereDraggedAfterCards",

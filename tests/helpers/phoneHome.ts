@@ -90,6 +90,7 @@ import { CARD_RECORDINGS } from "./phoneRecordings";
 import { removeEveryDevice } from "./phoneRemove";
 import { raiseRevisedCard, reviseRevisedCard } from "./phoneRevisedCard";
 import { seedRowMoves, seedTalkTags, seedTalkWork } from "./phoneRowMoves";
+import { phoneRunCardControls } from "./phoneRunCard";
 import { phoneSceneFixture } from "./phoneScene";
 import { phoneSceneDrift } from "./phoneSceneDrift";
 import { phoneSecondHome } from "./phoneSecondHome";
@@ -324,6 +325,7 @@ export async function startPhoneHome(
     });
   };
   const talk = phoneTalkControls(core, writes, until, (seen) => observations.push(seen));
+  const runCard = phoneRunCardControls(core, until);
   const within = async (promise: Promise<void>, failure: string) => {
     let timer: DeadlineTimer | undefined;
     try {
@@ -2124,13 +2126,7 @@ export async function startPhoneHome(
         // The card question stepper on the phone: a decision asking three questions, each after a section of reading, so
         // the last one starts below the room the card shows.
         case "POST question-card": {
-          for (const card of await core.dispatch("inf:cards:list", []))
-            await core.dispatch(
-              card.noteDone && !card.noteDone.closesTask
-                ? "inf:cards:note-done"
-                : "inf:cards:close",
-              [card.id],
-            );
+          await clearPhoneCards(core);
           const title = "Plan the harbour survey";
           const questions = [
             "Which day should the survey run?",
@@ -2176,13 +2172,7 @@ export async function startPhoneHome(
         }
         // INF-5445 piece 2: a decision with two required questions, whose draft the phone shares with every other screen.
         case "POST draft-card": {
-          for (const card of await core.dispatch("inf:cards:list", []))
-            await core.dispatch(
-              card.noteDone && !card.noteDone.closesTask
-                ? "inf:cards:note-done"
-                : "inf:cards:close",
-              [card.id],
-            );
+          await clearPhoneCards(core);
           const title = "Book the harbour survey";
           const part = "The harbour survey needs two answers before the crew books the boat.";
           // The core names the card itself (`card-fm-` before the id given), and every draft command reads it by that name.
@@ -3449,7 +3439,7 @@ export async function startPhoneHome(
           result = { ok: true, before: { ...readings } };
           await removeEveryDevice(core, await controlBody(request));
           break;
-        // The stand-in Google (tests/helpers/phoneGoogle.ts) answers first; the appearance commands, the take-over, the brings, the project filter, the tasks-rest part and the new cards answer every other request.
+        // The stand-in Google (tests/helpers/phoneGoogle.ts) answers first; the appearance commands, the take-over, the brings, the project filter, the tasks-rest part, the run card and the new cards answer every other request.
         default:
           result =
             (await google.answer(`${request.method} ${command}`)) ??
@@ -3457,6 +3447,7 @@ export async function startPhoneHome(
             (await phoneSecretBringCommand(core, task.id, root, `${request.method} ${command}`));
           result ??= await projectFilterCommand(core, writes, until, command ?? "");
           result ??= await tasksRestCommand(core, command ?? "");
+          result ??= await runCard.command(`${request.method} ${command}`);
           result ??= await newCards.command(
             `${request.method} ${command}`,
             await controlBody(request),
