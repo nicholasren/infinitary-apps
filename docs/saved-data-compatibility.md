@@ -398,9 +398,9 @@ An older build refuses the profile, because its migration history names a migrat
 
 ## What each request was
 
-The newest migration adds nullable `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime`, `woken_by`, `measured_counts` and `request_calls` (`docs/usage.md`, "What a request was").
+The newest migration adds nullable `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime`, `woken_by`, `measured_counts` and `request_calls`, and the table `usage_requests` for requests that never had an accounting record (`docs/usage.md`, "What a request was").
 Records written before it, and Claude's, keep null, and Observe counts them as unmarked.
-`UsageStore.record` is the only writer; no published view and no daily total reads them.
+`UsageStore.record` is the only writer; no published view, daily total, report or cost limit reads them.
 An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 
 ## What each device is

@@ -117,6 +117,17 @@ export const usageSchema = usageCountsSchema.extend({
    * result, one record as Settings counts it; Observe counts each request.
    */
   requests: z.array(usageCountsSchema.extend({ measured: usageMeasuredSchema })).optional(),
+  /**
+   * The counts the provider measured for a record with no request kind: a
+   * failed request it measured nothing for keeps its record, measuring none.
+   */
+  measured: usageMeasuredSchema,
+  /**
+   * Requests Settings never had a record for (one that went through with no
+   * counts, or a summary's calls when Pi gave no combined result): Observe
+   * counts them, and no accounting reader sees them.
+   */
+  observeOnly: z.literal(true).optional(),
 });
 export type FmUsage = z.infer<typeof usageSchema>;
 export type FmModelUsage = NonNullable<FmUsage["models"]>[number];

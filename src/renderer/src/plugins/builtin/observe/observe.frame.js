@@ -200,10 +200,13 @@
   }
 
   /**
-   * Known recorded sums, not a turn count or a bill.
+   * Known recorded sums, not a turn count or a bill. `unit` names what
+   * `records` counts: saved records, or requests where one record can hold
+   * several (a summary Pi made in two calls).
    * @param {Usage | import("@shared/observe").ObserveRecordedUsage} usage
+   * @param {"record" | "request"} [unit]
    */
-  function usageLine(usage) {
+  function usageLine(usage, unit = "record") {
     const parts = [];
     const records = usage.records;
     for (const [key, label] of /** @type {const} */ ([
@@ -218,7 +221,7 @@
         reported === undefined || records === undefined
           ? " (coverage unknown)"
           : reported > 0 && reported < records
-            ? ` (${reported}/${records} records)`
+            ? ` (${reported}/${records} ${unit}s)`
             : "";
       parts.push(`${value} ${label}${coverage}`);
     }
@@ -235,12 +238,14 @@
     const coverage =
       priced === undefined || records === undefined
         ? "coverage unknown"
-        : `${priced}/${records} records priced`;
+        : `${priced}/${records} ${unit}s priced`;
     parts.push(`Estimated ${cost} (${coverage})`);
     parts.push(
       records === undefined
         ? "Usage record count unavailable"
-        : `${records} usage record${records === 1 ? "" : "s"}`,
+        : unit === "request"
+          ? `${records} request${records === 1 ? "" : "s"}`
+          : `${records} usage record${records === 1 ? "" : "s"}`,
     );
     return parts.join(" · ");
   }
@@ -583,13 +588,13 @@
           "data-observe-reread-wake": slice.wokenBy ?? "",
           "data-observe-possible": String(slice.possible),
         },
-        [`${slice.wokenBy ?? "wake not recorded"} · ${usageLine(slice)}`],
+        [`${slice.wokenBy ?? "wake not recorded"} · ${usageLine(slice, "request")}`],
       );
     return el("div", { class: "header-usage", "data-observe-requests": "" }, [
       "Requests by kind (unmarked: request kind not recorded):",
       ...requests.kinds.map((slice) =>
         el("div", { "data-observe-request-kind": slice.kind }, [
-          `${slice.kind} · ${usageLine(slice)}`,
+          `${slice.kind} · ${usageLine(slice, slice.kind === "unmarked" ? "record" : "request")}`,
         ]),
       ),
       el("div", { "data-observe-rereads": String(rereads) }, [
@@ -607,7 +612,7 @@
       requests.rereads.length > 0 ? el("div", null, ["Newest re-reads:"]) : null,
       ...requests.rereads.map((reread) =>
         el("div", { "data-observe-reread": "" }, [
-          `${formatClock(reread.at)} · ${reread.possible ? "possible · " : ""}after ${formatPause(reread.pauseMs)} · ${reread.wokenBy ?? "wake not recorded"} · ${usageLine(reread)}`,
+          `${formatClock(reread.at)} · ${reread.possible ? "possible · " : ""}after ${formatPause(reread.pauseMs)} · ${reread.wokenBy ?? "wake not recorded"} · ${usageLine(reread, "request")}`,
         ]),
       ),
     ]);
@@ -650,7 +655,9 @@
       requests ? requestsBlock(requests) : null,
       session.usage
         ? el("div", { class: "header-usage" }, [
-            "Coverage counts saved records, not dollars or turns. Unrecorded usage is not included.",
+            requests
+              ? "Coverage counts saved records, not dollars or turns; by request kind it counts requests, and one record can hold several. Unrecorded usage is not included."
+              : "Coverage counts saved records, not dollars or turns. Unrecorded usage is not included.",
           ])
         : null,
     ]);

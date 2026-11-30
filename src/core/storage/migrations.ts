@@ -1596,9 +1596,11 @@ export const MIGRATIONS: readonly Migration[] = [
   // again, whether that was judged against an assumed cache lifetime, the
   // inbox message that woke the run, which counts the provider's reply
   // itself reported, and each request's own counts when one record holds
-  // several. Null on every existing row and on Claude's.
+  // several. Null on every existing row and on Claude's. Requests that never
+  // had an accounting record (one with no counts, or a summary's calls Pi
+  // gave no result for) go in their own table, which no Settings reader sees.
   // `UsageStore.record` is the only writer; no published view reads them.
-  // Dropping the seven columns reverses it.
+  // Dropping the seven columns and the table reverses it.
   (db) => {
     addColumn(db, "usage_events", "request_kind", "TEXT");
     addColumn(db, "usage_events", "pause_ms", "INTEGER");
@@ -1607,6 +1609,16 @@ export const MIGRATIONS: readonly Migration[] = [
     addColumn(db, "usage_events", "woken_by", "TEXT");
     addColumn(db, "usage_events", "measured_counts", "TEXT");
     addColumn(db, "usage_events", "request_calls", "TEXT");
+    // i18n-exempt: SQL, never shown to a person
+    db.exec(`CREATE TABLE IF NOT EXISTS usage_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      task_id TEXT NOT NULL,
+      request_kind TEXT,
+      request_calls TEXT NOT NULL,
+      at INTEGER NOT NULL
+    )`);
+    // i18n-exempt: SQL, never shown to a person
+    db.exec("CREATE INDEX IF NOT EXISTS usage_requests_task ON usage_requests (task_id)");
   },
 ];
 

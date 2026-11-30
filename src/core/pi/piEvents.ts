@@ -444,17 +444,6 @@ function refused(usage: FmUsage, measured: readonly MeasuredCount[] | undefined)
   );
 }
 
-/** Counts summed over requests: a count any request reported, and a price any request carried. */
-function summedUsage(each: readonly FmUsage[]): FmUsage {
-  const sum: FmUsage = {};
-  for (const usage of each)
-    for (const key of ["input", "output", "cacheRead", "cacheWrite", "reasoning", "cost"] as const)
-      if (usage[key] !== undefined) sum[key] = (sum[key] ?? 0) + usage[key];
-  const source = each.find((usage) => usage.costSource)?.costSource;
-  if (sum.cost !== undefined && source) sum.costSource = source;
-  return sum;
-}
-
 /**
  * One subscription's completed housekeeping calls, never a replay of saved
  * history. With a clock, each request's usage says what the request was.
@@ -513,7 +502,8 @@ export function piSessionEvents(
       if ((event as { usageOnly?: unknown }).usageOnly === true) {
         if (!seat.usage) return seat;
         const measured = (event as { measured?: MeasuredCount[] }).measured;
-        if (refused(seat.usage, measured)) return seat;
+        if (refused(seat.usage, measured))
+          return { ...seat, usage: { ...seat.usage, measured: [] } };
         const request = {
           kind: "turn" as const,
           dropped: true as const,
@@ -529,11 +519,14 @@ export function piSessionEvents(
           (request) =>
             (request.message as { timestamp?: unknown } | undefined)?.timestamp === start,
         );
-      // Every request that went through is one record, even when its reply
-      // carried no counts at all (a provider that sent no usage chunk).
-      const usage = seat.usage ?? (sent && !failedRequest(message) ? {} : undefined);
+      // A request that went through with no counts at all (a provider that
+      // sent no usage chunk) had no record before; Observe alone counts it.
+      const usage =
+        seat.usage ??
+        (sent && !failedRequest(message) ? { observeOnly: true as const } : undefined);
       if (!usage) return seat;
-      if (failedRequest(message) && refused(usage, measuredCounts(message))) return seat;
+      if (failedRequest(message) && refused(usage, measuredCounts(message)))
+        return { ...seat, usage: { ...usage, measured: [] } };
       const request = turnRequest(
         message,
         usage,
@@ -567,8 +560,8 @@ export function piSessionEvents(
    * A summary's usage. Pi's combined result stays the record's counts, as
    * Settings has always read them; each request it made, once, rides beside
    * it (`requests`) for Observe when Pi made several (a split summary, or a
-   * retried call). A call that went through before a later one failed is the
-   * record itself, since Pi leaves no combined result then.
+   * retried call). When Pi leaves no combined result (a later call failed),
+   * Settings had no record, so the calls that went through are Observe's alone.
    */
   function summaryUsage(
     combined: FmUsage | undefined,
@@ -577,14 +570,12 @@ export function piSessionEvents(
     if (!calls?.length) return combined;
     const each = calls.flatMap((request) => {
       const failed = failedRequest(request.message);
-      // A call that went through is a record even when its reply carried no counts.
+      // A call that went through is a request even when its reply carried no counts.
       const usage = usageFromMessage(request.message) ?? (failed ? undefined : {});
-      // A failed call that measured nothing sent nothing the provider counted.
-      const empty =
-        failed && !usage?.input && !usage?.output && !usage?.cacheRead && !usage?.cacheWrite;
-      return usage && !empty ? [withMeasured(usage, request.message)] : [];
+      if (!usage || (failed && refused(usage, measuredCounts(request.message)))) return [];
+      return [withMeasured(usage, request.message)];
     });
-    if (!combined) return each.length <= 1 ? each[0] : { ...summedUsage(each), requests: each };
+    if (!combined) return each.length ? { observeOnly: true, requests: each } : undefined;
     if (each.length === 0) return combined;
     if (each.length === 1) {
       const measured = (each[0] as { measured?: MeasuredCount[] }).measured;

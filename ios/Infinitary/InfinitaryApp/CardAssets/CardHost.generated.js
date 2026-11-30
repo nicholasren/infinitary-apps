@@ -145240,7 +145240,18 @@ ${startersHtml()}`;
      * summary Pi made in two calls). The counts above stay Pi's combined
      * result, one record as Settings counts it; Observe counts each request.
      */
-    requests: array(usageCountsSchema.extend({ measured: usageMeasuredSchema })).optional()
+    requests: array(usageCountsSchema.extend({ measured: usageMeasuredSchema })).optional(),
+    /**
+     * The counts the provider measured for a record with no request kind: a
+     * failed request it measured nothing for keeps its record, measuring none.
+     */
+    measured: usageMeasuredSchema,
+    /**
+     * Requests Settings never had a record for (one that went through with no
+     * counts, or a summary's calls when Pi gave no combined result): Observe
+     * counts them, and no accounting reader sees them.
+     */
+    observeOnly: literal(true).optional()
   });
   const cutOffSchema = object({
     class: _enum(CUT_OFF_CLASSES),

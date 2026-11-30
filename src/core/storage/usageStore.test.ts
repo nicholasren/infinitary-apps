@@ -12,6 +12,7 @@ import { createNormalizerState, fmEventsFromClaudeMessage } from "../claude/clau
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { seedProject } from "../workspace/seedProject";
+import { CostLimitStore } from "./costLimitStore";
 import { openInMemoryDatabase } from "./db";
 import { localDate, type UsageNames, UsageStore } from "./usageStore";
 
@@ -1161,6 +1162,67 @@ describe("UsageStore, what each request was", () => {
         output: 3_800,
         reported: { input: 2, output: 2, cacheRead: 1, cacheWrite: 1 },
       },
+    ]);
+    // Each call keeps its own counts and measured list, and no third call appears.
+    const { calls } = db.prepare("SELECT request_calls AS calls FROM usage_events").get() as {
+      calls: string;
+    };
+    expect(JSON.parse(calls)).toEqual([
+      {
+        input: 90_000,
+        output: 3_000,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cost: 0.102,
+        costSource: null,
+        measured: "input,output,cacheRead,cacheWrite",
+      },
+      {
+        input: 12_000,
+        output: 800,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cost: 0.0152,
+        costSource: null,
+        measured: "input,output",
+      },
+    ]);
+  });
+
+  it("keeps requests Settings never had a record for out of every accounting read, for Observe alone", () => {
+    const db = openInMemoryDatabase();
+    const store = new UsageStore(db);
+    const at = new Date(2026, 10, 29, 18, 0).getTime();
+    const turn = { input: 1_000, output: 10, request: { kind: "turn" as const } };
+    store.record({ taskId: "long-task", at: at - 60_000, usage: turn });
+    expect(store.requestsOf("long-task", 1)?.kinds.map(({ kind }) => kind)).toEqual(["turn"]);
+    // A summary whose priced history call went through before its prefix call failed.
+    const written = store.record({
+      taskId: "long-task",
+      model: { provider: "openai-codex", id: "gpt-5.5" },
+      at,
+      usage: {
+        observeOnly: true,
+        requests: [
+          {
+            input: 90_000,
+            output: 3_000,
+            cost: 0.102,
+            costSource: "listed-prices",
+            measured: ["input", "output"],
+          },
+        ],
+        request: { kind: "summary" },
+      },
+    });
+    expect(written).toEqual([]);
+    expect(db.prepare("SELECT COUNT(*) AS rows FROM usage_events").get()).toEqual({ rows: 1 });
+    expect(store.byTask("long-task")[0]).toMatchObject({ records: 1, input: 1_000 });
+    expect(new CostLimitStore(db).familySpend("long-task")).toEqual({ usd: 0, unpriced: 1 });
+    // The task's record count is unchanged, yet Observe's answer includes the new request.
+    expect(store.requestsOf("long-task", 1)?.kinds).toMatchObject([
+      { kind: "summary", records: 1, input: 90_000, output: 3_000, cost: 0.102 },
+      { kind: "turn", records: 1, input: 1_000 },
     ]);
   });
 });

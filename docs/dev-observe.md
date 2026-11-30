@@ -163,6 +163,7 @@ Sticky header:
   With no readable transcript, only a single recorded model can supply a fallback session label; mixed ledger models never choose one by timestamp.
   The published legacy `usage.turns` field remains a record count for older clients; new readers use the additive `records`, `reported`, `priced` and `models` facts.
 - What each Pi request was (`requests` on the detail, from `UsageStore.requestsOf`): requests and token sums by request kind, a summary Pi made in several calls counted once per call (`turn`, `summary`, `warm`, and `unmarked` for records whose request kind was not recorded), the re-reads after a pause grouped by the kind of message that woke the task, and the newest twenty re-reads with their clock, pause and wake (`docs/usage.md`, "What a request was").
+  Its marked lines count requests, not records, since one record can hold several; the unmarked line counts records.
   Each line counts a token category only from records whose provider measured it (`measured_counts`, else the record's own count), so a count no provider measured reads Not available even where Settings' figure holds Pi's zero, and pricing names its priced records.
   Possible re-reads, judged against an assumed five-minute lifetime because the model lists none, are counted on their own line and marked possible among the newest.
   A re-read whose record names no wake reads "wake not recorded".

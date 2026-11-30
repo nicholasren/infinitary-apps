@@ -417,10 +417,10 @@ test("shows a session's requests by kind and its re-reads after a pause by what 
   await expect
     .poll(requests)
     .toContain(
-      "turn · 233.0k in · 9.0k out · 762.0k cache read (12/14 records) · Not available cache write · Estimated Not available (0/14 records priced) · 14 usage records",
+      "turn · 233.0k in · 9.0k out · 762.0k cache read (12/14 requests) · Not available cache write · Estimated Not available (0/14 requests priced) · 14 requests",
     );
   expect(requests()).toContain(
-    "summary · 96.0k in · 4.0k out · Not available cache read · Not available cache write · Estimated $0.2500 (1/1 records priced) · 1 usage record",
+    "summary · 96.0k in · 4.0k out · Not available cache read · Not available cache write · Estimated $0.2500 (1/1 requests priced) · 1 request",
   );
   expect(requests()).toContain("Requests by kind (unmarked: request kind not recorded):");
   expect(requests()).toContain(
@@ -428,7 +428,7 @@ test("shows a session's requests by kind and its re-reads after a pause by what 
   );
   expect(requests()).toContain("Re-reads after a pause: 2, by what woke the task:");
   expect(requests()).toContain(
-    "checks-finished · 82.0k in · 600 out · 0 cache read · Not available cache write · Estimated <$0.0001 (1/1 records priced)",
+    "checks-finished · 82.0k in · 600 out · 0 cache read · Not available cache write · Estimated <$0.0001 (1/1 requests priced)",
   );
   expect(requests()).toContain("wake not recorded · 26.0k in · 600 out · Not available cache read");
   expect(requests()).toContain("18:41:02 · after 14m · checks-finished · 82.0k in");

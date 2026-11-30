@@ -678,7 +678,7 @@ describe("what each Pi request was", () => {
     });
   });
 
-  it("records a request that went through with no usage at all as one turn, and no refused one", () => {
+  it("keeps a request that went through with no usage at all as a turn for Observe alone, and no refused one", () => {
     const calls: ObservedRequest[] = [];
     const { translate } = conversation({ requests: calls });
     const silent = { role: "assistant", timestamp: START, durationMs: 2_000, stopReason: "stop" };
@@ -686,7 +686,9 @@ describe("what each Pi request was", () => {
     translate({ type: "message_start", message: silent });
     translate({ type: "message_end", message: silent });
     const ended = translate({ type: "turn_end", message: silent, toolResults: [] });
+    // Settings had no record for it; Observe counts it.
     expect(ended.find((event) => event.type === "turn_end")?.usage).toEqual({
+      observeOnly: true,
       request: { kind: "turn" },
     });
     // A request refused before the provider counted anything stays unrecorded.

@@ -172,6 +172,7 @@ export const REVERSE_USAGE_REQUEST_FACTS = `
   ALTER TABLE usage_events DROP COLUMN woken_by;
   ALTER TABLE usage_events DROP COLUMN measured_counts;
   ALTER TABLE usage_events DROP COLUMN request_calls;
+  DROP TABLE usage_requests;
 `;
 /** Legacy usage reversal removes the later request columns and 83's reasoning count before 66's six columns. */
 export const REVERSE_MIGRATION_66 = `${REVERSE_USAGE_REQUEST_FACTS}

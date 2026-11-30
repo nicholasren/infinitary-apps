@@ -16,6 +16,7 @@ import { piSessionEvents } from "./piEvents";
 import { observeRequests } from "./requestObserver";
 import { holdingRecoverableAttempt, rewriteTimedOutTurn } from "./session";
 import type { ModelRuntime } from "./types";
+import { rememberReportedCounts, type UsageCount } from "./usagePresence";
 
 /**
  * The captain's ask: long crewmate sessions pay again to re-read their
@@ -439,6 +440,17 @@ describe("the requests a session's runtime sent", () => {
     const record = dropped.find((event) => event.type === "turn_end")?.usage;
     expect(record).toBeDefined();
     expect(record?.request).toBeUndefined();
+    // Observe counts none of the refusals' initialized zeros as measured.
+    const store = new UsageStore(openInMemoryDatabase());
+    for (const counts of [usage, record])
+      if (counts) store.record({ taskId: "refused", model, at: Date.now(), usage: counts });
+    expect(store.requestsOf("refused", 2)?.kinds).toMatchObject([
+      {
+        kind: "unmarked",
+        records: 2,
+        reported: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      },
+    ]);
   });
 
   describe("a summary Pi made in two calls", () => {
@@ -456,8 +468,13 @@ describe("the requests a session's runtime sent", () => {
         total: input / 1e6 + (output * 4) / 1e6,
       },
     });
-    const reply = (counts: AssistantMessage["usage"], stopReason: "stop" | "error") =>
-      ({
+    /** A reply whose provider reported `measured`, as the protocol reader would note it. */
+    const reply = (
+      counts: AssistantMessage["usage"],
+      stopReason: "stop" | "error",
+      measured?: UsageCount[],
+    ) => {
+      const message = {
         role: "assistant",
         content: [],
         api: model.api,
@@ -469,7 +486,10 @@ describe("the requests a session's runtime sent", () => {
         },
         stopReason,
         timestamp: Date.now(),
-      }) as AssistantMessage;
+      } as AssistantMessage;
+      if (measured) rememberReportedCounts(message, { present: new Set(measured) });
+      return message;
+    };
 
     type Call = { reply: AssistantMessage; warm?: "finished" | "running" };
 
@@ -538,6 +558,15 @@ describe("the requests a session's runtime sent", () => {
       const parts = db
         .prepare("SELECT cost_input AS input, cost_output AS output FROM usage_events ORDER BY id")
         .all();
+      const stored = (
+        db
+          .prepare(
+            "SELECT request_calls AS calls FROM usage_events WHERE request_calls IS NOT NULL",
+          )
+          .all() as {
+          calls: string;
+        }[]
+      ).flatMap((row) => JSON.parse(row.calls));
       const records = db.prepare("SELECT COUNT(*) AS records FROM usage_events").get() as {
         records: number;
       };
@@ -553,45 +582,66 @@ describe("the requests a session's runtime sent", () => {
       translate({ type: "message_start", message: next });
       const turn = translate({ type: "turn_end", message: next, toolResults: [] });
       const request = turn.find((event) => event.type === "turn_end")?.usage?.request;
-      return { rows, parts, calls: each, request };
+      return { rows, parts, stored, calls: each, request };
     }
 
     it("keeps Pi's combined result as the one record Settings counts, and each call for Observe", async () => {
-      const { rows, parts, calls } = await summarize(
+      const { rows, parts, stored, calls } = await summarize(
         [
-          { reply: reply(usage(90_000, 3_000), "stop") },
-          { reply: reply(usage(12_000, 800), "stop") },
+          { reply: reply(usage(90_000, 3_000), "stop", ["input", "output", "cacheRead"]) },
+          { reply: reply(usage(12_000, 800), "stop", ["input", "output"]) },
         ],
         false,
       );
       expect(rows).toEqual([{ input: 102_000, output: 3_800, kind: "summary" }]);
       // Pi's combined result at $1 and $4 per million: 102,000 in and 3,800 out.
       expect(parts).toEqual([{ input: 0.102, output: 0.0152 }]);
+      // Each call keeps its own counts and what its provider measured, and nothing else.
+      expect(stored).toMatchObject([
+        { input: 90_000, output: 3_000, measured: "input,output,cacheRead" },
+        { input: 12_000, output: 800, measured: "input,output" },
+      ]);
+      expect(stored).toHaveLength(2);
       expect(calls).toEqual([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
     });
 
-    it("keeps the first call when the second fails, and measures the next pause from its end", async () => {
-      const { rows, request } = await summarize(
+    it("keeps the first call for Observe alone when the second fails, and measures the next pause from its end", async () => {
+      const { rows, calls, request } = await summarize(
         [{ reply: reply(usage(90_000, 3_000), "stop") }, { reply: reply(usage(0, 0), "error") }],
         true,
       );
-      expect(rows).toEqual([{ input: 90_000, output: 3_000, kind: "summary" }]);
+      // Pi gave no combined result, so Settings, reporting and cost limits had no record.
+      expect(rows).toEqual([]);
+      expect(calls).toEqual([{ kind: "summary", records: 1, input: 90_000, output: 3_000 }]);
       // The turn before the summary ended 20 minutes earlier; the first call ended just now.
       const pauseMs = (request as { pauseMs?: number } | undefined)?.pauseMs;
       expect(pauseMs).toBeGreaterThanOrEqual(0);
       expect(pauseMs).toBeLessThan(MINUTE);
     });
 
-    it("records a summary call that went through with no counts as one row when the next call fails", async () => {
+    it("counts a failed call whose provider reported zero counts, never one it refused", async () => {
+      const { rows, calls } = await summarize(
+        [
+          { reply: reply(usage(90_000, 3_000), "stop") },
+          { reply: reply(usage(0, 0), "error", ["input", "output"]) },
+        ],
+        true,
+      );
+      expect(rows).toEqual([]);
+      expect(calls).toEqual([{ kind: "summary", records: 2, input: 90_000, output: 3_000 }]);
+    });
+
+    it("keeps a summary call that went through with no counts for Observe alone when the next call fails", async () => {
       const silent = {
         ...reply(usage(0, 0), "stop"),
         usage: undefined,
       } as unknown as AssistantMessage;
-      const { rows } = await summarize(
+      const { rows, calls } = await summarize(
         [{ reply: silent }, { reply: reply(usage(0, 0), "error") }],
         true,
       );
-      expect(rows).toEqual([{ input: null, output: null, kind: "summary" }]);
+      expect(rows).toEqual([]);
+      expect(calls).toEqual([{ kind: "summary", records: 1, input: 0, output: 0 }]);
     });
 
     it("leaves out a cache warm that finished between the summary's calls", async () => {
