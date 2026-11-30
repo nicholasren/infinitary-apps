@@ -1,4 +1,4 @@
-import { type AttachmentRef, attachmentRefSchema } from "@shared/attachments";
+import { type AttachmentRef, attachmentRefSchema, sentFilesOf } from "@shared/attachments";
 import { type LastTurn, type LastTurnReply, lastTurnReplySchema } from "@shared/lastTurn";
 import { THROUGH_THE_COMMAND, type Through } from "@shared/through";
 import {
@@ -8,6 +8,7 @@ import {
 } from "../orchestrator/answerDelivery";
 import type { MessageFile } from "../overflow";
 import type { AppDatabase } from "./db";
+import { askFiles } from "./sentFiles";
 import { prepared } from "./statements";
 
 /**
@@ -450,25 +451,42 @@ export class AskStore {
   lastTurn(): LastTurn | null {
     type Saved = Pick<
       Row,
-      "id" | "at" | "text" | "reply" | "delivery_facts" | "through" | "taken_back_at"
-    >;
+      | "id"
+      | "at"
+      | "text"
+      | "reply"
+      | "delivery_facts"
+      | "through"
+      | "taken_back_at"
+      | "images_json"
+    > & { typed: string | null };
     const [row, before] = this.db
       .prepare(
-        "SELECT id, at, text, reply, delivery_facts, through, taken_back_at FROM captain_asks WHERE at <= (SELECT MAX(at) FROM captain_asks) ORDER BY at DESC, rowid DESC LIMIT 2",
+        // A card reply's typed words live on the card line it wrote (`typed`).
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT a.id, a.at, a.text, a.reply, a.delivery_facts, a.through, a.taken_back_at, a.images_json,
+           COALESCE(a.captain_text, (SELECT m.captain_text FROM card_messages AS m
+             WHERE m.id = a.typed_line AND m.card_id = a.typed_card_id AND m.who = 'captain')) AS typed
+         FROM captain_asks AS a WHERE a.at <= (SELECT MAX(at) FROM captain_asks) ORDER BY a.at DESC, a.rowid DESC LIMIT 2`,
       )
       .all() as Saved[];
     if (!row) return null;
-    const round = (saved: Saved) => ({
-      askId: saved.id,
-      sentAt: saved.at,
-      ...(typeof saved.taken_back_at === "number" ? { takenBack: true as const } : {}),
-      you: askReceipt({
-        text: saved.text,
-        deliveryFacts: parseDeliveryFacts(saved.delivery_facts),
-      }),
-      reply: replyOf(saved.reply),
-      ...(saved.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),
-    });
+    const round = (saved: Saved) => {
+      const deliveryFacts = parseDeliveryFacts(saved.delivery_facts);
+      // A text file's preview stays the Firstmate's: the line shows his own
+      // words, when they are known, and names the file beside them.
+      const words = deliveryFacts.receipt ?? saved.typed ?? undefined;
+      const files = words === undefined ? undefined : sentFilesOf(askFiles(saved.images_json));
+      return {
+        askId: saved.id,
+        sentAt: saved.at,
+        ...(typeof saved.taken_back_at === "number" ? { takenBack: true as const } : {}),
+        you: askReceipt({ text: saved.text, deliveryFacts }),
+        ...(files && words !== undefined ? { files, words } : {}),
+        reply: replyOf(saved.reply),
+        ...(saved.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),
+      };
+    };
     return { ...round(row), previous: before ? round(before) : null };
   }
 

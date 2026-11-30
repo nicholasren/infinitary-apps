@@ -38,6 +38,8 @@ describe("clearing the answers interim lines kept", () => {
     older.exec("ALTER TABLE card_messages ADD COLUMN captain_text TEXT");
     // The kept copies of a line's pictures, read by today's thread reader.
     older.exec("ALTER TABLE card_messages ADD COLUMN attachments_json TEXT");
+    // The names and sizes of a line's sent text files, read the same way.
+    older.exec("ALTER TABLE card_messages ADD COLUMN files_json TEXT");
     // Fixture writes use today's card service, which looks up task origins by
     // index even on this database opened before the current schema is installed.
     older.exec(

@@ -259,3 +259,46 @@ export function sentPicturesOf(
     pictures: refs.map(({ id, name, mimeType, bytes }) => ({ id, name, mimeType, bytes })),
   };
 }
+
+/**
+ * One text file the captain sent with a line, pasted or dropped (docs/composer.md,
+ * "Files you sent"), as a view reads it: its name and size, never where its copy
+ * lives or the preview the first mate read of it.
+ */
+export const sentFileSchema = z.object({
+  name: z.string().max(120),
+  bytes: z.number().int().nonnegative(),
+  /** Text pasted into the message box with no file name, which a view calls pasted text. */
+  pasted: z.literal(true).optional(),
+});
+export type SentFile = z.infer<typeof sentFileSchema>;
+
+/** The text files one line sent, in order. */
+export const sentFilesSchema = z.array(sentFileSchema).min(1);
+
+/**
+ * What a captain's card line carries beside `sent`: the text files it sent,
+ * pasted or dropped, by name and size, and, on a line that sent pictures or
+ * files, his own words alone, which a view that draws `sent` and `files`
+ * shows in place of the line's `text`; `text` keeps what the author read,
+ * the picture line and each file's preview included.
+ */
+export const sentLineFields = {
+  files: sentFilesSchema.optional(),
+  words: z.string().optional(),
+};
+
+/** The name a pasted text's kept copy takes when it came with none (`withPastedFiles`). */
+export const PASTED_TEXT_NAME = "pasted-text.txt";
+
+/** The view of a line's text files, or undefined when it sent none. */
+export function sentFilesOf(
+  files: readonly { name: string; bytes: number }[] | undefined,
+): SentFile[] | undefined {
+  if (!files?.length) return undefined;
+  return files.map(({ name, bytes }) => ({
+    name,
+    bytes,
+    ...(name === PASTED_TEXT_NAME ? { pasted: true as const } : {}),
+  }));
+}

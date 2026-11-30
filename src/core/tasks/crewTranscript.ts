@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { sentPicturesOf } from "@shared/attachments";
+import { sentFilesOf, sentPicturesOf } from "@shared/attachments";
 import {
   CREW_CALL_TEXT_MAX,
   CREW_DIFF_LINES_MAX,
@@ -22,6 +22,7 @@ import { planItemStateSchema } from "@shared/taskPlan";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { runsTaskCommand, taskCommandShown } from "../axi/names";
 import { redactObserveText } from "../observe/redact";
+import { steerFiles } from "../storage/sentFiles";
 import { steerPictures } from "../storage/sentPictureRead";
 import {
   CLIENT_INTERRUPT_NOTICE,
@@ -393,17 +394,22 @@ function steerLine(
     from === "captain"
       ? sentPicturesOf({ kind: "steer", id: steer.id }, steerPictures(steer))
       : undefined;
+  // A line that sent files shows the captain's words and a row for each,
+  // never their previews; one whose words cannot be found shows its whole text.
+  const typed = from === "captain" && steerFiles(steer).length ? spanWords(steer) : undefined;
+  const files = typed !== undefined ? sentFilesOf(steerFiles(steer)) : undefined;
   return {
     kind: "sent",
     id,
     at,
     from,
-    text: bounded(redactObserveText(captainWords(steer) ?? steer.text)),
+    text: bounded(redactObserveText(typed ?? captainWords(steer) ?? steer.text)),
     queued,
     ...(from === "captain"
       ? { via: via === "crewmate-tab" ? "crewmate-tab" : via === "thread" ? "thread" : "other" }
       : {}),
     ...(sent ? { sent } : {}),
+    ...(files ? { files } : {}),
   };
 }
 
@@ -421,11 +427,15 @@ function senderOf(event: TaskEvent): CrewSender {
 
 /** The captain's own words in a steer that carries them (`SteerEventData.words`). */
 function captainWords(steer: TaskEvent): string | undefined {
+  return spanWords(steer) || undefined;
+}
+
+/** The words `SteerEventData.words` spans, empty when he typed none; undefined without a span that fits. */
+function spanWords(steer: TaskEvent): string | undefined {
   const span = steer.data?.words as { from?: unknown; to?: unknown } | undefined;
   if (!span || typeof span.from !== "number" || typeof span.to !== "number") return undefined;
   if (span.from > span.to || span.to > steer.text.length) return undefined;
-  const words = steer.text.slice(span.from, span.to).trim();
-  return words || undefined;
+  return steer.text.slice(span.from, span.to).trim();
 }
 
 /** A line placed among the others by its time, after every line at or before it. */

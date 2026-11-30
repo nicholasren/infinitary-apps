@@ -6,6 +6,7 @@ import {
   addCardContributions,
   addCardFiles,
   addCardLiveReads,
+  addCardMessageFiles,
   addCardMessagePictures,
   clearInterimAnswers,
   migrateCardEffects,
@@ -1597,6 +1598,10 @@ export const MIGRATIONS: readonly Migration[] = [
   // is the only writer; no published view reads it. Dropping the column
   // reverses it.
   addCardMessagePictures,
+  // Files you sent: a card line's text files, and older first mate replies
+  // linked from their message (`addCardMessageFiles`). `CardStore` is the
+  // only writer; no published view reads it. Dropping the column reverses it.
+  addCardMessageFiles,
 ];
 
 /**

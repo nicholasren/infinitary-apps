@@ -78,6 +78,7 @@ import {
   legacyCardSnapshot,
   lookFor,
   pastCardFor,
+  SENT_FILES,
   SENT_PICTURES,
   threadAnswerFor,
 } from "./cardCompatibility";
@@ -774,6 +775,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         answeredByCrewmate: listsChange(hello.changes, CARD_ANSWERED_BY_CREWMATE),
         // An older desktop reads a thread line strictly; a phone gets the pictures once it lists them.
         sent: listsChange(hello.changes, SENT_PICTURES),
+        sentFiles: listsChange(hello.changes, SENT_FILES),
       };
       client.sharedCards =
         hello.system === "ios" || readsSharedCards(hello.protocolVersion, hello.changes);

@@ -256,3 +256,45 @@ export function addCardMessagePictures(db: AppDatabase): void {
     if (refs.length) link.run(JSON.stringify(refs), row.typed_line, row.typed_card_id);
   }
 }
+
+/**
+ * Files you sent (docs/composer.md, "Files you sent"): a line typed under a
+ * card keeps its text files' names, sizes and copies, so its thread draws a
+ * row for each in place of the preview its author read. An older line typed
+ * under the first mate's own card takes them from the message that names it,
+ * as its pictures do; an older reply to a crewmate keeps none.
+ */
+export function addCardMessageFiles(db: AppDatabase): void {
+  addColumn(db, "card_messages", "files_json", "TEXT");
+  const rows = db
+    .prepare(
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT typed_card_id, typed_line, images_json FROM captain_asks
+        WHERE typed_card_id IS NOT NULL AND typed_line IS NOT NULL AND images_json IS NOT NULL`,
+    )
+    .all() as { typed_card_id: string; typed_line: number; images_json: string }[];
+  const link = db.prepare(
+    // i18n-exempt: SQL, never shown to a person
+    `UPDATE card_messages SET files_json = ?
+      WHERE id = ? AND card_id = ? AND who = 'captain' AND files_json IS NULL`,
+  );
+  for (const row of rows) {
+    const files = keptFiles(row.images_json);
+    if (files.length) link.run(JSON.stringify(files), row.typed_line, row.typed_card_id);
+  }
+}
+
+/** The text-file entries of a message's kept list, as it saved them. */
+function keptFiles(json: string): unknown[] {
+  try {
+    const list: unknown = JSON.parse(json);
+    return Array.isArray(list)
+      ? list.filter(
+          (entry) =>
+            !!entry && typeof entry === "object" && (entry as { kind?: unknown }).kind === "text",
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}

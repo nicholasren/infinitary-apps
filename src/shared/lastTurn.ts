@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sentFilesSchema } from "./attachments";
 import { throughSchema } from "./through";
 
 /**
@@ -47,6 +48,16 @@ export type LastTurnReply = z.infer<typeof lastTurnReplySchema>;
 export const lastRoundSchema = z.object({
   /** The captain's words; empty for a message that was only pictures. */
   you: z.string(),
+  /**
+   * The text files the message sent, by name and size (docs/composer.md,
+   * "Files you sent"), with `words`. Absent from an older core.
+   */
+  files: sentFilesSchema.optional(),
+  /**
+   * With `files`: what the captain typed, without the previews `you` holds
+   * for the Firstmate's reading. A view shows these words and the files.
+   */
+  words: z.string().optional(),
   /** The Firstmate's reply line, or null while none has been given. */
   reply: lastTurnReplySchema.nullable(),
   /** The message came from the captain's own command, `infinitary-axi`, not the window. */

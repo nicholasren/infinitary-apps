@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { AttachmentRef } from "@shared/attachments";
+import { type AttachmentRef, sentFilesOf } from "@shared/attachments";
 import type { CardNote } from "@shared/cardNotes";
 import type { TurnImage } from "@shared/cards";
 import type { AskedResponsePolicy, ResponsePolicy } from "@shared/crewResponses";
 import type { CrewSendResult } from "@shared/crewTranscript";
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
 import { keepImages } from "../attachments";
-import { capWithOverflow } from "../overflow";
+import { capWithOverflow, type MessageFile } from "../overflow";
 import { NotOpenThere } from "../placed/crewMachines";
 import type { SecretAskEnded } from "../secrets/asks";
 import type { SecretBringEnded } from "../secrets/bring";
@@ -178,6 +178,13 @@ export class CrewSteer {
       images?: TurnImage[];
       /** The message's own copies of `images`, kept when it was accepted. */
       attachments?: AttachmentRef[];
+      /** The text files the captain sent with it, pasted or dropped. */
+      files?: readonly MessageFile[];
+      /**
+       * How long the captain's own words are at the start of a reply's words,
+       * which go on into his files' previews; the record's span ends there.
+       */
+      typedLength?: number;
       /** First mate tool messages expect answers; host/captain steers do not. */
       response?: AskedResponsePolicy;
       /**
@@ -219,6 +226,8 @@ export class CrewSteer {
       cardId: source.cardId ?? null,
       ...(source.panel ? { panel: source.panel } : {}),
       ...(source.captainWords ? { captainWords: true } : {}),
+      ...(source.files?.length ? { files: sentFilesOf(source.files) } : {}),
+      ...(source.typedLength !== undefined ? { typedLength: source.typedLength } : {}),
     };
     return this.steerInternal(
       taskId,
@@ -453,7 +462,12 @@ export class CrewSteer {
   ): Promise<SteerDelivery> {
     let message = renderWake(body);
     // A reply the captain typed under a card: the record reads the captain's words in the message.
-    const words = replyWordsSpan(body);
+    const span = replyWordsSpan(body);
+    // Past the captain's own words come his files' previews, which are the app's words.
+    const words =
+      span && given.typedLength !== undefined
+        ? { from: span.from, to: Math.min(span.to, span.from + given.typedLength) }
+        : span;
     const captainText =
       given.actor === "captain" &&
       typeof body !== "string" &&
@@ -726,6 +740,7 @@ export class CrewSteer {
         ...(source.words ? { words: source.words } : {}),
         ...(source.captainText !== undefined ? { captainText: source.captainText } : {}),
         ...(source.pictures?.length ? { pictures: [...source.pictures] } : {}),
+        ...(source.files?.length ? { files: [...source.files] } : {}),
       });
     } catch (caught) {
       console.warn("[crew] steer capture failed:", caught);

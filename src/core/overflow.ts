@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { safeDisplayName } from "@shared/attachments";
+import { PASTED_TEXT_NAME, safeDisplayName } from "@shared/attachments";
 import { cutText, cutTextEnd } from "@shared/textCut";
 
 /**
@@ -126,7 +126,7 @@ export function withPastedFiles(
         onFile: (path) =>
           kept?.push({
             kind: "text",
-            name: name || "pasted-text.txt",
+            name: name || PASTED_TEXT_NAME,
             path,
             bytes: Buffer.byteLength(file.text),
             sha256: createHash("sha256").update(file.text).digest("hex"),

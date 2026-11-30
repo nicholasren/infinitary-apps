@@ -662,6 +662,7 @@ export class TaskTurns {
         ...(input.actor === "captain" && input.pictures?.length
           ? { pictures: input.pictures }
           : {}),
+        ...(input.actor === "captain" && input.files?.length ? { files: input.files } : {}),
       };
       return this.writer.addEvent({
         taskId: id,

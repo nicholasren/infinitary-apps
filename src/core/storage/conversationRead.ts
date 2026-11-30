@@ -1,4 +1,4 @@
-import { sentPicturesOf } from "@shared/attachments";
+import { type SentFile, sentFilesOf, sentPicturesOf } from "@shared/attachments";
 import { cardActionSchema, cardAuthorSchema, cardPresentation } from "@shared/cards";
 import {
   CONVERSATION_PAGE_DEFAULT,
@@ -16,6 +16,7 @@ import { parseDeliveryFacts } from "../orchestrator/answerDelivery";
 import { askReceipt, replyOf } from "./askStore";
 import { attachmentsOf } from "./cardThreadRows";
 import type { AppDatabase } from "./db";
+import { askFiles, lineFiles } from "./sentFiles";
 import { askPictures, choicePictures } from "./sentPictureRead";
 import { prepared } from "./statements";
 
@@ -48,7 +49,7 @@ const BEFORE = "at <= ? AND (at < ? OR key < ?)";
 
 // i18n-exempt: SQL, never shown to a person
 const ASKS = `SELECT * FROM (
-  SELECT 'a:' || printf('%019d', rowid) AS key, rowid AS seq, id AS ask_id, at, text, images_json, reply, delivery_facts, through, typed_card_id, typed_line,
+  SELECT 'a:' || printf('%019d', rowid) AS key, rowid AS seq, id AS ask_id, at, text, images_json, reply, delivery_facts, through, typed_card_id, typed_line, captain_text,
     taken_back_at, (SELECT o.text FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced
   FROM captain_asks AS q) WHERE ${BEFORE} ORDER BY at DESC, seq DESC LIMIT ?`;
 
@@ -60,10 +61,15 @@ const ACTIONS = `SELECT * FROM (
 
 // i18n-exempt: SQL, never shown to a person
 const LINES = `SELECT * FROM (
-  SELECT 'm:' || printf('%019d', m.id) AS key, m.id AS line, m.at AS at, m.card_id, m.text, m.attachments_json FROM card_messages AS m
+  SELECT 'm:' || printf('%019d', m.id) AS key, m.id AS line, m.at AS at, m.card_id, m.text, m.attachments_json,
+    m.captain_text, m.files_json FROM card_messages AS m
   WHERE m.who = 'captain' AND NOT EXISTS (
     SELECT 1 FROM captain_asks AS a WHERE a.typed_card_id = m.card_id AND a.typed_line = m.id))
   WHERE ${BEFORE} ORDER BY at DESC, line DESC LIMIT ?`;
+
+// i18n-exempt: SQL, never shown to a person
+const TYPED =
+  "SELECT captain_text FROM card_messages WHERE id = ? AND card_id = ? AND who = 'captain'";
 
 // i18n-exempt: SQL, never shown to a person
 const CARD = `SELECT c.id, c.title, c.author, c.actions_json, c.task_id, t.key AS task_key
@@ -92,6 +98,7 @@ type AskRow = Keyed & {
   through: string | null;
   typed_card_id: string | null;
   typed_line: number | null;
+  captain_text: string | null;
   taken_back_at: number | null;
   /** The words of the message this one replaced, when it did. */
   replaced: string | null;
@@ -102,6 +109,8 @@ type LineRow = Keyed & {
   card_id: string;
   text: string;
   attachments_json: string | null;
+  captain_text: string | null;
+  files_json: string | null;
 };
 type CardRow = {
   id: string;
@@ -186,6 +195,12 @@ function roundOf(
     });
     const reply = replyOf(row.reply);
     const sent = sentPicturesOf({ kind: "ask", id: row.ask_id }, askPictures(row.images_json));
+    const files = askFiles(row.images_json).length
+      ? withFiles(
+          askReceiptWords(row) ?? typedUnder(db, row.typed_card_id, row.typed_line),
+          askFiles(row.images_json),
+        )
+      : {};
     const card = row.typed_card_id ? cardOf(row.typed_card_id) : null;
     if (card && row.typed_card_id && row.typed_line !== null) {
       return {
@@ -197,6 +212,7 @@ function roundOf(
         answer: answerOf(db, row.typed_card_id, row.typed_line),
         reply,
         ...(sent ? { sent } : {}),
+        ...files,
       };
     }
     return {
@@ -209,6 +225,7 @@ function roundOf(
       ...(row.taken_back_at !== null ? { takenBack: true as const } : {}),
       ...(row.replaced !== null ? { replaces: row.replaced } : {}),
       ...(sent ? { sent } : {}),
+      ...files,
     };
   }
   const card = cardOf(item.row.card_id);
@@ -216,6 +233,7 @@ function roundOf(
   if (item.source === "line") {
     const row = item.row;
     const sent = sentPicturesOf({ kind: "card-message", id: row.line }, attachmentsOf(row));
+    const files = withFiles(row.captain_text ?? undefined, lineFiles(row.files_json));
     return {
       id,
       at,
@@ -224,6 +242,9 @@ function roundOf(
       you: row.text,
       answer: answerOf(db, row.card_id, row.line),
       ...(sent ? { sent } : {}),
+      // A line that sent pictures shows his words without the app's picture line.
+      ...(sent && row.captain_text !== null && !files.words ? { words: row.captain_text } : {}),
+      ...files,
     };
   }
   const label = labelOf(item.row.payload_json);
@@ -233,6 +254,34 @@ function roundOf(
     choicePictures(item.row.payload_json),
   );
   return { id, at, kind: "choice", card, label, ...(sent ? { sent } : {}) };
+}
+
+/**
+ * A round's files beside the captain's own words, which a view shows in
+ * their place; without his words the round keeps its text and draws no row.
+ */
+function withFiles(
+  words: string | undefined,
+  files: readonly SentFile[],
+): { files?: SentFile[]; words?: string } {
+  const shown = sentFilesOf(files);
+  return words !== undefined && shown ? { files: shown, words } : {};
+}
+
+/** A message's own words: the receipt a card reply kept, or what he typed in the message box. */
+function askReceiptWords(row: AskRow): string | undefined {
+  return parseDeliveryFacts(row.delivery_facts).receipt ?? row.captain_text ?? undefined;
+}
+
+/** What the captain typed on the card line a message names. */
+function typedUnder(
+  db: AppDatabase,
+  cardId: string | null,
+  line: number | null,
+): string | undefined {
+  if (cardId === null || line === null) return undefined;
+  const row = prepared(db, TYPED).get(line, cardId) as { captain_text: string | null } | undefined;
+  return row?.captain_text ?? undefined;
 }
 
 /** The button's words, from an action the card declared. */

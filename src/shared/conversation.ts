@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sentPicturesSchema } from "./attachments.ts";
+import { type SentFile, sentFilesSchema, sentPicturesSchema } from "./attachments.ts";
 import { type LastRound, type LastTurn, lastTurnReplySchema } from "./lastTurn";
 import { throughSchema } from "./through";
 
@@ -43,6 +43,18 @@ const roundBase = {
   at: z.number(),
 };
 
+/** What a round the captain typed carries of the files it sent (docs/composer.md, "Files you sent"). */
+const sentFilesFields = {
+  /** The text files it sent, pasted or dropped, by name and size. */
+  files: sentFilesSchema.optional(),
+  /**
+   * His own words alone, when `you` also holds what the app added about what
+   * rode along, such as each file's preview: a view that draws `files` and
+   * `sent` shows these in place of `you`.
+   */
+  words: z.string().optional(),
+};
+
 export const conversationRoundSchema = z.discriminatedUnion("kind", [
   // A message to the first mate in the main message box.
   z.object({
@@ -59,6 +71,7 @@ export const conversationRoundSchema = z.discriminatedUnion("kind", [
     replaces: z.string().optional(),
     /** The pictures the message sent, each read with `inf:pictures:sent`. */
     sent: sentPicturesSchema.optional(),
+    ...sentFilesFields,
   }),
   // A press of one of a card's own buttons.
   z.object({
@@ -84,6 +97,7 @@ export const conversationRoundSchema = z.discriminatedUnion("kind", [
     reply: lastTurnReplySchema.nullable().optional(),
     /** The pictures the line sent. */
     sent: sentPicturesSchema.optional(),
+    ...sentFilesFields,
   }),
 ]);
 export type ConversationRound = z.infer<typeof conversationRoundSchema>;
@@ -135,7 +149,7 @@ export type StripRound = {
 } & (
   | { kind: "message"; round: LastRound }
   | { kind: "choice"; label: string }
-  | { kind: "reply"; you: string }
+  | { kind: "reply"; you: string; files?: SentFile[] }
 );
 
 /** The conversation's newest page as the strip keeps it, with the message sequence it was read at. */
@@ -173,6 +187,8 @@ export function stripRounds(input: StripInput): StripRound[] {
     const round: LastRound = {
       you: said.you,
       reply: said.reply,
+      ...(said.files ? { files: said.files } : {}),
+      ...(said.words !== undefined ? { words: said.words } : {}),
       ...(said.through ? { through: said.through } : {}),
       ...(said.askId ? { askId: said.askId } : {}),
       ...(said.sentAt !== undefined ? { sentAt: said.sentAt } : {}),
@@ -204,7 +220,12 @@ export function stripRounds(input: StripInput): StripRound[] {
         round:
           read.kind === "choice"
             ? { ...base, kind: "choice", label: read.label }
-            : { ...base, kind: "reply", you: read.you },
+            : {
+                ...base,
+                kind: "reply",
+                you: read.words ?? read.you,
+                ...(read.files ? { files: read.files } : {}),
+              },
       });
     });
   timed.sort((a, b) => b.at - a.at || a.order - b.order);

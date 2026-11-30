@@ -1,4 +1,11 @@
-import { type AttachmentRef, attachmentRefSchema, sentPicturesOf } from "@shared/attachments";
+import {
+  type AttachmentRef,
+  attachmentRefSchema,
+  attachmentWords,
+  type SentPictures,
+  sentFilesOf,
+  sentPicturesOf,
+} from "@shared/attachments";
 import { replyWithSettings } from "@shared/cardAnswerLines";
 import { cardNotesSchema } from "@shared/cardNotes";
 import {
@@ -11,6 +18,7 @@ import {
 } from "@shared/cards";
 import { THROUGH_THE_COMMAND } from "@shared/through";
 import { z } from "zod";
+import { lineFiles } from "./sentFiles";
 
 /**
  * A thread row with the payload of the `message_ref` observation written
@@ -31,15 +39,57 @@ export type MessageRow = {
   clarification: number | null;
   through: string | null;
   attachments_json: string | null;
+  captain_text: string | null;
+  files_json: string | null;
 };
 
 export const MESSAGE_COLUMNS = `m.notes_json, m.id, m.card_id, m.who, m.text, m.at, m.revision_json,
   m.contributor_json, m.answers_message, m.clarification, m.through, m.attachments_json,
+  m.captain_text, m.files_json,
   (SELECT o.payload_json FROM card_observations o
     WHERE o.card_id = m.card_id AND o.kind = 'message_ref' AND o.message_id = m.id
     ORDER BY o.seq LIMIT 1) AS ref_json`;
 
 export function messageOf(row: MessageRow): CardMessage {
+  return withWords(storedMessageOf(row), row.captain_text ?? undefined, lineFiles(row.files_json));
+}
+
+/**
+ * A captain's line as a view that draws what rode along shows it
+ * (docs/card-threads.md, "Pictures and files you sent"): his own words in
+ * `words`, apart from the app's picture line and his files' previews, and
+ * each file by name and size. A line saved without his words alone keeps
+ * its files undrawn, so a file's preview is never shown beside its row.
+ */
+export function withWords(
+  message: CardMessage,
+  typed: string | undefined,
+  files: readonly { name: string; bytes: number }[] | undefined,
+): CardMessage {
+  if (message.who !== "captain") return message;
+  const shown = typed !== undefined ? sentFilesOf(files) : undefined;
+  if (!message.sent && !shown) return message;
+  const words = typed ?? withoutPictureLine(message.text, message.sent);
+  return {
+    ...message,
+    ...(words !== undefined ? { words } : {}),
+    ...(shown ? { files: shown } : {}),
+  };
+}
+
+/**
+ * An older line's words without the picture line the app wrote under them
+ * (`CardActions.reply`), only where the text ends with exactly that line for
+ * these pictures; anything else is left whole.
+ */
+function withoutPictureLine(text: string, sent: SentPictures | undefined): string | undefined {
+  if (!sent) return undefined;
+  const line = `[attached ${attachmentWords(sent.pictures)}]`;
+  if (text === line) return "";
+  return text.endsWith(`\n${line}`) ? text.slice(0, -line.length - 1) : undefined;
+}
+
+function storedMessageOf(row: MessageRow): CardMessage {
   const message: CardMessage = {
     id: row.id,
     cardId: row.card_id,

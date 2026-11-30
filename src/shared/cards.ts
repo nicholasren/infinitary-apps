@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { afterMergeShownListSchema } from "./afterMerge.ts";
-import { attachmentRefSchema, sentPicturesSchema } from "./attachments.ts";
+import { attachmentRefSchema, sentLineFields, sentPicturesSchema } from "./attachments.ts";
 import {
   cardEffectSchema,
   forgeSignInOnSchema,
@@ -1193,6 +1193,7 @@ export const cardMessageSchema = z.strictObject({
   through: throughSchema.optional(),
   /** On a captain's line: the pictures it sent, each read with `inf:pictures:sent`. */
   sent: sentPicturesSchema.optional(),
+  ...sentLineFields,
 });
 export type CardMessage = z.infer<typeof cardMessageSchema>;
 
