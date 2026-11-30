@@ -872,7 +872,8 @@ export class ReportIntake {
    * piece 1): a result that does not fit, or none where a shape stands, is
    * refused naming the first failing field, so the crewmate reports again.
    * A report that hands the turn to the captain or the first mate, or names
-   * a check-back on work still running (INF-2037), is taken without one. A
+   * a check-back, its own next look at work not done yet (INF-2037), is
+   * taken without one. A
    * task with no shape keeps whatever object it was given.
    */
   private checkResult(

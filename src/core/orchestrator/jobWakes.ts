@@ -34,8 +34,8 @@ export type JobFacts =
       waitingFor: string;
       /** How long ago the crewmate set it. */
       setMs: number;
-      /** How long until its time, when it still lies ahead. */
-      dueMs?: number;
+      /** How long until its time. */
+      dueMs: number;
     }
   | {
       /** A timed wait on an active task is over: its steer. */
@@ -120,7 +120,10 @@ export function jobBoundOnce(job: { jobId: string; startedAt: number }): string 
  * wait for `boundMs` from when it was set, as a sleep counts as a job, and no
  * longer. Past that the ladder climbs and one wake names it; its time steers
  * the crewmate unless a turn, such as the ladder's nudge, cleared it first.
- * With a job running, the job's own bound is the backstop.
+ * A due one is never past its bound: the ladder's reconcile runs before the
+ * gate sweep on each tick, and a nudge there would take the place of the one
+ * steer its time sends. With a job running, the job's own bound is the
+ * backstop.
  */
 export function checkBackPastBound(
   record: Pick<TaskRecord, "gate" | "delivery">,
@@ -134,7 +137,8 @@ export function checkBackPastBound(
     back !== undefined &&
     record.gate.until === back.until &&
     !running &&
-    now - back.at >= boundMs
+    now - back.at >= boundMs &&
+    back.until > now
   );
 }
 
@@ -158,7 +162,7 @@ export function checkBackBoundWake(
       task: { id: task.id, title: task.title },
       waitingFor: capWithOverflow(back.waitingFor, "check-back-bound-reason"),
       setMs: now - back.at,
-      ...(back.until > now ? { dueMs: back.until - now } : {}),
+      dueMs: back.until - now,
     },
     once: checkBackBoundOnce(task.id, back),
   };
@@ -255,7 +259,7 @@ export const JOB_WORDS: KindWords<JobFacts> = {
     `[fm-op] task ${facts.task.id} "${facts.task.title}" has had a background job running for ${Math.round((facts.runMs / 3_600_000) * 10) / 10} hours: "${facts.command}". It no longer counts as the task moving, so the idle ladder now watches the task; the job itself keeps running.`,
   // i18n-exempt: a wake served to the first mate, never shown to a person
   "check-back-bound": (facts) =>
-    `[fm-op] task ${facts.task.id} "${facts.task.title}" has waited ${Math.round((facts.setMs / 3_600_000) * 10) / 10} hours on its crewmate's own check-back, with nothing of its running: "${facts.waitingFor}", due ${facts.dueMs !== undefined ? `in ${formatDurationShort(facts.dueMs)}` : "now"}. It no longer counts as the task moving, so the idle ladder now watches the task.`,
+    `[fm-op] task ${facts.task.id} "${facts.task.title}" has waited ${Math.round((facts.setMs / 3_600_000) * 10) / 10} hours on its crewmate's own check-back, with nothing of its running: "${facts.waitingFor}", due in ${formatDurationShort(facts.dueMs)}. It no longer counts as the task moving, so the idle ladder now watches the task.`,
   "timed-wait-over": (facts) =>
     facts.event !== undefined
       ? `The event this task was waiting for came${facts.reason ? ` (${facts.reason})` : ""}:\n${facts.event}\nCarry on from where you stopped.`

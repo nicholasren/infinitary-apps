@@ -222,7 +222,7 @@ A row above it that wakes the first mate on its own, such as the gate's row 4, c
 A crewmate's own check-back owns its wait, with or without a job running (INF-7775 part B): a crewmate that waits for time to pass names it as `check_back` and the app's timer wakes it, so it keeps no background sleep, and no Claude client, alive only to be woken.
 With nothing running, the check-back counts as a timed wait (row 3) for `JOB_BOUND_MS` from when it was set, as a sleep counts as a job, and no longer (`checkBackPastBound`, `jobWakes.ts`); the sort and the ladder's witnesses read that one rule.
 Past the bound, one wake names the check-back to the first mate (`check-back-bound`, under `rule:job-bound`), once per check-back even across a restart, and the ladder climbs from its first rung; a turn that starts, such as the ladder's nudge, clears the check-back as any turn does.
-At its time the sweep ends it with one `timed-wait-over` steer that restarts the idle episode, as for a check-back on a running job.
+If it still stands at its time, the sweep ends it with one `timed-wait-over` steer that restarts the idle episode, as for a check-back on a running job; a due check-back is never past its bound, so the ladder's reconcile, which runs before the sweep on each tick, leaves it for that steer rather than nudging.
 The report tool's `check_back` words and the report's reply say the app wakes the crewmate then and that it starts no background sleep to wait, one rule for Pi and Claude crewmates.
 `claudeTimedWait.live.test.ts` (opt-in, `INFINITARY_CLAUDE_TIMED_WAIT_LIVE=1`) holds that a real Claude crewmate served those words waits by `check_back` with no sleep, lets its client go, and carries on at the app's wake with its conversation read from the cache.
 

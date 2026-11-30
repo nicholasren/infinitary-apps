@@ -39,6 +39,7 @@ import {
   IDLE_STEP_NUDGE_TEXT,
   idleNoteNudgeText,
 } from "./idleWakes";
+import { Ticker } from "./ticker";
 
 fakeCrewTimersEachTest();
 
@@ -425,7 +426,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     // Source: INF-7775's approved plan, part B: the crewmate's own
     // check-back "counts as moving for at most two hours, as a sleep does";
     // at its time "the gate sweep sends the one timed-wait-over steer".
-    it("INF-7775 B: a crewmate's own timer with nothing running is steered at its time, with no nudge before it", async () => {
+    it("INF-7775 B: a crewmate's own timer with nothing running reads as moving and tells it what it waited for", async () => {
       const h = await stopped();
       clock.now += 1;
       await h.supervisor.steer.steerCrewmate(
@@ -436,8 +437,9 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       const receipt = h.specs[0]?.onReport?.("The release is not out yet.", undefined, {
         checkBack: { minutes: 30, waitingFor: "the release to publish" },
       });
-      expect(receipt).toContain("the app wakes you in 30m");
-      expect(receipt).toContain("start no background sleep");
+      expect(receipt).toContain(
+        "When this turn ends, the app wakes you in 30m, unless a turn starts before then. Nothing needs to run meanwhile: start no background sleep to wait.",
+      );
       await endTurn(h.crewmate, h.taskId);
       const reportedAt = clock.now;
       expect(h.sorts.at(-1)?.rule).not.toBe("stopped");
@@ -447,25 +449,56 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
         until: reportedAt + minutes(30),
         reason: "the release to publish",
       });
-      const prompts = h.crewmate.promptCalls.length;
-      const ops = h.ops.length;
-      clock.now = reportedAt + minutes(29);
-      h.supervisor.watch.reconcileIdle(clock.now);
-      await h.supervisor.watch.sweepGates(clock.now);
-      await settle();
-      expect(h.crewmate.promptCalls).toHaveLength(prompts);
-      expect(h.tasks.get(h.taskId)?.gate?.kind).toBe("at-time");
-      clock.now = reportedAt + minutes(30);
-      await h.supervisor.watch.sweepGates(clock.now);
-      await settle();
-      expect(h.tasks.get(h.taskId)?.gate).toBeNull();
-      expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
-        expect.stringContaining(
-          "The time this task was waiting for has come (the release to publish). Carry on from where you stopped.",
-        ),
-      ]);
-      expect(h.ops).toHaveLength(ops);
     });
+
+    // Source: INF-7775's approved plan, part B: "at its time the gate sweep
+    // sends the one timed-wait-over steer", with the check-back counting as
+    // moving "for at most two hours" until then. The watchdog's own tick
+    // order runs the ladder's reconcile before the sweep, so a check-back
+    // due on the tick that also crosses its bound must still get its steer.
+    it.each([
+      { name: "half an hour, ticking each minute", wait: 30, ticks: [29, 30] },
+      { name: "exactly the two-hour bound", wait: 120, ticks: [119, 120] },
+      { name: "two and a half hours, its first tick late", wait: 150, ticks: [155] },
+    ])(
+      "INF-7775 B: a crewmate's own timer with nothing running is steered once at its time on the watchdog's tick ($name)",
+      async ({ wait, ticks }) => {
+        const h = await stopped();
+        clock.now += 1;
+        await h.supervisor.steer.steerCrewmate(h.taskId, "Look at the release again later.");
+        await settle();
+        h.specs[0]?.onReport?.("The release is not out yet.", undefined, {
+          checkBack: { minutes: wait, waitingFor: "the release to publish" },
+        });
+        await endTurn(h.crewmate, h.taskId);
+        const reportedAt = clock.now;
+        const ticker = new Ticker({
+          now: hostClock,
+          timers: { repeat: () => 0, cancel: () => {} },
+        });
+        h.supervisor.watch.startWatchdog(ticker);
+        const prompts = h.crewmate.promptCalls.length;
+        const ops = h.ops.length;
+        for (const at of ticks) {
+          clock.now = reportedAt + minutes(at);
+          ticker.tick();
+          await settle();
+          if (at < wait) {
+            expect(h.crewmate.promptCalls).toHaveLength(prompts);
+            expect(h.tasks.get(h.taskId)?.gate?.kind).toBe("at-time");
+          }
+        }
+        expect(h.tasks.get(h.taskId)?.gate).toBeNull();
+        expect(h.crewmate.promptCalls.slice(prompts)).toEqual([
+          expect.stringContaining(
+            "The time this task was waiting for has come (the release to publish). Carry on from where you stopped.",
+          ),
+        ]);
+        // The wait's end opened a new idle episode, and the first mate heard nothing.
+        expect(h.tasks.get(h.taskId)?.idleSince).toBeNull();
+        expect(h.ops).toHaveLength(ops);
+      },
+    );
 
     // Source: INF-7775's approved plan, part B: "past that it stops counting
     // and one wake names it, once, as rule:job-bound does".
