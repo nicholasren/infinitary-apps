@@ -37,8 +37,9 @@ struct PhoneSentPictureRow: View {
             }
         }
         .accessibilityIdentifier("sent-pictures")
-        // Read once the row is drawn, which a lazy list does only as it comes into view.
-        .task(id: sent) { await read() }
+        // Read once the row is drawn, which a lazy list does only as it comes into view, and again each time the
+        // computer comes back in reach, for a picture whose read failed while it was away.
+        .task(id: Reading(sent: sent, inReach: session?.contact == "in-reach")) { await read() }
         .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
             if let open, let session {
                 let ready = readyIndices
@@ -89,11 +90,13 @@ struct PhoneSentPictureRow: View {
             let read = await session?.sentPicture(sent, number: index + 1)
             if Task.isCancelled { return }
             // Only the computer's word that a copy is gone or changed draws it gone; a read that failed stays unread,
-            // read again the next time the row appears.
+            // read again the next time the row appears or the computer comes back in reach.
             guard let read else { continue }
             if let data = read.image, UIImage(data: data) != nil { shown[index] = data } else { gone.insert(index) }
         }
     }
+
+    private struct Reading: Equatable { let sent: PhoneSentPictures; let inReach: Bool }
 
     private var readyIndices: [Int] { sent.pictures.indices.filter { shown[$0] != nil } }
 

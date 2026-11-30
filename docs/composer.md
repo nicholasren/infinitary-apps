@@ -319,7 +319,7 @@ The core finds the record, checks the copy against its recorded digest, size and
 Every place the captain's words show draws the pictures under them the same way (`SentRows.tsx`): the conversation, a card's thread, a past card's carried choice and the Crewmate tab on the Mac, and the conversation, a card's thread and a past card on the phone (`PhoneSentRows.swift`).
 Each picture is a thumbnail about 60px tall at the small radius, read once its row comes into view; it is a button, so Tab reaches it, and Enter or a press opens it in the picture viewer titled "Pictures you sent", where the arrows page through the line's pictures and Esc closes it and returns to the thumbnail.
 A picture that finishes reading while the viewer is open joins its pages in the order sent, and the viewer stays on the picture it shows.
-A picture whose copy reads `gone` or `changed` draws a dashed tile with its name and "Its saved copy is gone", never an error; a read that failed leaves the thumbnail unread, read again the next time its row comes into view.
+A picture whose copy reads `gone` or `changed` draws a dashed tile with its name and "Its saved copy is gone", never an error; a read that failed leaves the thumbnail unread, read again the next time its row comes into view, and on the phone also when the computer comes back in reach.
 The Mac keeps the pictures it has read for the window's life, up to about 48 MB, dropping the least recently shown first.
 The line's own words show without the line the record keeps to name its pictures (`[attached 2 pictures]`), and a line that sent only pictures shows "A picture" where one line has room.
 A past card whose home kept no link to its pictures (`carried.sent` absent) names them as before.
