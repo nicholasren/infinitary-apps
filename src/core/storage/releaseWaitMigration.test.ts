@@ -18,7 +18,7 @@ import type { TaskDelivery } from "./taskRecords";
  * check with the in_place facts its filing wrote and a card it showed, a
  * merged task's recorded first release, and a release watch that already
  * delivered its release. The review of this step (INF-7806) asked that the
- * delivered watch stay quiet, a pending one stay due, and the dropped
+ * delivered watch stay quiet, a pending one or one that delivered for the task it named before an edit stay due, and the dropped
  * check's cards come down.
  */
 describe("moving release waits to tags (INF-7716 Part 3)", () => {
@@ -86,22 +86,28 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     rule("rule-release", "task_released");
     rule("rule-closed", "task_closed");
     rule("rule-delivered", "task_released");
+    rule("rule-retargeted", "task_released");
+    const fired = (scheduleId: string, task: string): void => {
+      schedules.recordFire(
+        {
+          scheduleId,
+          revision: 1,
+          plannedAt: 2_000,
+          firedAt: 2_000,
+          catchUp: false,
+          missed: 0,
+          prompt: "Tell the issue the fix shipped.",
+          events: [{ id: `released:${task}:${firstRelease.version}`, summary: "Fix released" }],
+        },
+        { nextFire: 2_000, state: "enabled" },
+        2_000,
+        () => null,
+      );
+    };
     // The old build delivered this watch's release and left it enabled.
-    schedules.recordFire(
-      {
-        scheduleId: "rule-delivered",
-        revision: 1,
-        plannedAt: 2_000,
-        firedAt: 2_000,
-        catchUp: false,
-        missed: 0,
-        prompt: "Tell the issue the fix shipped.",
-        events: [{ id: `released:fix:${firstRelease.version}`, summary: "Fix released" }],
-      },
-      { nextFire: 2_000, state: "enabled" },
-      2_000,
-      () => null,
-    );
+    fired("rule-delivered", "fix");
+    // This one delivered for an earlier task, then was edited to name the fix (INF-7806).
+    fired("rule-retargeted", "earlier-fix");
     const cards = new CardStore(older);
     for (const [id, taskId] of [
       ["check-answer", "check"],
@@ -150,6 +156,7 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     });
     expect(after.get("rule-release")?.state).toBe("enabled");
     expect(after.get("rule-delivered")?.state).toBe("completed");
+    expect(after.get("rule-retargeted")?.state).toBe("enabled");
     expect(after.runs("rule-delivered", 10)).toHaveLength(1);
     expect(after.get("rule-closed")?.spec).toEqual({
       kind: "event",
@@ -183,6 +190,7 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       "rule:hold-release",
       "rule:rule-delivered",
       "rule:rule-release",
+      "rule:rule-retargeted",
     ]);
     expect(backfill.find((row) => row.row_id === "tell-item")?.saved).toBe(before.tell);
     expect(backfill.find((row) => row.row_id === "check")?.saved).toBe(before.check);

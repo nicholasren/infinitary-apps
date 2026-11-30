@@ -17,12 +17,11 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed, inheritedOverride } from "../tasks/alreadyAllowed";
-import { firstTag } from "../tasks/firstTag";
 import { sha256OfFile } from "../tasks/handoverFiles";
 import { TaskGraph } from "../tasks/taskGraph";
 import type { TaskService } from "../tasks/taskService";
 import { checkedOutRefFor } from "../workspace/workspaceService";
-import { linkedIssuesSection } from "./buildRows";
+import { folderTagReader, linkedIssuesSection } from "./buildRows";
 import type { CardService } from "./cardService";
 import { otherCheckedOutBranch } from "./checkedOutHead";
 import { type CrewmateProcedureFacts, crewmateProcedureFor } from "./crewSession";
@@ -285,7 +284,7 @@ export class CrewBrief {
       const linked = await linkedIssuesSection(
         this.options.tasks,
         record,
-        folder ? (commit) => firstTag(folder, commit) : undefined,
+        folder ? folderTagReader(folder) : undefined,
       );
       if (linked) sections.push([linked]);
     }

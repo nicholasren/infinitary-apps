@@ -228,8 +228,13 @@ describe("a reader's linked-issue section", () => {
   it("groups the project's linked tasks by issue with how each closed, its merge commit and first tag, and nothing else", async () => {
     const f = fixture();
     const mergedSha = "8b1d4e7a2c5f9e0b3d6a1c4f7e2b5d8a0c3f6e9b";
-    // The project's tags, as `firstTag` reads them: the merge sits in this one.
-    const tagOf = async (commit: string) => (commit === mergedSha ? "v0.8.10-alpha.3" : null);
+    const untaggedSha = "3c6f9e2b5d8a1c4f7e0b3d6a9c2f5e8b1d4a7c0f";
+    // The project folder's tags, as `firstTag` reads them: the first merge sits in one, the second in none.
+    const reads: string[] = [];
+    const tagOf = async (commit: string) => {
+      reads.push(commit);
+      return commit === mergedSha ? "v0.8.10-alpha.3" : null;
+    };
     const linked = (id: string, number: number, kind: WorkShape["kind"], createdAt: number) =>
       seedTask(f.tasks, {
         id,
@@ -248,6 +253,13 @@ describe("a reader's linked-issue section", () => {
     linked("fix-7", 7, "implement", 20);
     f.tasks.close("fix-7", { status: "done", reason: "merged", actor: "captain" });
     seedDelivery(f.tasks, "fix-7", { mergedSha });
+    // A second change merged in one commit with the fix (INF-7806: one read per commit).
+    linked("docs-7", 7, "implement", 18);
+    f.tasks.close("docs-7", { status: "done", reason: "merged", actor: "captain" });
+    seedDelivery(f.tasks, "docs-7", { mergedSha });
+    linked("fix-11", 11, "implement", 25);
+    f.tasks.close("fix-11", { status: "done", reason: "merged", actor: "captain" });
+    seedDelivery(f.tasks, "fix-11", { mergedSha: untaggedSha });
     linked("plan-9", 9, "plan", 15);
     f.tasks.close("plan-9", { status: "dropped", reason: "superseded", actor: "firstmate" });
     linked("plan-9b", 9, "plan", 30);
@@ -269,10 +281,20 @@ describe("a reader's linked-issue section", () => {
       "#9:",
       `- ${key("plan-9b")}, plan, active`,
       `- ${key("plan-9")}, plan, dropped, closed superseded`,
+      "#11:",
+      `- ${key("fix-11")}, implement, done, closed merged, merged at commit ${untaggedSha}, no tag in the project folder holds it`,
       "#7:",
       `- ${key("fix-7")}, implement, done, closed merged, merged at commit ${mergedSha}, first tag v0.8.10-alpha.3`,
+      `- ${key("docs-7")}, implement, done, closed merged, merged at commit ${mergedSha}, first tag v0.8.10-alpha.3`,
       `- ${key("step-7")}, reproduce, done, closed answered, result {"reproduced":true,"version":"0.8.9"}`,
     ]);
+    expect(reads.sort()).toEqual([untaggedSha, mergedSha].sort());
+    // With no folder to read, a line names its merge commit and says nothing of tags.
+    expect(
+      (await linkedIssuesSection(f.tasks, { id: "reader", repoId: "repo-1" }))?.split("\n"),
+    ).toContain(
+      `- ${key("fix-11")}, implement, done, closed merged, merged at commit ${untaggedSha}`,
+    );
     expect(section).not.toContain("Stranger's words");
     expect(await linkedIssuesSection(f.tasks, { id: "reader", repoId: "repo-2" })).toBeUndefined();
   });

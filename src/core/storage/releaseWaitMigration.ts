@@ -8,8 +8,10 @@ import type { AppDatabase } from "./db";
  * - each rule and hold on `tasks/task_released` waits on `tasks/task_tagged`
  *   instead, naming the same task in the `tasks` filter and no tag
  *   expression, so the first tag of any kind ends it; a rule whose runs
- *   already carried the release completes, since a tag event's id is new to
- *   it and would run its prompt again, and its run history stays;
+ *   already carried the release of the task it names now completes, since a
+ *   tag event's id is new to it and would run its prompt again, and its run
+ *   history stays. A release carried for a task the rule named before an
+ *   edit leaves it waiting, as does a rule that names no task;
  * - each side-effect task whose moment was `release` gets moment `tag`;
  * - the host's release checks lose the `in_place` facts only they carried,
  *   and one still open is dropped with its open cards retired as a drop
@@ -52,19 +54,27 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
   const runs = db.prepare(
     "SELECT events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL",
   );
-  // A run's events are a JSON list of items with an `id`; one not in that shape carried nothing.
-  const delivered = (id: string): boolean =>
-    (runs.all(id) as { events: string }[]).some((run) => {
+  // i18n-exempt: SQL, never shown
+  const taskId = db.prepare("SELECT id FROM tasks WHERE id = ? OR key = ? LIMIT 1");
+  // A release event's id was `released:<task id>:<version>`; a run's events
+  // are a JSON list of items with an `id`, and one not in that shape carried nothing.
+  const delivered = (id: string, ref: string | undefined): boolean => {
+    const task = ref ? (taskId.get(ref, ref) as { id: string } | undefined)?.id : undefined;
+    if (!task) return false;
+    return (runs.all(id) as { events: string }[]).some((run) => {
       try {
         const items = JSON.parse(run.events) as unknown;
         return (
           Array.isArray(items) &&
-          items.some((item) => typeof item?.id === "string" && item.id.startsWith("released:"))
+          items.some(
+            (item) => typeof item?.id === "string" && item.id.startsWith(`released:${task}:`),
+          )
         );
       } catch {
         return false;
       }
     });
+  };
   // i18n-exempt: SQL, never shown
   const complete = db.prepare("UPDATE schedules SET state = 'completed' WHERE id = ?");
   // i18n-exempt: SQL, never shown
@@ -75,7 +85,7 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
     const task = savedFilterTask(rule.event_filter);
     log.run("rule", rule.id, JSON.stringify({ filter: rule.event_filter, state: rule.state }), now);
     retarget.run(JSON.stringify(task === undefined ? {} : { tasks: task }), rule.id);
-    if (rule.state !== "completed" && delivered(rule.id)) complete.run(rule.id);
+    if (rule.state !== "completed" && delivered(rule.id, task)) complete.run(rule.id);
   }
 
   // A task's moment is saved in its placement request, a release check's

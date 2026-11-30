@@ -1,8 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { crewFacts, FirstRunService } from "@core/firstRun";
 import { AnswerDeliveryCheck } from "@core/orchestrator/answerDeliveryCheck";
-import { linkedIssuesSection } from "@core/orchestrator/buildRows";
+import { folderTagReader, linkedIssuesSection } from "@core/orchestrator/buildRows";
 import { CrewSupervisor } from "@core/orchestrator/crewSupervisor";
 import { FirstmateAgent } from "@core/orchestrator/firstmateAgent";
 import { TICK_PERIOD_MS, Ticker } from "@core/orchestrator/ticker";
@@ -293,7 +294,27 @@ async function buildRecord() {
     seedTask(tasks, { id, title: `Placed work ${index}`, status: "idle", deviceId: WORK_COMPUTER });
     tasks.close(id, { status: "done", reason: "merged", actor: "host" });
   }
-  seedProject(db, { id: READER.repoId, name: "meter", path: join(paths.userData, "meter") });
+  const readerFolder = join(paths.userData, "meter");
+  seedProject(db, { id: READER.repoId, name: "meter", path: readerFolder });
+  // The reader's project folder, with one tagged merge; the other merges are commits it lacks.
+  mkdirSync(readerFolder, { recursive: true });
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", readerFolder, ...args], { stdio: "pipe" })
+      .toString()
+      .trim();
+  git("init", "--quiet", "--initial-branch=main");
+  git(
+    "-c",
+    "user.name=Scale",
+    "-c",
+    "user.email=scale@localhost",
+    "commit",
+    "--allow-empty",
+    "-m",
+    "fix: meter",
+  );
+  git("tag", "v1.0.0");
+  const taggedMerge = git("rev-parse", "HEAD");
   for (let index = 0; index < ISSUE_LINKED; index += 1) {
     const id = `issue-linked-${index}`;
     const issue = { number: 7 + index, url: `https://github.com/octo/meter/issues/${7 + index}` };
@@ -304,7 +325,13 @@ async function buildRecord() {
       repoId: READER.repoId,
       shape: { kind: "reproduce", issue },
     });
-    tasks.close(id, { status: "done", reason: "merged", actor: "host" });
+    // Linked work merged a few changes per commit, as a batch merges them.
+    tasks.close(id, {
+      status: "done",
+      reason: "merged",
+      actor: "host",
+      delivery: { mergedSha: index % 2 === 0 ? taggedMerge : "1".repeat(40) },
+    });
   }
   vi.setSystemTime(NOW - DAY);
   seedTask(tasks, {
@@ -546,8 +573,8 @@ async function buildRecord() {
         }),
         // An outside reader's start: its brief lists its project's tasks
         // linked to an issue, as `CrewBrief.mintBrief` reads them.
-        "outside reader's brief": await counted("outside reader's brief", () => {
-          linkedIssuesSection(tasks, READER);
+        "outside reader's brief": await counted("outside reader's brief", async () => {
+          await linkedIssuesSection(tasks, READER, folderTagReader(readerFolder));
         }),
       };
       const closing = `closing-${closes++}`;

@@ -5,6 +5,7 @@ import { taskTitleRefusal } from "@shared/taskTitle";
 import type { BuildRowAsk, BuildRowChoice, BuildRowStart, WriteAsk } from "@shared/writeAsk";
 import { scanKnowledgeThreat } from "../knowledge/threatScan";
 import type { FollowupInput } from "../session/tools";
+import { firstTag } from "../tasks/firstTag";
 import { TaskService } from "../tasks/taskService";
 import type { CrewSupervisorOptions, FirstmateHooks } from "./crewSupervisorOptions";
 import type { WriteAskSent } from "./githubGateway";
@@ -79,14 +80,23 @@ export function buildRowShape(row: Pick<BuildRowAsk, "start" | "issue" | "issueU
   };
 }
 
+const TAG_READS_AT_ONCE = 4;
+
+/** The first-tag reader of a project folder (`firstTag`) that a reader's brief passes to `linkedIssuesSection`. */
+export function folderTagReader(folder: string): (commit: string) => Promise<string | null> {
+  return (commit) => firstTag(folder, commit);
+}
+
 /**
  * The section an unsafe data reader's brief gains from the task record
  * (docs/agents-reach.md, "A reader's Build rows"): each issue of its project
  * linked to a task, with every linked task's kind, state, closing reason,
- * merge commit, the first tag of the project folder holding it (`firstTag`,
- * passed in by the brief), and typed result, and nothing else, so a reader files no
+ * merge commit, the first tag of the project folder holding it
+ * (`folderTagReader`), and typed result, and nothing else, so a reader files no
  * row for an issue a task already answers and knows how each one ended. A
  * title is left out: a reader's own follow-up's title is a stranger's words.
+ * The folder's tags can lag where the project lives, and a failed read finds
+ * none, so a line never says no tag exists, only that the folder had none.
  */
 export async function linkedIssuesSection(
   tasks: Pick<TaskService, "listIssueLinked" | "latestResult">,
@@ -99,27 +109,45 @@ export async function linkedIssuesSection(
     .filter((task) => task.id !== reader.id)
     .sort((a, b) => b.createdAt - a.createdAt);
   if (linked.length === 0) return undefined;
+  const commits = [
+    ...new Set(
+      linked.flatMap((task) => (task.delivery?.mergedSha ? [task.delivery.mergedSha] : [])),
+    ),
+  ];
+  const tags = new Map<string, string | null>();
+  // Each read is a git run; a few at a time keep a long history from flooding the computer.
+  for (let start = 0; tagOf && start < commits.length; start += TAG_READS_AT_ONCE)
+    await Promise.all(
+      commits
+        .slice(start, start + TAG_READS_AT_ONCE)
+        .map(async (commit) => tags.set(commit, await tagOf(commit))),
+    );
   // Map keeps insertion order, so each issue sits where its newest task first appears.
   const byIssue = new Map<number, string[]>();
   for (const task of linked) {
     const number = task.shape?.issue?.number ?? 0;
     const result = tasks.latestResult(task.id)?.value;
     const merged = task.delivery?.mergedSha;
-    const tag = merged && tagOf ? await tagOf(merged) : null;
+    const tag = merged ? tags.get(merged) : undefined;
     // i18n-exempt: served to the crewmate's model, never shown to a person
     const line = [
       `- ${task.key || task.id}`,
       task.shape?.kind ?? task.kind,
       task.status,
       ...(task.closedReason ? [`closed ${task.closedReason}`] : []),
-      ...(merged ? [`merged at commit ${merged}`, tag ? `first tag ${tag}` : "in no tag yet"] : []),
+      ...(merged ? [`merged at commit ${merged}`] : []),
+      ...(tag
+        ? [`first tag ${tag}`]
+        : tag === null
+          ? ["no tag in the project folder holds it"]
+          : []),
       ...(result ? [`result ${JSON.stringify(result)}`] : []),
     ].join(", ");
     byIssue.set(number, [...(byIssue.get(number) ?? []), line]);
   }
   // i18n-exempt: served to the crewmate's model, never shown to a person
   return [
-    "Issues of this project already linked to a task, from the task record, each with its tasks newest first: key, kind, state, how it closed, its merge commit once its change merged with the first of the project's tags holding it, and its typed result. File no Build row for an issue listed here unless its report asks for something these tasks do not cover:",
+    "Issues of this project already linked to a task, from the task record, each with its tasks newest first: key, kind, state, how it closed, its merge commit once its change merged with the first tag in the project's folder holding it (that folder's tags can lag where the project lives, so no tag there is not proof the fix is unreleased), and its typed result. File no Build row for an issue listed here unless its report asks for something these tasks do not cover:",
     ...[...byIssue].flatMap(([number, lines]) => [`#${number}:`, ...lines]),
   ].join("\n");
 }
