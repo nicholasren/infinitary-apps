@@ -319,7 +319,8 @@ The format revision therefore stays at 1.
 
 A message to the first mate that sent text files keeps a `receipt` in `captain_asks.delivery_facts`: the words the captain typed, shown with the files' names wherever the message's text is shown, in place of the preview the first mate read (docs/composer.md, "Files you sent").
 The migration that adds `card_messages.files_json` also gives every older such message a receipt from the words it kept (`captain_text`, or its card line's), or an empty one when none were kept; it only adds the key and keeps every other fact.
-An older build ignores the key, so it reads these messages as it did before.
+A build from before that migration does not open the record at all: the migration history guard refuses it.
+The key itself is older than the migration: a build that reads `receipt` without file rows shows it in place of the message's text, the words the captain typed without the files' names, and a message that sent only files as empty, never the preview.
 
 ## Brief receipts by reference
 
