@@ -500,6 +500,42 @@
           }
         ]
       }
+    ],
+    "crew": [
+      {
+        "kind": "sent",
+        "id": "steer#3",
+        "at": 1795454250000,
+        "from": "captain",
+        "text": "here is the build log\n[attached pasted-text.txt]",
+        "queued": true,
+        "via": "thread",
+        "files": [
+          {
+            "name": "pasted-text.txt",
+            "bytes": 2869,
+            "pasted": true
+          }
+        ],
+        "words": "here is the build log"
+      },
+      {
+        "kind": "sent",
+        "id": "steer#4",
+        "at": 1795454310000,
+        "from": "captain",
+        "text": "[attached pasted-text.txt]",
+        "queued": true,
+        "via": "thread",
+        "files": [
+          {
+            "name": "pasted-text.txt",
+            "bytes": 2869,
+            "pasted": true
+          }
+        ],
+        "words": ""
+      }
     ]
   }
 }

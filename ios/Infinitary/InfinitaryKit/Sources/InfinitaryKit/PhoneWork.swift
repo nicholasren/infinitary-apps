@@ -534,8 +534,19 @@ public struct PhoneCrew: Decodable, Sendable {
         public let target: String?
         public let reading: String?
         public let result: Result?
+        /// What the captain sent beside their words (`sent-pictures`, `sent-files`): the pictures, read one by one, and
+        /// the text files by name and size, with `typed` their words alone, which the line shows in place of `text`.
+        public var sent: PhoneJSON? = nil
+        public var files: [PhoneSentFile]? = nil
+        public var typed: String? = nil
         public var words: String {
-            text ?? title ?? reading ?? (kind == "compacted" ? PhoneMessages.phoneWorkPlaceCompacted() : kind == "stopped" ? PhoneMessages.phoneWorkPlaceStopped() : kind)
+            if let typed, files?.isEmpty == false { return typed }
+            return text ?? title ?? reading ?? (kind == "compacted" ? PhoneMessages.phoneWorkPlaceCompacted() : kind == "stopped" ? PhoneMessages.phoneWorkPlaceStopped() : kind)
+        }
+        public var sentPictures: PhoneSentPictures? { sent.flatMap(PhoneSentPictures.init) }
+
+        private enum CodingKeys: String, CodingKey {
+            case id, kind, text, title, summary, from, name, target, reading, result, sent, files, typed = "words"
         }
         public struct Result: Decodable, Sendable {
             public let ref: String

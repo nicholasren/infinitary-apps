@@ -546,6 +546,9 @@ struct PhoneTaskRecord: View {
                         Text(line.words).textSelection(.enabled)
                             .foregroundStyle(line.kind == "sent" && line.from == "captain" ? PhoneTheme.captain : PhoneTheme.text)
                     }
+                    if line.kind == "sent" && line.from == "captain" {
+                        PhoneSentRows(sent: line.sentPictures, files: line.files ?? [])
+                    }
                     if let result = line.result { CrewResult(session: session, taskID: task.id, result: result) }
                 // A container keeps its rows' own names; an identifier on a bare stack is handed to every row inside it.
                 }.accessibilityElement(children: .contain).accessibilityIdentifier("crew-line-\(line.kind)")

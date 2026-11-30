@@ -123,7 +123,8 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     const [line] = transcriptLines([], "", [steer], [], false);
     expect(line).toMatchObject({
       kind: "sent",
-      text: "Here is the log",
+      words: "Here is the log",
+      text: "Here is the log\n[attached pasted-text.txt]",
       files: [{ name: "pasted-text.txt", bytes: Buffer.byteLength(log), pasted: true }],
     });
     expectNoPreview(line);

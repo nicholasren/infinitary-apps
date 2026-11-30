@@ -255,7 +255,13 @@ function SentLine({
             {line.from === "firstmate" ? WORDS.firstmate : WORDS.app}
           </span>
         )}
-        <span data-crew-words="">{captain || open ? line.text : first}</span>
+        <span data-crew-words="">
+          {captain && line.files && line.words !== undefined
+            ? line.words
+            : captain || open
+              ? line.text
+              : first}
+        </span>
         {folds && (
           <>
             {" · "}

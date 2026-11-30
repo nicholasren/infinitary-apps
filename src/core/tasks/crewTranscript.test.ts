@@ -458,9 +458,11 @@ describe("the Crewmate tab's transcript", () => {
       jsonl([claude.prompt(1, BRIEF), claude.prompt(3, reply.text)]),
     );
     const [line] = ofKind(transcripts.of(task(), [reply], false).lines, "sent");
+    // A view draws `words` and the row; an older one reads `text`, which names the file.
     expect(line).toMatchObject({
       from: "captain",
-      text: said,
+      words: said,
+      text: `${said}\n[attached pasted-text.txt]`,
       files: [{ name: "pasted-text.txt", bytes: 4712, pasted: true }],
     });
     expect(JSON.stringify(line)).not.toContain(preview);

@@ -1,4 +1,9 @@
-import { type AttachmentRef, attachmentRefSchema, sentFilesOf } from "@shared/attachments";
+import {
+  type AttachmentRef,
+  attachmentRefSchema,
+  sentFilesOf,
+  wordsWithFiles,
+} from "@shared/attachments";
 import { type LastTurn, type LastTurnReply, lastTurnReplySchema } from "@shared/lastTurn";
 import { THROUGH_THE_COMMAND, type Through } from "@shared/through";
 import {
@@ -104,9 +109,7 @@ export function askReceipt(
   ask: Pick<AskRecord, "text" | "deliveryFacts"> & { messageFiles?: readonly { name: string }[] },
 ): string {
   const receipt = ask.deliveryFacts.receipt;
-  if (receipt === undefined || !ask.messageFiles?.length) return receipt ?? ask.text;
-  const names = `[attached ${ask.messageFiles.map((file) => file.name).join(", ")}]`;
-  return receipt ? `${receipt}\n${names}` : names;
+  return receipt === undefined ? ask.text : wordsWithFiles(receipt, ask.messageFiles ?? []);
 }
 
 type Row = {

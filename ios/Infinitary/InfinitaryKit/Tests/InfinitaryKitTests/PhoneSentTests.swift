@@ -11,6 +11,7 @@ struct PhoneSentTests {
         let lastTurn: PhoneLastTurn
         let strip: PhoneConversationPage
         let thread: [PhoneJSON]
+        let crew: [PhoneCrew.Line]
     }
 
     private struct Reading: Decodable { let sent: Sent }
@@ -57,6 +58,21 @@ struct PhoneSentTests {
         fields["words"] = .string("")
         line = .object(fields)
         #expect(PhoneSentLine.cue(line) == PhoneMessages.shellLastTurnPictureOnly())
+    }
+
+    @Test func aCrewmateTabLineShowsTheCaptainsWordsAndItsFileRows() throws {
+        let line = try #require(sent.crew.first)
+        #expect(line.words == "here is the build log")
+        #expect(line.files?.map(\.shownName) == [PhoneMessages.sentFilePasted()])
+        // An older phone reads `text`: the words and the file's name, never the preview.
+        #expect(line.text == "here is the build log\n[attached pasted-text.txt]")
+    }
+
+    @Test func aCrewmateTabLineThatSentOnlyAFileIsNeverBlankForAnOlderPhone() throws {
+        let line = try #require(sent.crew.last)
+        #expect(line.words == "")
+        #expect(line.files?.count == 1)
+        #expect(line.text == "[attached pasted-text.txt]")
     }
 
     @Test func anOlderComputersLineShowsItsTextAsBefore() throws {

@@ -288,6 +288,17 @@ export const sentLineFields = {
   words: z.string().optional(),
 };
 
+/**
+ * A line's words with the names of the text files it sent, for a reader that
+ * draws no file row, such as an older view or a one-line title: never a
+ * file's preview, and never blank for a line that sent only files.
+ */
+export function wordsWithFiles(words: string, files: readonly { name: string }[]): string {
+  if (!files.length) return words;
+  const names = `[attached ${files.map((file) => file.name).join(", ")}]`;
+  return words ? `${words}\n${names}` : names;
+}
+
 /** The name a pasted text's kept copy takes when it came with none (`withPastedFiles`). */
 export const PASTED_TEXT_NAME = "pasted-text.txt";
 

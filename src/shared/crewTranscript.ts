@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sentFilesSchema, sentPicturesSchema } from "./attachments.ts";
+import { sentLineFields, sentPicturesSchema } from "./attachments.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { planItemStateSchema } from "./taskPlan";
 
@@ -129,10 +129,11 @@ export const crewLineSchema = z.discriminatedUnion("kind", [
     /** The pictures the captain sent with it, each read with `inf:pictures:sent`. */
     sent: sentPicturesSchema.optional(),
     /**
-     * The text files the captain sent with it, by name and size; `text` is
-     * then their words alone, without their previews.
+     * The text files the captain sent with it, by name and size, and their
+     * words alone (`words`), which a view draws in place of `text`; `text`
+     * then names the files after those words, never their previews.
      */
-    files: sentFilesSchema.optional(),
+    ...sentLineFields,
   }),
   /** The plan it reported with a progress note. */
   z.object({

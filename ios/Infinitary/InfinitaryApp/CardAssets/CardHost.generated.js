@@ -144686,10 +144686,11 @@ ${startersHtml()}`;
       /** The pictures the captain sent with it, each read with `inf:pictures:sent`. */
       sent: sentPicturesSchema.optional(),
       /**
-       * The text files the captain sent with it, by name and size; `text` is
-       * then their words alone, without their previews.
+       * The text files the captain sent with it, by name and size, and their
+       * words alone (`words`), which a view draws in place of `text`; `text`
+       * then names the files after those words, never their previews.
        */
-      files: sentFilesSchema.optional()
+      ...sentLineFields
     }),
     /** The plan it reported with a progress note. */
     object({

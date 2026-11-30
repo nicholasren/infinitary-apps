@@ -26,6 +26,8 @@ try {
   const { initOverflowDir, withPastedFiles } = await runner.import<typeof import("../src/core/overflow.ts")>(at("src/core/overflow.ts"));
   const { initAttachmentsDir, keepImages } = await runner.import<typeof import("../src/core/attachments.ts")>(at("src/core/attachments.ts"));
   const { prepareComposerTurn } = await runner.import<typeof import("../src/core/composerTurn.ts")>(at("src/core/composerTurn.ts"));
+  const { transcriptLines } = await runner.import<typeof import("../src/core/tasks/crewTranscript.ts")>(at("src/core/tasks/crewTranscript.ts"));
+  const { sentFilesOf } = await runner.import<typeof import("../src/shared/attachments.ts")>(at("src/shared/attachments.ts"));
   const { readConversation } = await runner.import<typeof import("../src/core/storage/conversationRead.ts")>(at("src/core/storage/conversationRead.ts"));
   const { inLanguage } = await runner.import<typeof import("../src/shared/i18n/current.ts")>(at("src/shared/i18n/current.ts"));
   const { SOURCE_LANGUAGE } = await runner.import<typeof import("../src/shared/i18n/languages.ts")>(at("src/shared/i18n/languages.ts"));
@@ -178,10 +180,30 @@ try {
       messageFiles: pasted.messageFiles,
       at: tick(),
     });
+    // Two replies under a crewmate's card as its Crewmate tab reads them: one with words and a pasted log, one the log alone.
+    seedTask(sentTasks, { id: "speed", title: "Speed up the build", status: "running" });
+    for (const words of ["here is the build log", ""]) {
+      const steerFiles: MessageFile[] = [];
+      const text = withPastedFiles(words, [{ text: log }], steerFiles, "crewmate");
+      sentTasks.turns.recordSteer("speed", {
+        text,
+        actor: "captain",
+        outcome: "mid-turn",
+        via: "thread",
+        decision: null,
+        cardId: layout,
+        inboxId: null,
+        words: { from: 0, to: words.length },
+        files: sentFilesOf(steerFiles),
+      });
+      tick();
+    }
+    const steers = sentTasks.timeline("speed").filter((event) => event.kind === "steered");
     const sent = {
       lastTurn: sentTasks.capture.lastTurn(),
       strip: readConversation(sentDb, { limit: 2 }),
       thread: sentCards.messages(layout),
+      crew: transcriptLines([], "", steers, [], false),
     };
     rmSync(kept, { recursive: true, force: true });
     const reading = {

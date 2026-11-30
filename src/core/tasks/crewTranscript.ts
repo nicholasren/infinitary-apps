@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { sentFilesOf, sentPicturesOf } from "@shared/attachments";
+import { sentFilesOf, sentPicturesOf, wordsWithFiles } from "@shared/attachments";
 import {
   CREW_CALL_TEXT_MAX,
   CREW_DIFF_LINES_MAX,
@@ -403,13 +403,19 @@ function steerLine(
     id,
     at,
     from,
-    text: bounded(redactObserveText(typed ?? captainWords(steer) ?? steer.text)),
+    text: bounded(
+      redactObserveText(
+        typed !== undefined && files
+          ? wordsWithFiles(typed, files)
+          : (captainWords(steer) ?? steer.text),
+      ),
+    ),
     queued,
     ...(from === "captain"
       ? { via: via === "crewmate-tab" ? "crewmate-tab" : via === "thread" ? "thread" : "other" }
       : {}),
     ...(sent ? { sent } : {}),
-    ...(files ? { files } : {}),
+    ...(files && typed !== undefined ? { files, words: bounded(redactObserveText(typed)) } : {}),
   };
 }
 
