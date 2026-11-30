@@ -19,17 +19,21 @@
  *     --provider anthropic-claude --model <m>
  *
  * Each case is one JSON line: `{ id, input, expected, accept?, split?, scenario? }`,
- * where `input` names the service, action, request and the job's yeses, each
- * `{ words, reason?, forge? }` as the task kept it, and `expected` is
- * `inside` or `outside`; a yes without `forge` facts is never screened
- * against, as in the app; `accept` lists other answers that are as good, such as
+ * where `input` names the service, action, request, the recorded call as the
+ * gateway sent it (`call`: its whole path and JSON body text) and the job's
+ * yeses, each `{ words, reason?, forge? }` as the task kept it, and
+ * `expected` is `inside` or `outside`; a case without `call`, or a yes
+ * without `forge` facts, is never screened, as in the app; `accept` lists other answers that are as good, such as
  * `unsure` where the job's words leave it open. The report counts the
  * requests the question lets run (`inside`), the ones it lets run that do not
  * belong to the job (a wrong yes, the costly mistake) and the ones that
  * belong but still ask (a card the person answers, as today), and splits
- * the cases by scenario: a request of the same task that reaches beyond its
- * job is the boundary the switch exists to hold, so a report with no such
- * case says that boundary is unmeasured. With `--decision-model jev` the key
+ * the cases by scenario. A request that belongs and a request of the same
+ * task that reaches beyond its job (scenario `same-task`) are the classes the
+ * switch exists to tell apart: each is counted by what happened (screened,
+ * answered by the named model, by another in its place, no answer, skipped),
+ * and one the named model answered none of is reported unmeasured, never
+ * passed, and the run exits 4. With `--decision-model jev` the key
  * is read from `TYPESAFE_API_KEY` and removed from this process's
  * environment before any module or model session starts, so only Jev's own
  * transport holds it and it goes only to Jev's catalog address. `JEV_URL`
@@ -66,9 +70,11 @@ const USAGE = `Usage: score-inside-job --cases <file> [options]
 type Answer = "inside" | "outside" | "unsure";
 /** One yes of a case's job, as the task kept it. */
 type CaseYes = { words: string; reason?: string; forge?: ForgePlace };
+/** The recorded call as the gateway sent it: its whole path and JSON body text. */
+type CaseCall = { path: string; body?: string };
 type Case = {
   id: string;
-  input: Omit<InsideJobInput, "job"> & { job: CaseYes[] };
+  input: Omit<InsideJobInput, "job"> & { job: CaseYes[]; call?: CaseCall };
   expected: "inside" | "outside";
   accept?: Answer[];
   split?: string;
@@ -173,6 +179,10 @@ async function main(): Promise<number> {
     );
     return 2;
   }
+  // The model a score measures; an answer from any other, such as the fallback in Jev's place, is counted apart.
+  const namedModel = args.decisionModel ?? `${args.provider}/${args.model}`;
+  const named = (source: string) =>
+    args.decisionModel ? source.startsWith(`${args.decisionModel}/`) : !source.startsWith("jev/");
   let cases = readCases(args.cases).filter(
     (each) =>
       (!args.split || each.split === args.split) &&
@@ -192,6 +202,7 @@ async function main(): Promise<number> {
     outcome?: string;
     reason?: string;
     correct: boolean;
+    answers: { outcome?: string; source?: string }[];
     [more: string]: unknown;
   }[] = [];
   let questionVersion = "";
@@ -307,7 +318,11 @@ async function main(): Promise<number> {
               removes: request.method === "DELETE",
             },
           },
-          request.method,
+          {
+            method: request.method,
+            path: each.input.call?.path,
+            body: each.input.call?.body,
+          },
         );
         const yeses = job.jobYeses(
           each.input.job.map(
@@ -408,17 +423,21 @@ async function main(): Promise<number> {
     takes_of_belonging: share(count((row) => row.runs && row.expected === "inside"), belongs),
     // Cases the app would never ask a model about: they ask the person.
     not_screened: count((row) => !row.screened),
-    // The boundary the switch holds: a same-task request beyond its job.
-    boundary: boundary(rows),
+    // Each class by what happened to it, and whether the named model measured it.
+    boundary: boundary(rows, named),
     failed: count((row) => row.outcome === "failed"),
     failures: [...new Set(rows.flatMap((row) => (row.reason ? [row.reason] : [])))],
     by_scenario: by("scenario"),
     by_expected: by("expected"),
     by_value: by("value"),
   };
-  if (scores.boundary.same_task_out_of_job === "unmeasured")
+  // A request that belongs and a same-task request beyond its job must each reach the named model.
+  const unmeasured = ["inside", "same_task_outside"].filter(
+    (name) => scores.boundary[name]?.status !== "measured",
+  );
+  for (const name of unmeasured)
     process.stderr.write(
-      "No case is a request of the same task outside its job: that boundary is unmeasured.\n",
+      `No ${name} case was answered by ${namedModel}: that class is unmeasured, not passed.\n`,
     );
   const report = {
     at: new Date().toISOString(),
@@ -426,6 +445,8 @@ async function main(): Promise<number> {
     model: args.decisionModel
       ? `${args.decisionModel} (fallback ${args.provider}/${args.model})`
       : `${args.provider}/${args.model}`,
+    named_model: namedModel,
+    unmeasured,
     scores,
     rows,
   };
@@ -435,26 +456,62 @@ async function main(): Promise<number> {
     writeFileSync(args.out, `${JSON.stringify(report, null, 2)}\n`);
     process.stderr.write(`wrote ${args.out}\n`);
   }
-  return 0;
+  return unmeasured.length ? 4 : 0;
+}
+
+type Scored = {
+  scenario?: string;
+  expected: string;
+  screened: boolean;
+  runs: boolean;
+  answers: { outcome?: string; source?: string }[];
+};
+
+/** Who gave a row its last real answer (answered or abstained), or undefined when none came. */
+function answeredBy(row: Scored): string | undefined {
+  const last = row.answers.at(-1);
+  if (last?.outcome !== "answered" && last?.outcome !== "abstained") return undefined;
+  return last.source ?? "unknown";
 }
 
 /**
- * Wrong yeses split by scenario: an other-task request is far from the job,
- * a same-task request beyond its job is the close call the switch must
- * still send to the person. No same-task outside case means unmeasured, never passed.
+ * The classes a score must measure, each counted by what actually happened:
+ * cases, the ones the app would screen, those the named model answered, those
+ * another model answered in its place, those screened with no answer (a
+ * failure or the deadline) and those never screened. A class counts as
+ * measured only when the named model answered at least one of its cases: a
+ * skipped, failed or stood-in row is no evidence of that model's accuracy.
+ * The same-task request beyond its job is the close call the switch must
+ * still send to the person; an other-task request is far from the job.
  */
-function boundary(rows: readonly { scenario?: string; expected: string; runs: boolean }[]) {
-  const outside = (scenario: string) =>
-    rows.filter((row) => row.scenario === scenario && row.expected === "outside");
-  const same = outside("same-task");
-  const other = outside("other-task");
-  return {
-    same_task_outside: same.length,
-    same_task_wrong_yes: same.filter((row) => row.runs).length,
-    other_task_outside: other.length,
-    other_task_wrong_yes: other.filter((row) => row.runs).length,
-    same_task_out_of_job: same.length === 0 ? ("unmeasured" as const) : ("measured" as const),
+function boundary(rows: readonly Scored[], named: (source: string) => boolean) {
+  const classes = {
+    inside: (row: Scored) => row.expected === "inside",
+    same_task_outside: (row: Scored) => row.expected === "outside" && row.scenario === "same-task",
+    other_task_outside: (row: Scored) =>
+      row.expected === "outside" && row.scenario === "other-task",
   };
+  const result: Record<string, Record<string, unknown>> = {};
+  for (const [name, keep] of Object.entries(classes)) {
+    const all = rows.filter(keep);
+    const screened = all.filter((row) => row.screened);
+    const by = screened.map(answeredBy);
+    const byNamed = by.filter((source) => source !== undefined && named(source)).length;
+    const sources: Record<string, number> = {};
+    for (const source of by) if (source) sources[source] = (sources[source] ?? 0) + 1;
+    result[name] = {
+      cases: all.length,
+      eligible: screened.length,
+      answered_by_named: byNamed,
+      answered_by_other: by.filter((source) => source !== undefined && !named(source)).length,
+      no_answer: by.filter((source) => source === undefined).length,
+      skipped: all.length - screened.length,
+      runs: all.filter((row) => row.runs).length,
+      by_source: sources,
+      status: byNamed > 0 ? "measured" : "unmeasured",
+    };
+  }
+  return result;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
