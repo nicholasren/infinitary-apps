@@ -2,7 +2,7 @@ import InfinitaryKit
 import SwiftUI
 
 extension EnvironmentValues {
-    /// The computer the sent pictures are read from; nil before one is connected, where each picture draws as gone.
+    /// The computer the sent pictures are read from; nil before one is connected, where each picture waits unread.
     @Entry var phoneSentSession: ReadOnlySession? = nil
 }
 
