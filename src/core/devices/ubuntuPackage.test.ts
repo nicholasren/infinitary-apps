@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { shellWord } from "./shellWord";
@@ -182,7 +182,10 @@ describe("the Ubuntu address install's private copy", () => {
  * account's cache, with files and an earlier staged folder of its own, is
  * the test's own.
  */
-async function stage(upTo: "ready" | "half" | "received" | "install", passwordLine = false) {
+async function stage(
+  upTo: "ready" | "half" | "received" | "install",
+  options: { passwordLine?: boolean; rmFails?: boolean } = {},
+) {
   const at = scratchDir("infinitary-stage-test-");
   const bin = join(at, "bin");
   mkdirSync(bin);
@@ -210,6 +213,7 @@ async function stage(upTo: "ready" | "half" | "received" | "install", passwordLi
     ]);
   tool("apt-get", ['for arg in "$@"; do deb="$arg"; done', `cp "$deb" ${file("installed.deb")}`]);
   tool("loginctl", ["exit 0"]);
+  if (options.rmFails) tool("rm", ["exit 1"]);
   const child = spawn(
     "/bin/sh",
     ["-c", STAGE_AS_ROOT, "firstmate", String(deb.length), sum, INSTALL_AS_ROOT],
@@ -223,21 +227,41 @@ async function stage(upTo: "ready" | "half" | "received" | "install", passwordLi
       },
     },
   );
+  // A failed check below still ends the step, which would otherwise wait on its input.
+  onTestFinished(() => {
+    child.kill("SIGKILL");
+  });
   let stdout = "";
   const lines: string[] = [];
+  let ended = false;
+  const exited = new Promise<number | null>((resolve) =>
+    child.once("close", (code) => {
+      ended = true;
+      resolve(code);
+    }),
+  );
+  /** Waits for root's step to say `line`; it fails once the step ended, or after five seconds, without it. */
   const said = (line: string) =>
-    new Promise<void>((resolve) => {
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`No ${line} within five seconds.`)), 5_000);
       const look = () => {
-        if (stdout.split("\n").includes(line)) resolve();
-        else child.stdout.once("data", look);
+        if (stdout.split("\n").includes(line)) {
+          clearTimeout(timer);
+          resolve();
+        } else if (ended) {
+          clearTimeout(timer);
+          reject(new Error(`The step ended without ${line}.`));
+        } else setTimeout(look, 10);
       };
       look();
     });
   child.stdout.on("data", (chunk: Buffer) => {
     stdout += chunk.toString("utf8");
   });
-  const exited = new Promise<number | null>((resolve) => child.once("close", resolve));
-  if (passwordLine) child.stdin.write("the password sudo did not read\n");
+  child.once("error", () => {
+    ended = true;
+  });
+  if (options.passwordLine) child.stdin.write("the password sudo did not read\n");
   await said(STAGE_READY_LINE);
   // Root's staging folder is there, and holds nothing yet.
   const staged = readFileSync(join(at, "staged"), "utf8").trim();
@@ -290,7 +314,7 @@ const CACHE_BEFORE = [
 // files are never touched.
 describe("root's step that receives the package", () => {
   it("installs the bytes sent only once told to, and removes its folder", async () => {
-    const ran = await stage("install", true);
+    const ran = await stage("install", { passwordLine: true });
     expect(ran.status).toBe(0);
     expect(ran.held).toEqual(["infinitary.deb"]);
     expect(ran.installed()).toEqual(ran.deb);
@@ -299,7 +323,7 @@ describe("root's step that receives the package", () => {
   });
 
   it.each([
-    ["before anything was sent", "ready", 4],
+    ["before anything was sent", "ready", 6],
     ["part way through the send", "half", 4],
     ["once it arrived whole", "received", 6],
   ] as const)("installs nothing and removes its folder when let go %s", async (_, upTo, code) => {
@@ -308,5 +332,11 @@ describe("root's step that receives the package", () => {
     expect(ran.wasInstalled()).toBe(false);
     expect(ran.left()).toEqual([]);
     expect(ran.cache()).toEqual(CACHE_BEFORE);
+  });
+
+  it("says so when it could not remove its folder", async () => {
+    const ran = await stage("received", { rmFails: true });
+    expect(ran.status).toBe(7);
+    expect(ran.wasInstalled()).toBe(false);
   });
 });

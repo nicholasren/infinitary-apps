@@ -385,9 +385,10 @@ The owner turns on that computer's SSH server, then types the address and, when 
 The look also reads whether the account may install software (`sudo -n true`) and the installed `infinitary` version.
 An account that may not is refused as `cannot-install`, unless the package already matches this computer's version, in which case no password is asked.
 This computer gets the deb for its own version from the tap, checks it, and sends it to root there in one session that also installs it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`; `STAGE_AS_ROOT`).
-That session gives sudo the password first, when one is needed, and sends the deb only once sudo let root's step run, so no byte of it is ever read as a password; a password sudo refused ends the session with nothing sent.
+That session gives sudo the password first, when one is needed, and sends the deb only once sudo let root's step run and the computer still needs it, so no byte of it is ever read as a password; sudo asking again, known by the app's own prompt in any language, ends the session with nothing sent.
+The send and the install each have the time limit.
 Root receives the deb into a directory of its own under `/tmp`, checks it against the SHA-256, and installs it only when this computer says the install is still needed; the account's own files, its cache included, are never read, written or deleted.
-A deb whose install does not go ahead, because the computer already runs this computer's version, is never installed: root's step ends and removes its directory as it exits, and the update's end does not wait for it.
+A deb whose install does not go ahead, because the computer already runs this computer's version, is never installed: root's step ends and removes its directory as it exits, and the update's end does not wait for it; a removal root's step could not confirm is logged.
 Root then copies the deb into a second root-owned directory, checks that copy, and gives only that copy to `apt-get`.
 Only after verification does root allow apt's unprivileged reader into the directory; unverified contents stay private.
 The directory and package allow apt's unprivileged reader to read, but only root may change them.

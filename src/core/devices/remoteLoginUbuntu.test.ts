@@ -1,5 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { deviceLabel } from "@shared/devices";
 import { remoteLoginWords } from "@shared/remoteLogin";
@@ -238,6 +246,41 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(lookup).toHaveBeenCalledTimes(2);
     expect(sendingSince(heardNow)).toEqual([]);
     expect(stagingFolders()).toEqual([]);
+    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warned.mockRestore());
+    // Brought there while sudo let root's step run: nothing is sent, and root's
+    // step removes its empty folder.
+    heardNow = at.said.length;
+    await expect(
+      at.remote.update(grant.deviceId, {
+        ...confirmed,
+        stillNeeded: caughtUpOnce(() => stagingFolders().length > 0),
+      }),
+    ).rejects.toBe(caughtUp);
+    expect(sendingSince(heardNow)).toEqual([]);
+    await expect.poll(() => stagingFolders().filter((dir) => existsSync(dir))).toEqual([]);
+    writeFileSync(made, "");
+    // Brought there while its package did not arrive whole: nothing was
+    // installed, so the failure is not said.
+    const headFailed = join(record, "head-failed");
+    writeFileSync(
+      join(there.bin, "head"),
+      `#!/bin/sh\nif [ "$1" = -c ]; then touch ${shellWord(headFailed)}; exit 1; fi\nexec /usr/bin/head "$@"\n`,
+      { mode: 0o755 },
+    );
+    heardNow = at.said.length;
+    await expect(
+      at.remote.update(grant.deviceId, {
+        ...confirmed,
+        stillNeeded: caughtUpOnce(() => existsSync(headFailed)),
+      }),
+    ).rejects.toBe(caughtUp);
+    expect(refusedSince(heardNow)).toEqual([]);
+    expect(readdirSync(record)).not.toContain("installed.deb");
+    rmSync(join(there.bin, "head"));
+    rmSync(headFailed);
+    writeFileSync(made, "");
     // Brought there once its package arrived: it installs nothing, its end
     // waits for no cleanup, and root's step removes its staging folder after.
     const held = join(record, "rm-held");
@@ -263,9 +306,20 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     rmSync(held);
     rmSync(release);
     writeFileSync(made, "");
+    // A staging folder root's step could not remove is logged, after the update let go.
+    writeFileSync(join(there.bin, "rm"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    await expect(
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(stagedNow) }),
+    ).rejects.toBe(caughtUp);
+    const couldNot = `[devices] could not confirm the package sent to ${deviceLabel(named)} was removed.`;
+    await expect.poll(() => warned.mock.calls.map((call) => String(call[0]))).toEqual([couldNot]);
+    rmSync(join(there.bin, "rm"));
+    for (const dir of stagingFolders()) rmSync(dir, { recursive: true, force: true });
+    writeFileSync(made, "");
     // Brought there once sudo refused its password: nothing was sent or
     // installed, so no wrong password is said or asked again. sudo asks again
-    // on its input, as the real one does, and is given nothing more.
+    // on its input, as the real one does, here in another language, and is
+    // given nothing more.
     const sudo = readFileSync(there.sudo);
     const rejected = join(record, "sudo-rejected");
     writeFileSync(
@@ -274,8 +328,8 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         "#!/bin/sh",
         'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
         "n=0",
-        `while [ "$n" -lt 3 ] && IFS= read -r _; do printf 'tried\\n' >> ${shellWord(rejected)}; echo "Sorry, try again." >&2; n=$((n + 1)); done`,
-        'echo "sudo: $n incorrect password attempts" >&2',
+        `while [ "$n" -lt 3 ]; do printf '%s' "$3" >&2; IFS= read -r _ || break; printf 'tried\\n' >> ${shellWord(rejected)}; echo "Désolé, essayez de nouveau." >&2; n=$((n + 1)); done`,
+        'echo "sudo: $n saisies de mots de passe incorrectes" >&2',
         "exit 1",
         "",
       ].join("\n"),
@@ -314,7 +368,6 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(refusedSince(heardNow).map((event) => event.text)).toEqual(failedLines);
     writeFileSync(join(there.bin, "apt-get"), aptGet);
     rmSync(join(record, "apt-get"));
-    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
     // Brought there once its install could not keep its work running after
     // logout: that is still said, with nothing restarted there.
     const loginctl = readFileSync(join(there.bin, "loginctl"));
@@ -331,7 +384,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     writeFileSync(join(there.bin, "loginctl"), loginctl);
     rmSync(join(record, "installed.deb"));
     expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
-    expect(installedWhenSaved).toEqual([false, false, false, false, false, false, false]);
+    expect(installedWhenSaved).toEqual(Array.from({ length: 10 }, () => false));
     expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
     expect(readFileSync(join(record, "started"), "utf8")).toContain("work update --from-home");
     expect(joined.read()?.grant).toEqual(grant);
@@ -421,6 +474,19 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         },
       });
       const at = await home({ ssh, bundle: null, builds });
+      // The account's cache, if it has one, is left as it was.
+      const cache = join(them.home, ".cache");
+      const cacheNow = () =>
+        existsSync(cache)
+          ? readdirSync(cache, { recursive: true, encoding: "utf8" })
+              .sort()
+              .map((name) =>
+                statSync(join(cache, name)).isDirectory()
+                  ? `${name}/`
+                  : `${name}: ${readFileSync(join(cache, name), "utf8")}`,
+              )
+          : null;
+      const cacheBefore = cacheNow();
 
       const device = await addChecked(at.remote, sshd.address);
 
@@ -428,9 +494,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       expect(at.pairing.list()).toEqual([expect.objectContaining({ id: device.id })]);
       // apt installed the package the release published, and nothing of it is left in the account's cache.
       expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
-      const cache = join(them.home, ".cache");
-      const left = existsSync(cache) ? readdirSync(cache, { recursive: true }) : [];
-      expect(left.filter((name) => String(name).endsWith(".deb"))).toEqual([]);
+      expect(cacheNow()).toEqual(cacheBefore);
       expect(readFileSync(join(record, "loginctl"), "utf8")).toContain("enable-linger");
       // The package's own program joined on the captain's yes here, asking nothing there,
       // and starts at the next login there.
@@ -452,6 +516,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       // An update installs the package again, and says the same of linger.
       await at.remote.update(device.id);
       expect(readFileSync(join(record, "apt-get"), "utf8").trim().split("\n")).toHaveLength(2);
+      expect(cacheNow()).toEqual(cacheBefore);
       expect(lastSaid(remoteLoginWords.updated(device, "running"))).toEqual([
         ["done", "info", remoteLoginWords.updated(device, "running")],
         ...sudoLine.map((line) => ["done", "warn", line]),

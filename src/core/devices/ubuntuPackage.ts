@@ -156,6 +156,12 @@ export function lingerOff(stdout: string): boolean {
   return stdout.split("\n").some((line) => line.trim() === LINGER_OFF_LINE);
 }
 
+/**
+ * The prompt `sudo -S` writes before each password it reads: this app's own,
+ * so sudo asking again is known in any language.
+ */
+export const SUDO_PROMPT = "infinitary:password:";
+
 /** What `STAGE_AS_ROOT` says once sudo let it run, before anything is sent. */
 export const STAGE_READY_LINE = "infinitary:ready";
 /** What this computer writes before the deb's bytes: anything before it is skipped. */
@@ -175,7 +181,8 @@ export const STAGE_INSTALL_LINE = "install";
  * byte of the deb is ever read as a password; a password line sudo did not
  * read is skipped up to `STAGE_DEB_LINE`. Once the deb arrived whole it says
  * `STAGE_RECEIVED_LINE` and installs only on `STAGE_INSTALL_LINE`.
- * Exit 4: it did not arrive whole; exit 6: it was let go.
+ * Exit 4: it did not arrive whole; exit 6: it was let go; exit 7: its folder
+ * could not be removed.
  */
 // i18n-exempt: a shell script run on that computer, never shown to a person.
 export const STAGE_AS_ROOT = [
@@ -183,12 +190,12 @@ export const STAGE_AS_ROOT = [
   'size="$1"',
   'sum="$2"',
   'd="$(mktemp -d /tmp/infinitary-stage-XXXXXX)"',
-  "trap 'rm -rf \"$d\"' EXIT",
+  "trap 'rm -rf \"$d\" || exit 7' EXIT",
   "trap 'exit 1' HUP INT TERM",
   `printf '%s\\n' ${STAGE_READY_LINE}`,
   'line=""',
   `while IFS= read -r line; do if [ "$line" = ${STAGE_DEB_LINE} ]; then break; fi; done`,
-  `[ "$line" = ${STAGE_DEB_LINE} ] || exit 4`,
+  `[ "$line" = ${STAGE_DEB_LINE} ] || exit 6`,
   'deb="$d/infinitary.deb"',
   'head -c "$size" > "$deb"',
   'printf \'%s  %s\\n\' "$sum" "$deb" | sha256sum -c --status || exit 4',
@@ -208,7 +215,7 @@ export function sudoStageCommand(
   sha256: string,
   needsPassword: boolean,
 ): readonly string[] {
-  const sudo = needsPassword ? ["sudo", "-S", "-p", "", "--"] : ["sudo", "-n", "--"];
+  const sudo = needsPassword ? ["sudo", "-S", "-p", SUDO_PROMPT, "--"] : ["sudo", "-n", "--"];
   return [
     ...sudo,
     "/bin/sh",

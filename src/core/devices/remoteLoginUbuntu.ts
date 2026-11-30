@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { type FileHandle, open } from "node:fs/promises";
+import type { Writable } from "node:stream";
 import { type DeviceView, deviceLabel } from "@shared/devices";
 import {
   type BackgroundState,
@@ -14,7 +15,7 @@ import {
   remoteLoginWords,
 } from "@shared/remoteLogin";
 import { copyCount } from "./appArchive";
-import { type FarBuild, type FarBuilds, sendCopy } from "./farBuilds";
+import type { FarBuild, FarBuilds } from "./farBuilds";
 import { farSystemOf, onHomeMacWord, REMOTE_PATH } from "./farSystems";
 import type { DevicePairing } from "./pairing";
 import { runSsh, SSH_FAILED, type SshProgram, type SshResult } from "./ssh";
@@ -36,6 +37,7 @@ import {
   STAGE_INSTALL_LINE,
   STAGE_READY_LINE,
   STAGE_RECEIVED_LINE,
+  SUDO_PROMPT,
   type SudoRight,
   sudoRejected,
   sudoStageCommand,
@@ -98,20 +100,25 @@ type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string };
 type UbuntuReady = "ready" | "linger-off";
 
 /**
- * How `stageAndInstall` ended: the installer's own answer, `wrong` when sudo
- * refused the password before anything was sent, `stopped-sending` by the time
- * limit before the installer was told to start, or `letGo` with what the check
- * before installing threw.
+ * How `stageAndInstall` ended. Once root's step was told to install: the
+ * installer's own answer. Before then, with nothing installed: `wrong` when
+ * sudo refused the password, `stopped-sending` by the time limit,
+ * `failed-sending` when the deb did not arrive whole, or `letGo` with what the
+ * check before sending or installing threw.
  */
 type StagedOutcome =
   | "ok"
   | "linger-off"
-  | "wrong"
   | "mismatch"
-  | "stopped-sending"
   | "stopped"
   | "failed"
+  | "wrong"
+  | "stopped-sending"
+  | "failed-sending"
   | { letGo: unknown };
+
+/** What root's step exits with once this computer let it go (`STAGE_AS_ROOT`). */
+const LET_GO_EXIT = 6;
 
 const SEND_TIMEOUT_MS = REMOTE_LOGIN_TIME_LIMIT_MS;
 /** The copy's count is said at most this often between its first bytes and its end. */
@@ -179,6 +186,7 @@ export class RemoteLoginUbuntu {
     );
     if (typeof outcome === "object") throw outcome.letGo;
     if (outcome === "stopped-sending") return at.step.stopped(at.name, "timeout");
+    if (outcome === "failed-sending") return at.step.refuse("failed", { name: at.name });
     if (outcome === "wrong") {
       // sudo refused it before anything was sent: no password is asked again of one caught up.
       at.beforeRunning?.();
@@ -207,12 +215,16 @@ export class RemoteLoginUbuntu {
   /**
    * Sends the checked deb to root there (`STAGE_AS_ROOT`) and installs it once
    * `beforeRunning` still lets it, in one session: the password first, when one
-   * is needed, then the deb only once sudo let root's step run, so no byte of it
-   * is ever read as a password. The password is written to `sudo -S` and then
-   * zeroed by the caller. stderr is read only for sudo's own refusal, and is not
-   * logged; stdout only for the step's own lines and the line that says linger
-   * could not be turned on (`linger-off`). An install let go ends at once: root
-   * removes what it received as its session ends, which nothing here waits on.
+   * is needed, then the deb only once sudo let root's step run and
+   * `beforeRunning` still lets it, so no byte of it is ever read as a password.
+   * sudo asking again, which it does with `SUDO_PROMPT` whatever its language,
+   * ends the session with nothing sent. The password is written to `sudo -S`
+   * and then zeroed by the caller. stderr is read only for sudo's prompt and
+   * refusal, and is not logged; stdout only for the step's own lines and the
+   * line that says linger could not be turned on (`linger-off`). The send and
+   * the install each have the time limit once. An install let go ends at once:
+   * root removes what it received as its session ends, which nothing here
+   * waits on, and a removal root could not confirm is logged.
    */
   private async stageAndInstall(
     address: string,
@@ -226,7 +238,17 @@ export class RemoteLoginUbuntu {
       beforeRunning?: () => void;
     },
   ): Promise<StagedOutcome> {
-    const size = (await stat(build.path)).size;
+    // The size sent is the size of the file read, from one opening of it.
+    const file = await open(build.path).catch(() => null);
+    if (!file) return "failed-sending";
+    const size = await file
+      .stat()
+      .then((found) => found.size)
+      .catch(() => 0);
+    if (size <= 0) {
+      await file.close();
+      return "failed-sending";
+    }
     const stage = at.stage === "updating" ? "updating" : at.stage;
     const named = { name: at.name, ...(at.deviceId ? { deviceId: at.deviceId } : {}) };
     const run = { id: `copy-${randomUUID()}` };
@@ -246,6 +268,16 @@ export class RemoteLoginUbuntu {
     const lettingGo = new Promise<{ letGo: unknown }>((resolve) => {
       letGo = (caught) => resolve({ letGo: caught });
     });
+    const stillNeeded = () => {
+      try {
+        at.beforeRunning?.();
+        return true;
+      } catch (caught) {
+        letGo(caught);
+        return false;
+      }
+    };
+    const limit = this.host.options.sendTimeoutMs ?? SEND_TIMEOUT_MS;
     const ran = runSsh({
       ...this.host.sshFor(address),
       command: sudoStageCommand(size, build.sha256, secret !== null),
@@ -255,41 +287,46 @@ export class RemoteLoginUbuntu {
         return false;
       },
       onStderr: (said) => {
-        if (secret && sudoRejected(said)) ready.hear(false);
+        if (secret && askedAgain(said)) ready.hear(false);
       },
-      stdin: async (sink) => {
+      stdin: async (sink, activity) => {
         sink.once("close", () => {
           ready.hear(false);
           received.hear(false);
         });
-        if (secret) await writeSecret(secret, sink);
-        if (!(await ready.said)) return;
-        sink.write(`${STAGE_DEB_LINE}\n`);
         try {
-          await sendCopy(build, sink, copy.add);
+          if (secret) await writeSecret(secret, sink);
+          if (!(await ready.said) || !stillNeeded()) return;
+          sink.write(`${STAGE_DEB_LINE}\n`);
+          const sent = await sendBounded(file, size, sink, copy.add).finally(copy.end);
+          if (sent < size || !(await received.said) || !stillNeeded()) return;
         } finally {
-          copy.end();
-        }
-        if (!(await received.said)) return;
-        try {
-          at.beforeRunning?.();
-        } catch (caught) {
-          letGo(caught);
-          return;
+          await file.close().catch(() => {});
         }
         at.step.say(stage, remoteLoginWords.installing(at.name), named);
         installing = true;
+        activity.end();
         sink.write(`${STAGE_INSTALL_LINE}\n`);
       },
-      // One session holds the send and the install, each once under its own limit.
-      timeoutMs: 2 * (this.host.options.sendTimeoutMs ?? SEND_TIMEOUT_MS),
+      // The send is bounded from the start, and the install from its own start.
+      idleTimeoutMs: limit,
+      timeoutMs: limit,
     });
     const ended = await Promise.race([ran, lettingGo]);
-    if ("letGo" in ended) return ended;
-    if (ended.stopped) return installing ? "stopped" : "stopped-sending";
+    if ("letGo" in ended) {
+      void ran.then((after) => {
+        if (after.stopped || after.code !== LET_GO_EXIT)
+          console.warn(`[devices] could not confirm the package sent to ${at.name} was removed.`);
+      });
+      return ended;
+    }
+    if (!installing) {
+      if (secret && askedAgain(ended.stderr)) return "wrong";
+      return ended.stopped ? "stopped-sending" : "failed-sending";
+    }
+    if (ended.stopped) return "stopped";
     if (ended.code === 0) return lingerOff(ended.stdout) ? "linger-off" : "ok";
     if (ended.code === 65) return "mismatch";
-    if (secret && sudoRejected(ended.stderr)) return "wrong";
     return "failed";
   }
 
@@ -411,6 +448,36 @@ export function afterLogoutLines(
 ): readonly string[] {
   if (!user || (background !== "running" && background !== "at-login")) return [];
   return remoteLoginWords.afterLogout(device, user);
+}
+
+/** sudo asked for the password again, or said it did not work: its prompt is this app's own, in any language. */
+function askedAgain(stderr: string): boolean {
+  return stderr.split(SUDO_PROMPT).length > 2 || sudoRejected(stderr);
+}
+
+/**
+ * Writes the first `size` bytes of `file` to `sink`, and answers how many it
+ * wrote: fewer when the file ended early or the sink closed.
+ */
+async function sendBounded(
+  file: FileHandle,
+  size: number,
+  sink: Writable,
+  sent: (bytes: number) => void,
+): Promise<number> {
+  let written = 0;
+  for await (const chunk of file.createReadStream({ start: 0, end: size - 1, autoClose: false })) {
+    if (sink.destroyed) break;
+    const bytes = chunk as Buffer;
+    written += bytes.length;
+    sent(bytes.length);
+    if (!sink.write(bytes))
+      await new Promise<void>((resolve) => {
+        sink.once("drain", resolve);
+        sink.once("close", resolve);
+      });
+  }
+  return written;
 }
 
 /** A line root's step says once, or that it never will: the first answer stands. */
