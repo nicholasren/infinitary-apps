@@ -16,11 +16,13 @@ it("keeps a program question's request with no usage for Observe alone, outside 
       turn: async () => ({
         text: '{"ok":true}',
         source: "xai/grok-cheap",
-        usage: {
-          model: { provider: "xai", id: "grok-cheap" },
-          usage: { request: { kind: "turn" } },
-          observed: true,
-        },
+        observed: [
+          {
+            model: { provider: "xai", id: "grok-cheap" },
+            usage: { request: { kind: "turn" } },
+            observed: true,
+          },
+        ],
       }),
     },
     recordUsage: (input) => store.record({ ...input, at: Date.now() }),

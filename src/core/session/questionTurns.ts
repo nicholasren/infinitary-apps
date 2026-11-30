@@ -22,9 +22,16 @@ export type QuestionUsage = {
   observed?: true;
 };
 
-export type QuestionTurn =
-  | { text: string; source: string; usage?: QuestionUsage }
-  | { failed: string; source?: string; usage?: QuestionUsage };
+/**
+ * `usage` is the one accounting record a question keeps: the last turn's
+ * that carried usage, as before request marks. `observed` holds each
+ * request no accounting reader has a record for, kept for Observe apart
+ * from it, so a retry with none never replaces the attempt that had one.
+ */
+export type QuestionTurn = (
+  | { text: string; source: string }
+  | { failed: string; source?: string }
+) & { usage?: QuestionUsage; observed?: QuestionUsage[] };
 
 /** What a named model comes to right now: it answers, the walk answers for it, or nothing does. */
 export type QuestionPinState = "ready" | "fallback" | "held";
@@ -133,6 +140,7 @@ export class QuestionTurns {
     if (!factory) return { failed: "no-model" };
     const source = `${model.provider}/${model.id}`;
     let burned: QuestionUsage | undefined;
+    const observed: QuestionUsage[] = [];
     let session: ModelSession | undefined;
     let unsubscribe: (() => void) | undefined;
     /** Which bound ended the call: our own wall clock, or the caller's. */
@@ -196,24 +204,19 @@ export class QuestionTurns {
             this.options.noteCutOff?.(binding.accountId, event.cutOff);
           }
         }
-        const counted = event.type === "turn_end" ? (event.usage ?? event.observed) : undefined;
-        if (counted) {
-          burned = {
-            ...(binding.accountId ? { accountId: binding.accountId } : {}),
-            model,
-            usage: counted,
-            ...(event.type === "turn_end" && !event.usage ? { observed: true as const } : {}),
-          };
-        }
+        if (event.type !== "turn_end") return;
+        const by = { ...(binding.accountId ? { accountId: binding.accountId } : {}), model };
+        if (event.usage) burned = { ...by, usage: event.usage };
+        if (event.observed) observed.push({ ...by, usage: event.observed, observed: true });
       });
       const prompting = session.prompt(input.text);
       // A session whose abort does not settle its turn still cannot hold the
       // caller past the bound.
       prompting.catch(() => {});
       await Promise.race([prompting, stopped]);
-      if (ended) return { failed: ended, source, ...wrap(burned) };
-      if (failure) return { failed: failure, source, ...wrap(burned) };
-      return { text: answer, source, ...wrap(burned) };
+      if (ended) return { failed: ended, source, ...wrap(burned, observed) };
+      if (failure) return { failed: failure, source, ...wrap(burned, observed) };
+      return { text: answer, source, ...wrap(burned, observed) };
     } catch (caught) {
       // Session creation and the prompt itself both land here; the reason is
       // recorded rather than the message, which can carry a provider's prose.
@@ -221,7 +224,7 @@ export class QuestionTurns {
         failed:
           ended || (caught instanceof Error && caught.name === "AbortError" ? "timeout" : "error"),
         source,
-        ...wrap(burned),
+        ...wrap(burned, observed),
       };
     } finally {
       clearTimeout(timer);
@@ -377,6 +380,9 @@ function stopReason(signal: AbortSignal): "timeout" | "aborted" {
   return reason?.name === "TimeoutError" ? "timeout" : "aborted";
 }
 
-function wrap(usage: QuestionUsage | undefined): { usage?: QuestionUsage } {
-  return usage ? { usage } : {};
+function wrap(
+  usage: QuestionUsage | undefined,
+  observed: QuestionUsage[],
+): { usage?: QuestionUsage; observed?: QuestionUsage[] } {
+  return { ...(usage ? { usage } : {}), ...(observed.length ? { observed: [...observed] } : {}) };
 }

@@ -335,21 +335,27 @@ export class UsageStore {
     if (input.observed) {
       // No accounting record: Settings, reporting and cost limits read only
       // usage_events, which had no row for these requests before.
-      const each = requests.length ? requests : [{ measured: request?.measured }];
-      this.db
-        .prepare(
-          // i18n-exempt: SQL, never shown to a person
-          `INSERT INTO usage_requests (task_id, request_kind, request_calls, pause_ms, woken_by, at)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          input.taskId,
-          request?.kind ?? null,
-          callsOf(each),
-          turn?.pauseMs ?? null,
-          input.wokenBy ?? null,
-          input.at,
-        );
+      // A failed write loses only Observe's reading: every caller records
+      // before it delivers an answer or the next event, which must still go.
+      try {
+        const each = requests.length ? requests : [{ measured: request?.measured }];
+        this.db
+          .prepare(
+            // i18n-exempt: SQL, never shown to a person
+            `INSERT INTO usage_requests (task_id, request_kind, request_calls, pause_ms, woken_by, at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            input.taskId,
+            request?.kind ?? null,
+            callsOf(each),
+            turn?.pauseMs ?? null,
+            input.wokenBy ?? null,
+            input.at,
+          );
+      } catch (error) {
+        console.error("[usage] could not save a request for Observe", error);
+      }
       return written;
     }
     if (served.length === 0) {

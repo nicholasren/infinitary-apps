@@ -9,7 +9,7 @@ import {
   type DecisionUseSwitches,
 } from "@shared/decisionUses";
 import { describe, expect, it, vi } from "vitest";
-import { openInMemoryDatabase } from "../storage/db";
+import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { UsageStore } from "../storage/usageStore";
 import { CARD_READINGS } from "./cardReader";
 import {
@@ -440,62 +440,98 @@ it("does not move an unavailable named custom decision connection to another acc
 });
 
 // The usage ledger's request marks (docs/usage.md, "What a request was"): a
-// Pi request no accounting reader had a record for reaches Observe alone.
-it("keeps an adapted question's request with no usage for Observe alone, outside accounting", async () => {
-  const db = openInMemoryDatabase();
-  const store = new UsageStore(db);
-  const session = {
-    subscribe: (listener: (event: unknown) => void) => {
-      session.listener = listener;
-      return () => {};
-    },
-    listener: (_event: unknown) => {},
-    prompt: async () => {
-      session.listener({
-        type: "turn_end",
-        taskId: "task-9",
-        observed: { request: { kind: "turn" } },
-      });
-      session.listener({ type: "turn_closed", taskId: "task-9", text: "left" });
-    },
-    abort: async () => {},
-    dispose: () => {},
-  };
-  const adapted = new AdaptedDecisionModel({
-    homeDir: "/synthetic",
-    availableModels: () => [{ provider: "xai", id: "grok-cheap", slot: "low" }],
-    quotaModels: () => undefined,
-    selectAccount: () => "acct_a",
-    flagshipAccountId: () => null,
-    runtimeFor: async () => ({}) as never,
-    sessions: {
-      pi: {
-        backend: "pi",
-        controlProfile: {
-          steer: "native",
-          interruptGranularity: "turn",
-          quotaEvents: false,
-          backgroundWork: "host",
-          failureSignals: "text",
-        },
-        open: async () => session as never,
+// Pi request no accounting reader had a record for reaches Observe alone,
+// and Settings keeps the record it kept before.
+describe("an adapted question's requests in the usage ledger", () => {
+  async function ask(turnEnds: object[], prepare?: (db: AppDatabase) => void) {
+    const db = openInMemoryDatabase();
+    prepare?.(db);
+    const store = new UsageStore(db);
+    const session = {
+      subscribe: (listener: (event: unknown) => void) => {
+        session.listener = listener;
+        return () => {};
       },
-    },
+      listener: (_event: unknown) => {},
+      prompt: async () => {
+        for (const end of turnEnds)
+          session.listener({ type: "turn_end", taskId: "task-9", ...end });
+        session.listener({ type: "turn_closed", taskId: "task-9", text: "left" });
+      },
+      abort: async () => {},
+      dispose: () => {},
+    };
+    const adapted = new AdaptedDecisionModel({
+      homeDir: "/synthetic",
+      availableModels: () => [{ provider: "xai", id: "grok-cheap", slot: "low" }],
+      quotaModels: () => undefined,
+      selectAccount: () => "acct_a",
+      flagshipAccountId: () => null,
+      runtimeFor: async () => ({}) as never,
+      sessions: {
+        pi: {
+          backend: "pi",
+          controlProfile: {
+            steer: "native",
+            interruptGranularity: "turn",
+            quotaEvents: false,
+            backgroundWork: "host",
+            failureSignals: "text",
+          },
+          open: async () => session as never,
+        },
+      },
+    });
+    const service = serviceWith(adapted, undefined, DEFAULT_DECISIONS, (input) =>
+      store.record({ ...input, at: Date.now() }),
+    );
+    const answers = await service.decide(
+      { purpose: "kind", use: "kind", taskId: "task-9" },
+      { facts: {} },
+      { q: QUESTION },
+      new AbortController().signal,
+    );
+    return { answers, db, store };
+  }
+  const accounted = (db: AppDatabase) =>
+    db.prepare("SELECT input, output, cost FROM usage_events").all();
+  const measuredAttempt = { usage: { input: 1_200, output: 3, cost: 0.0024 } };
+  const unmeasuredRetry = { observed: { request: { kind: "turn" } } };
+
+  it("keeps a request with no usage for Observe alone, outside accounting", async () => {
+    const { answers, db, store } = await ask([unmeasuredRetry]);
+    expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
+    expect(accounted(db)).toEqual([]);
+    expect(
+      store.requestsOf("task-9", 0)?.kinds.map(({ kind, records }) => ({ kind, records })),
+    ).toEqual([{ kind: "turn", records: 1 }]);
   });
-  const service = serviceWith(adapted, undefined, DEFAULT_DECISIONS, (input) =>
-    store.record({ ...input, at: Date.now() }),
-  );
-  const answers = await service.decide(
-    { purpose: "kind", use: "kind", taskId: "task-9" },
-    { facts: {} },
-    { q: QUESTION },
-    new AbortController().signal,
-  );
-  expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
-  expect(db.prepare("SELECT COUNT(*) AS rows FROM usage_events").get()).toEqual({ rows: 0 });
-  expect(
-    store.requestsOf("task-9", 0)?.kinds.map(({ kind, records }) => ({ kind, records })),
-  ).toEqual([{ kind: "turn", records: 1 }]);
+
+  it("keeps a measured first attempt's record when its retry has no usage", async () => {
+    const { answers, db } = await ask([measuredAttempt, unmeasuredRetry]);
+    expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
+    expect(accounted(db)).toEqual([{ input: 1_200, output: 3, cost: 0.0024 }]);
+    expect(db.prepare("SELECT request_kind FROM usage_requests").all()).toEqual([
+      { request_kind: "turn" },
+    ]);
+  });
+
+  it("answers and keeps the accounting record when Observe's request cannot be saved", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { answers, db } = await ask([measuredAttempt, unmeasuredRetry], (db) =>
+        db.exec("DROP TABLE usage_requests"),
+      );
+      expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
+      expect(accounted(db)).toEqual([{ input: 1_200, output: 3, cost: 0.0024 }]);
+      expect(logged).toHaveBeenCalledWith(
+        "[usage] could not save a request for Observe",
+        expect.any(Error),
+      );
+    } finally {
+      logged.mockRestore();
+    }
+  });
 });
 
 describe("what a pinned offering comes to", () => {

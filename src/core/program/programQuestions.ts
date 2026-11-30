@@ -40,13 +40,13 @@ export class ProgramQuestions {
     } catch {
       turn = { failed: "error" };
     }
-    if (turn.usage)
+    for (const burned of [...(turn.usage ? [turn.usage] : []), ...(turn.observed ?? [])])
       this.options.recordUsage?.({
         taskId: attribution,
-        ...(turn.usage.accountId ? { accountId: turn.usage.accountId } : {}),
-        ...(turn.usage.model ? { model: turn.usage.model } : {}),
-        usage: turn.usage.usage,
-        ...(turn.usage.observed ? { observed: true as const } : {}),
+        ...(burned.accountId ? { accountId: burned.accountId } : {}),
+        ...(burned.model ? { model: burned.model } : {}),
+        usage: burned.usage,
+        ...(burned.observed ? { observed: true as const } : {}),
       });
     return "failed" in turn ? { failed: turn.failed } : { text: turn.text };
   }
