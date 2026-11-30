@@ -85,10 +85,11 @@ export type RunCardsHost = {
  *
  * A merge, a plan, a preview, a validation question, a required action, a
  * put-off, a browser or a picture keeps its own card: those decide a change
- * or need the card's own controls. A crewmate's card joins only when it
- * declared itself a question (`asking`) or asks to send a kept write, and
- * only with a body the run card can draw as it is: no script, no field of
- * its own and no picture or media. The app's own approval card of the task's
+ * or need the card's own controls. A crewmate's decision joins only with
+ * a body the run card can draw as it is: no script, no field of its own and
+ * no picture or media. Whether it declared itself a question (`asking`) is
+ * not read, since the card store keeps no such column and a restart would
+ * put every row back on the stack. The app's own approval card of the task's
  * held calls joins whole, since its rows' fields are named by their asks.
  */
 export function takesRow(card: Card, task: TaskRecord | undefined): boolean {
@@ -110,10 +111,7 @@ export function takesRow(card: Card, task: TaskRecord | undefined): boolean {
     return card.actions.every(
       (action) => action.effect?.kind === "request_write" && action.effect.integration,
     );
-  if (card.author !== "crewmate") return false;
-  const asks =
-    card.asking === true || card.actions.some((action) => action.effect?.kind === "request_write");
-  return asks && !OWN_CONTROLS.test(card.body);
+  return card.author === "crewmate" && !OWN_CONTROLS.test(card.body);
 }
 
 /** What only a card's own frame can draw: a script, a field, a picture or a recording. */

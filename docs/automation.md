@@ -286,7 +286,7 @@ A desktop view whose hello does not list `event-screen-offer` is sent the card w
 
 Each rule whose runs led to the crew's own work shows the captain one card while that work asks something (`RunCards`, `src/core/orchestrator/runCards.ts`).
 Its id is `card-run-<rule id>`, its title the rule's name and the time of its earliest run still asking, and the card service keeps it in step with the stack each time it pushes it.
-A card is a row when its task is the crew's own work a run led to (`shape.internal_step` and a run from `TaskCapture.automationRun`) and the captain answers it with one of its buttons and nothing else: a crewmate's question (`asking`) or kept write with a plain body, or the app's approval card of a task's held calls, Build rows included.
+A card is a row when its task is the crew's own work a run led to (`shape.internal_step` and a run from `TaskCapture.automationRun`) and the captain answers it with one of its buttons and nothing else: a crewmate's decision with a plain body, a question or a kept write, or the app's approval card of a task's held calls, Build rows included.
 A merge card, a plan, a preview, a validation question, a required action, a put-off, a browser, a picture, a script or a field of the card's own keeps its own card, and so does work the captain started or the first mate kept the captain's.
 Each row names the task that asks, draws the card's body as written and its buttons as one choice, marked with the crew's pick.
 A row keeps its own card on the record, so its thread, its task's captain gate and its evidence stay that card's; the views draw it only on the run card, and only while the run card is up and lists it.

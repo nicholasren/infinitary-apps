@@ -80,7 +80,8 @@ describe("a run's card", () => {
   it("gathers the crew's questions from a rule's runs into one card titled by the rule", async () => {
     const h = await crew(3);
     const one = await h.ask(0, RUN);
-    const two = await h.ask(1, RUN);
+    // A decision that never said it asks, as every card reads after a restart: the card store keeps no `asking`.
+    const two = await h.ask(1, RUN, { ...question(1), asking: undefined });
     // A control: work the captain asked for keeps its own card.
     const theirs = await h.ask(2, undefined);
 
