@@ -155,7 +155,7 @@ export const DISCARD_DEB = [
   'P="$(cd -P -- "$C" && pwd -P)" || exit 2',
   'cd -P -- "$T" && [ "$(pwd -P)" = "$P/firstmate-$N" ] || exit 2',
   'set -- $(ls -di .) && [ "$1" = "$I" ] || exit 2',
-  'rm -f -- infinitary.deb && cd .. || exit 1',
+  "rm -f -- infinitary.deb && cd .. || exit 1",
   'set -- $(ls -di "firstmate-$N") && [ "$1" = "$I" ] && rmdir -- "firstmate-$N"',
 ].join("\n");
 
