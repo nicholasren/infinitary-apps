@@ -1,13 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewmate, intentOf, setup } from "../../../tests/helpers/crewHarness";
+import { timedWaitOver } from "../orchestrator/jobWakes";
 import { Ticker } from "../orchestrator/ticker";
+import { renderWake } from "../orchestrator/wakes";
 import type { ModelSession, SessionEvent, SessionSpec } from "../session/session";
 import { CLAUDE_MODEL_PROVIDER } from "./claudeQueryCore";
 import { defaultClaudeConfigDir } from "./claudeQuota";
+import { clientTranscriptAt, encodeClaudeProjectDir } from "./claudeTranscript";
 import { createClaudeSessionFactory } from "./session";
 
 /**
@@ -22,8 +25,9 @@ import { createClaudeSessionFactory } from "./session";
  * after the reopen read the conversation from the cache.
  *
  * OPT-IN ONLY (`INFINITARY_CLAUDE_TIMED_WAIT_LIVE=1`), never in CI: it spends
- * a few turns of the person's plan and waits several minutes. It never
- * starts a sign-in. `INFINITARY_CLAUDE_TIMED_WAIT_OUT` names a file for the
+ * two turns of the person's plan and waits several minutes. It stops itself
+ * at a third turn or past `MAX_REQUESTS` model requests, the cost the
+ * captain was asked to allow. It never starts a sign-in. `INFINITARY_CLAUDE_TIMED_WAIT_OUT` names a file for the
  * readings. Stand-ins: the workspace (a plain folder), the routing (this
  * model) and the first mate (its wakes are only kept).
  */
@@ -31,8 +35,14 @@ import { createClaudeSessionFactory } from "./session";
 const LIVE = process.env.INFINITARY_CLAUDE_TIMED_WAIT_LIVE === "1";
 const OUT = process.env.INFINITARY_CLAUDE_TIMED_WAIT_OUT;
 const PUBLISH_MINUTES = 6;
+/** The idle-client job lets a client go after 5 minutes: a shorter wait never lets it go. */
+const SHORTEST_WAIT_MINUTES = 5;
 /** Past this the crewmate did not take the brief's "about 6 minutes" as its wait. */
 const LONGEST_WAIT_MINUTES = 15;
+/** The brief's turn and the sweep's steer; a third is a turn the probe did not ask for. */
+const MAX_TURNS = 2;
+/** The ceiling on model requests one run may make, as the live check's cost declares it. */
+const MAX_REQUESTS = 8;
 const TICK_MS = 15_000;
 const MODEL = "claude-opus-5-5";
 const VERSION = `4.${randomBytes(1)[0]}.${randomBytes(1)[0]}`;
@@ -69,62 +79,50 @@ function clientProcesses(): { pid: number; rssKiB: number }[] {
     .map(({ pid, rssKiB }) => ({ pid, rssKiB }));
 }
 
-type Entry = { type?: string; timestamp?: string; message?: Record<string, unknown> };
+type Block = { type?: string; name?: string; text?: string; input?: { command?: unknown } };
+type Entry = {
+  type?: string;
+  isSidechain?: boolean;
+  message?: { id?: string; content?: unknown; usage?: Record<string, number | undefined> };
+};
 
-/** The client's transcript lines for this run, from the folders whose name carries `token`. */
-function transcript(projects: string, token: string): Entry[] {
-  const entries: Entry[] = [];
-  for (const name of existsSync(projects) ? readdirSync(projects) : []) {
-    if (!name.includes(token)) continue;
-    for (const file of readdirSync(join(projects, name)).filter((each) => each.endsWith(".jsonl")))
-      for (const line of readFileSync(join(projects, name, file), "utf8").split("\n"))
-        if (line.trim()) entries.push(JSON.parse(line) as Entry);
-  }
-  return entries;
+/** The session's own transcript, in the order the client wrote it, without subagents' lines. */
+function mainEntries(file: string | null): Entry[] {
+  if (!file) return [];
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line) as Entry)
+    .filter((entry) => !entry.isSidechain);
+}
+
+function blocks(entry: Entry): Block[] {
+  const content = entry.message?.content;
+  if (typeof content === "string") return [{ type: "text", text: content }];
+  return Array.isArray(content) ? (content as Block[]) : [];
 }
 
 function shellCommands(entries: Entry[]): string[] {
-  return entries.flatMap((entry) => {
-    const content = entry.message?.content;
-    return (Array.isArray(content) ? content : [])
-      .filter((block) => block?.type === "tool_use" && block.name === "Bash")
-      .map((block) => String(block.input?.command ?? ""));
-  });
+  return entries.flatMap((entry) =>
+    blocks(entry)
+      .filter((block) => block.type === "tool_use" && block.name === "Bash")
+      .map((block) => String(block.input?.command ?? "")),
+  );
 }
 
-/** What each report the crewmate sent carried. */
-function reportsIn(entries: Entry[]): string[] {
-  return entries.flatMap((entry) => {
-    const content = entry.message?.content;
-    return (Array.isArray(content) ? content : [])
-      .filter((block) => block?.type === "tool_use" && String(block.name).endsWith("report"))
-      .map((block) => JSON.stringify(block.input));
-  });
+/** One model request's usage: the client writes a line a content block, each carrying its reply's id and usage. */
+function usageOf(entry: Entry) {
+  const usage = entry.message?.usage ?? {};
+  return {
+    id: entry.message?.id ?? "",
+    input: usage.input_tokens ?? 0,
+    cacheWrite: usage.cache_creation_input_tokens ?? 0,
+    cacheRead: usage.cache_read_input_tokens ?? 0,
+  };
 }
 
-type RequestUsage = { at: number; input: number; cacheWrite: number; cacheRead: number };
-
-/**
- * Each model request's usage, one row a request: the client writes a line a
- * content block, every line of one reply carrying that reply's usage.
- */
-function requests(entries: Entry[]): RequestUsage[] {
-  const byId = new Map<string, RequestUsage>();
-  for (const entry of entries) {
-    const message = entry.message as
-      | { id?: string; usage?: Record<string, number | undefined> }
-      | undefined;
-    if (entry.type !== "assistant" || !message?.id || !message.usage) continue;
-    const usage = message.usage;
-    byId.set(message.id, {
-      at: Date.parse(entry.timestamp ?? "") || 0,
-      input: usage.input_tokens ?? 0,
-      cacheWrite: usage.cache_creation_input_tokens ?? 0,
-      cacheRead: usage.cache_read_input_tokens ?? 0,
-    });
-  }
-  return [...byId.values()].sort((a, b) => a.at - b.at);
-}
+const replies = (entries: Entry[]) =>
+  entries.filter((entry) => entry.type === "assistant" && entry.message?.id && entry.message.usage);
 
 /**
  * Release notes the brief carries, never sent before (a fresh tag): they make
@@ -140,26 +138,67 @@ function notes(words: number): string {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function until(what: string, done: () => boolean, withinMs: number): Promise<void> {
+  for (const deadline = Date.now() + withinMs; !done(); await pause(1000))
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+}
+
 describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () => {
   it("waits by check_back with no sleep, its client lets go, and the sweep's steer carries it on from the cache", async () => {
     const configDir = defaultClaudeConfigDir();
-    const projects = join(configDir, "projects");
     const factory = createClaudeSessionFactory({
       configDir,
       clock: { now: () => Date.now(), register: () => () => {} },
     });
     const events: SessionEvent[] = [];
+    const turns: { text: string; at: number; clients: number; endedAt?: number }[] = [];
+    const refused: string[] = [];
+    let letGo: { at: number; before: number; after: number } | undefined;
+    let requests = 0;
+    let stopped = "";
     let cwd = "";
     let session: ModelSession | undefined;
     const open = async (spec: SessionSpec): Promise<ModelSession> => {
       mkdirSync(spec.cwd, { recursive: true });
       cwd = spec.cwd;
-      session = await factory.open({
+      const live = await factory.open({
         ...spec,
         model: { provider: CLAUDE_MODEL_PROVIDER, id: MODEL },
       });
-      session.subscribe((event) => events.push(event));
-      return session;
+      live.subscribe((event) => {
+        events.push(event);
+        if (event.type === "request_started" && ++requests > MAX_REQUESTS && !stopped) {
+          stopped = `more than ${MAX_REQUESTS} model requests`;
+          void live.abort(stopped);
+        }
+      });
+      const prompt = live.prompt.bind(live);
+      live.prompt = async (text, ...rest) => {
+        if (turns.length >= MAX_TURNS || stopped) {
+          refused.push(text);
+          stopped ||= `an unasked turn: ${text.slice(0, 120)}`;
+          return;
+        }
+        const turn: (typeof turns)[number] = {
+          text,
+          at: Date.now(),
+          clients: clientProcesses().length,
+        };
+        turns.push(turn);
+        try {
+          await prompt(text, ...rest);
+        } finally {
+          turn.endedAt = Date.now();
+        }
+      };
+      const detach = live.detach.bind(live);
+      live.detach = async () => {
+        const before = clientProcesses().length;
+        await detach();
+        letGo ??= { at: Date.now(), before, after: clientProcesses().length };
+      };
+      session = live;
+      return live;
     };
     const harness = setup(fakeCrewmate(), {
       now: () => Date.now(),
@@ -172,8 +211,8 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       now: () => Date.now(),
       timers: { repeat: () => 0, cancel: () => {} },
     });
-    // The project folder's name is the working copy's path, which carries the scratch root's name.
-    const token = () => cwd.split("/").find((part) => part.startsWith("infinitary-crew-")) ?? "\0";
+    const transcriptFile = () =>
+      session ? clientTranscriptAt(configDir, cwd, session.sessionId) : null;
     try {
       const { taskId } = await supervisor.intake.commission({
         title: "Report the published version",
@@ -185,15 +224,26 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
           ].join("\n\n"),
         ),
       });
-      const briefed = Date.now();
-      for (; !events.some((event) => event.type === "turn_end"); ) await pause(1000);
-      await pause(2000);
+      // The brief's turn has settled once the host recorded the check-back and the idle clock.
+      await until(
+        "the brief's turn to end on a recorded check-back",
+        () =>
+          stopped !== "" ||
+          (turns[0]?.endedAt !== undefined &&
+            tasks.get(taskId)?.delivery?.checkBack !== undefined &&
+            typeof tasks.get(taskId)?.idleSince === "number"),
+        5 * 60_000,
+      );
+      expect(stopped).toBe("");
       const back = tasks.get(taskId)?.delivery?.checkBack;
       log(`client ${MODEL}, task ${taskId}, session ${session?.sessionId}`);
       log(`check-back: ${JSON.stringify(back)}; gate ${JSON.stringify(tasks.get(taskId)?.gate)}`);
-      expect(back).toBeDefined();
+      const gate = tasks.get(taskId)?.gate;
+      expect(gate?.kind).toBe("at-time");
+      // The words the sweep steers with at a check-back's time, its gate carrying no job.
+      const steer = gate ? renderWake(timedWaitOver(gate)) : "";
       const waitMinutes = ((back?.until ?? 0) - (back?.at ?? 0)) / 60_000;
-      expect(waitMinutes).toBeGreaterThan(5);
+      expect(waitMinutes).toBeGreaterThan(SHORTEST_WAIT_MINUTES);
       expect(waitMinutes).toBeLessThanOrEqual(LONGEST_WAIT_MINUTES);
       expect(
         events.filter(
@@ -202,78 +252,93 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
             ((event as { count?: number }).count ?? 0) > 0,
         ),
       ).toEqual([]);
-      const before = clientProcesses();
+      const running = clientProcesses();
       log(
-        `client processes after the brief: ${before.length} (${before.reduce((sum, row) => sum + row.rssKiB, 0)} KiB)`,
+        `client processes after the brief: ${running.length} (${running.reduce((sum, row) => sum + row.rssKiB, 0)} KiB)`,
       );
-      expect(before.length).toBeGreaterThan(0);
+      expect(running.length).toBeGreaterThan(0);
 
       supervisor.watch.startWatchdog(ticker);
       const sessionId = session?.sessionId;
-      let letGoAt = 0;
-      let wokenAt = 0;
-      let published = false;
-      for (
-        const deadline = briefed + (LONGEST_WAIT_MINUTES + 5) * 60_000;
-        Date.now() < deadline;
-      ) {
-        await pause(TICK_MS);
-        if (!published && Date.now() - briefed >= PUBLISH_MINUTES * 60_000) {
-          writeFileSync(join(cwd, "release.txt"), `Published version ${VERSION}.\n`);
-          published = true;
-          log(`published at ${Math.round((Date.now() - briefed) / 1000)} s`);
-        }
-        const prompts = events.length;
+      let beforeLetGo = new Set<string>();
+      const deadline = (back?.until ?? 0) + 5 * 60_000;
+      const reported = () =>
+        tasks
+          .reportEntries(taskId)
+          .some((entry) => entry.at > (turns[1]?.at ?? Infinity) && entry.text.includes(VERSION));
+      while (!stopped && Date.now() < deadline && !(turns[1]?.endedAt && reported())) {
         ticker.tick();
-        await pause(500);
-        if (!letGoAt && clientProcesses().length === 0) {
-          letGoAt = Date.now();
-          log(`client let go at ${Math.round((letGoAt - briefed) / 1000)} s`);
-        }
-        if (!wokenAt && events.slice(prompts).some((event) => event.type === "request_started")) {
-          wokenAt = Date.now();
+        if (letGo && beforeLetGo.size === 0) {
+          // The release publishes while the client is gone, before the check-back's time.
+          writeFileSync(join(cwd, "release.txt"), `Published version ${VERSION}.\n`);
+          beforeLetGo = new Set(
+            replies(mainEntries(transcriptFile())).map((entry) => usageOf(entry).id),
+          );
           log(
-            `the sweep's steer reopened the session at ${Math.round((wokenAt - briefed) / 1000)} s`,
+            `client let go at ${Math.round((letGo.at - (back?.at ?? 0)) / 1000)} s; ${letGo.before} processes before, ${letGo.after} after; published`,
           );
         }
-        const said = reportsIn(transcript(projects, token()));
-        if (
-          wokenAt &&
-          events.at(-1)?.type === "turn_end" &&
-          said.some((input) => input.includes(VERSION))
-        )
-          break;
+        await pause(turns[1] && !turns[1].endedAt ? 1000 : TICK_MS);
       }
       supervisor.watch.stopWatchdog();
-      const entries = transcript(projects, token());
-      const reports = reportsIn(entries);
-      log(`reports: ${JSON.stringify(reports)}`);
+      log(
+        `turns: ${JSON.stringify(turns.map(({ text, ...rest }) => ({ ...rest, text: text.slice(0, 200) })))}`,
+      );
+      log(
+        `stopped: ${stopped || "no"}; refused turns ${refused.length}; model requests ${requests}`,
+      );
+      const entries = mainEntries(transcriptFile());
+      log(
+        `reports: ${JSON.stringify(tasks.reportEntries(taskId).map(({ at, text }) => ({ at, text })))}`,
+      );
       log(`shell commands: ${JSON.stringify(shellCommands(entries))}`);
-      expect(letGoAt).toBeGreaterThan(0);
-      expect(wokenAt).toBeGreaterThan(letGoAt);
+      expect(stopped).toBe("");
+      expect(turns).toHaveLength(2);
+      expect(letGo?.before).toBeGreaterThan(0);
+      expect(letGo?.after).toBe(0);
+      expect(turns[1]?.text).toContain(steer);
+      expect(turns[1]?.at).toBeGreaterThanOrEqual(back?.until ?? Infinity);
+      expect(turns[1]?.at).toBeGreaterThan(letGo?.at ?? Infinity);
+      expect(turns[1]?.clients).toBe(0);
       expect(session?.sessionId).toBe(sessionId);
-      expect(reports.some((input) => input.includes(VERSION))).toBe(true);
+      expect(reported()).toBe(true);
       expect(shellCommands(entries).filter((command) => /\bsleep\b/.test(command))).toEqual([]);
 
-      const rows = requests(entries);
-      const lastBefore = rows.filter((row) => row.at < letGoAt).at(-1);
-      const firstAfter = rows.find((row) => row.at >= wokenAt - TICK_MS);
-      log(`requests: ${JSON.stringify(rows)}`);
-      const context = lastBefore
-        ? lastBefore.input + lastBefore.cacheWrite + lastBefore.cacheRead
-        : 0;
+      // The first request after the steer, against the last one before the let-go.
+      const lastBefore = replies(entries)
+        .filter((entry) => beforeLetGo.has(usageOf(entry).id))
+        .at(-1);
+      const steerLine = entries.findIndex(
+        (entry) =>
+          entry.type === "user" && blocks(entry).some((block) => block.text?.includes(steer)),
+      );
+      const firstAfter = replies(entries.slice(steerLine + 1)).find(
+        (entry) => !beforeLetGo.has(usageOf(entry).id),
+      );
+      expect(steerLine).toBeGreaterThanOrEqual(0);
+      const prior = lastBefore ? usageOf(lastBefore) : undefined;
+      const resumed = firstAfter ? usageOf(firstAfter) : undefined;
+      const context = prior ? prior.input + prior.cacheWrite + prior.cacheRead : 0;
       log(
-        `last request before letting go: context ${context}; first after the reopen: read ${firstAfter?.cacheRead}, written ${firstAfter?.cacheWrite}, uncached ${firstAfter?.input}; ratio ${((firstAfter?.cacheRead ?? 0) / context).toFixed(3)}`,
+        `last request before letting go: ${JSON.stringify(prior)}, context ${context}; first after the steer: ${JSON.stringify(resumed)}; ratio ${((resumed?.cacheRead ?? 0) / context).toFixed(3)}`,
       );
       expect(context).toBeGreaterThan(8000);
-      expect((firstAfter?.cacheRead ?? 0) / context).toBeGreaterThanOrEqual(0.95);
+      expect((resumed?.cacheRead ?? 0) / context).toBeGreaterThanOrEqual(0.95);
     } finally {
       supervisor.watch.stopWatchdog();
       session?.dispose();
       await session?.closed();
-      for (const name of existsSync(projects) ? readdirSync(projects) : [])
-        if (cwd && name.includes(token()))
-          rmSync(join(projects, name), { recursive: true, force: true });
+      if (cwd) {
+        const folders = new Set([cwd]);
+        try {
+          folders.add(realpathSync(cwd));
+        } catch {}
+        for (const folder of folders)
+          rmSync(join(configDir, "projects", encodeClaudeProjectDir(folder)), {
+            recursive: true,
+            force: true,
+          });
+      }
     }
   });
 });
