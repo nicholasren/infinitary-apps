@@ -21,7 +21,8 @@ struct PhoneSentRows: View {
 struct PhoneSentPictureRow: View {
     let sent: PhoneSentPictures
     @Environment(\.phoneSentSession) private var session
-    @State private var shown: [Int: Data] = [:]
+    /// Each picture read so far, drawn small: the row keeps no full picture, which only its open viewer reads.
+    @State private var shown: [Int: UIImage] = [:]
     @State private var gone: Set<Int> = []
     /// The picture open in the viewer, by its place in the order sent.
     @State private var open: Int?
@@ -42,12 +43,8 @@ struct PhoneSentPictureRow: View {
         .task(id: Reading(sent: sent, inReach: session?.contact == "in-reach")) { await read() }
         .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
             if let open, let session {
-                let ready = readyIndices
-                // A picture that arrives while the viewer is open joins its pages in the order sent, the one shown kept.
-                CardMediaView(presentation: presentation(ready, showing: open), session: session,
-                              title: PhoneMessages.sentPicturesViewerTitle(),
-                              onIndex: { at in if ready.indices.contains(at) { self.open = ready[at] } })
-                    .id(ready)
+                PhoneSentPictureViewer(sent: sent, session: session, ready: readyIndices, showing: open,
+                                       onShowing: { self.open = $0 })
             }
         }
     }
@@ -68,7 +65,7 @@ struct PhoneSentPictureRow: View {
         } else {
             Button { open = index } label: {
                 Group {
-                    if let data = shown[index], let image = UIImage(data: data) {
+                    if let image = shown[index] {
                         Image(uiImage: image).resizable().scaledToFit()
                     } else {
                         PhoneTheme.surface.frame(width: Self.height)
@@ -92,30 +89,74 @@ struct PhoneSentPictureRow: View {
             // Only the computer's word that a copy is gone or changed draws it gone; a read that failed stays unread,
             // read again the next time the row appears or the computer comes back in reach.
             guard let read else { continue }
-            if let data = read.image, UIImage(data: data) != nil { shown[index] = data } else { gone.insert(index) }
+            if let data = read.image, let image = UIImage(data: data) { shown[index] = Self.small(image) } else { gone.insert(index) }
         }
+    }
+
+    /// A picture at the tile's height on this screen, so the row holds a few kilobytes, never the picture sent.
+    private static func small(_ image: UIImage) -> UIImage {
+        let scale = UITraitCollection.current.displayScale
+        let tall = height * max(scale, 1)
+        guard image.size.height > tall, image.size.height > 0 else { return image }
+        let size = CGSize(width: image.size.width * tall / image.size.height, height: tall)
+        return image.preparingThumbnail(of: size) ?? image
     }
 
     private struct Reading: Equatable { let sent: PhoneSentPictures; let inReach: Bool }
 
     private var readyIndices: [Int] { sent.pictures.indices.filter { shown[$0] != nil } }
 
-    /// The viewer pages the pictures whose copies are there, in the order sent, opened at the one shown.
-    private func presentation(_ ready: [Int], showing: Int) -> PhoneJSON {
-        let pictures: [PhoneJSON] = ready.map { index in
+    static func name(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? PhoneMessages.sentPictureUnnamed() : trimmed
+    }
+}
+
+/// The viewer a press on a sent picture opens: it reads the full pictures the row drew, holds them only while open,
+/// and pages them in the order sent.
+private struct PhoneSentPictureViewer: View {
+    let sent: PhoneSentPictures
+    let session: ReadOnlySession
+    let ready: [Int]
+    let showing: Int
+    let onShowing: (Int) -> Void
+    @State private var full: [Int: Data] = [:]
+    @State private var read = false
+
+    var body: some View {
+        Group {
+            if read, !pages.isEmpty {
+                CardMediaView(presentation: presentation, session: session,
+                              title: PhoneMessages.sentPicturesViewerTitle(),
+                              onIndex: { at in if pages.indices.contains(at) { onShowing(pages[at]) } })
+                    .id(pages)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: ready) {
+            for index in ready where full[index] == nil {
+                guard let data = await session.sentPicture(sent, number: index + 1)?.image else { continue }
+                if Task.isCancelled { return }
+                full[index] = data
+            }
+            read = true
+        }
+    }
+
+    /// The pictures read in full, in the order sent; one whose full read failed is left out of the pages.
+    private var pages: [Int] { ready.filter { full[$0] != nil } }
+
+    private var presentation: PhoneJSON {
+        let pictures: [PhoneJSON] = pages.map { index in
             let picture = sent.pictures[index]
             return .object([
-                "src": .string("data:\(picture.mimeType);base64,\(shown[index]!.base64EncodedString())"),
-                "alt": .string(Self.name(picture.name)),
+                "src": .string("data:\(picture.mimeType);base64,\(full[index]!.base64EncodedString())"),
+                "alt": .string(PhoneSentPictureRow.name(picture.name)),
             ])
         }
         return .object(["type": .string("pictures"), "pictures": .array(pictures),
-                        "index": .number(Double(ready.firstIndex(of: showing) ?? 0))])
-    }
-
-    private static func name(_ name: String) -> String {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? PhoneMessages.sentPictureUnnamed() : trimmed
+                        "index": .number(Double(pages.firstIndex(of: showing) ?? 0))])
     }
 }
 

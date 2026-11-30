@@ -76,32 +76,37 @@ export function keptReads(): { count: number; bytes: number } {
 }
 
 /**
- * How many times `element` has come into view; a window without the observer
- * counts it seen once, at once.
+ * How many times `element` has come into view, and whether it is in view
+ * now; a window without the observer counts it seen once, at once, and in
+ * view from then on.
  */
-function useSeen(element: React.RefObject<HTMLElement | null>): number {
+function useSeen(element: React.RefObject<HTMLElement | null>): { seen: number; inView: boolean } {
   const [seen, setSeen] = useState(0);
+  const [inView, setInView] = useState(false);
   useEffect(() => {
     const target = element.current;
     if (!target) return;
     if (typeof IntersectionObserver === "undefined") {
       setSeen(1);
+      setInView(true);
       return;
     }
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) setSeen((count) => count + 1);
+      const now = entries.some((entry) => entry.isIntersecting);
+      setInView(now);
+      if (now) setSeen((count) => count + 1);
     });
     observer.observe(target);
     return () => observer.disconnect();
   }, [element]);
-  return seen;
+  return { seen, inView };
 }
 
 type Shown = { state: "reading" } | { state: "ready"; src: string } | { state: "gone" };
 
 export function SentPictureRow({ sent }: { sent: SentPictures }) {
   const row = useRef<HTMLDivElement>(null);
-  const seen = useSeen(row);
+  const { seen, inView } = useSeen(row);
   const [shown, setShown] = useState<Shown[]>(() =>
     sent.pictures.map(() => ({ state: "reading" })),
   );
@@ -111,6 +116,8 @@ export function SentPictureRow({ sent }: { sent: SentPictures }) {
   const { owner, pictures } = sent;
   const states = useRef(shown);
   states.current = shown;
+  const showable = useRef(false);
+  showable.current = inView || open !== null;
 
   // Each time the row comes into view, read every picture not read yet. Only
   // the computer's word that a copy is gone or changed draws it gone; a read
@@ -121,7 +128,8 @@ export function SentPictureRow({ sent }: { sent: SentPictures }) {
     pictures.forEach((_, index) => {
       if (states.current[index]?.state !== "reading") return;
       void readPicture(owner, index + 1).then((read) => {
-        if (!live || !read) return;
+        // A read that answers after its row left view keeps the tile unread.
+        if (!live || !read || (read.state === "ready" && !showable.current)) return;
         setShown((now) =>
           now.map((was, at) =>
             at !== index
@@ -137,6 +145,18 @@ export function SentPictureRow({ sent }: { sent: SentPictures }) {
       live = false;
     };
   }, [seen, owner, pictures]);
+
+  // A row out of view lets its pictures go, unless its viewer is open, so a
+  // long history holds no more than the rows in view and the kept reads; it
+  // reads them again, from the kept reads when they are there, on its return.
+  useEffect(() => {
+    if (inView || open !== null) return;
+    setShown((now) =>
+      now.some((one) => one.state === "ready")
+        ? now.map((one) => (one.state === "ready" ? { state: "reading" } : one))
+        : now,
+    );
+  }, [inView, open]);
 
   // The viewer pages the pictures whose copies are there, in the order sent,
   // and stays on the one shown as more of them arrive.

@@ -181,3 +181,23 @@ test("keeps the window's pictures under its bound, dropping the least recently s
   asked[3]?.answer(big);
   await again;
 });
+
+// Review of the sent rows: a row scrolled past must not keep its full pictures.
+test("lets a row's pictures go once it leaves view, and draws them again from the kept reads on its return", async () => {
+  const asked = slowComputer();
+  const host = mount(sentWith(905, ["dock.png"]));
+  await expect.poll(() => asked.length).toBe(1);
+  const green = png("#1e8449");
+  asked[0]?.answer(green);
+  const greenSrc = `data:image/png;base64,${green.state === "ready" ? green.data : ""}`;
+  const image = () => tile(host, 1)?.querySelector("img")?.getAttribute("src");
+  await expect.poll(image).toBe(greenSrc);
+  const inView = watchView(host.querySelector("[data-sent-pictures]"));
+  window.scrollTo(0, 3000);
+  await expect.poll(() => inView.now).toBe(false);
+  await expect.poll(image).toBeUndefined();
+  window.scrollTo(0, 0);
+  await expect.poll(image).toBe(greenSrc);
+  // The kept read drew it again: the computer was asked once.
+  expect(asked).toHaveLength(1);
+});
