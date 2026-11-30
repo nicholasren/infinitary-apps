@@ -384,6 +384,8 @@ export class RemoteLoginUbuntu {
         if ("asks" in installed && installed.asks === "password") return installed;
         return step.refuse("failed");
       }
+      // Saved only on the way to an install: a package went in just now.
+      const justInstalled = saved;
       await save();
       try {
         options.stillNeeded?.();
@@ -440,8 +442,9 @@ export class RemoteLoginUbuntu {
           });
         return this.host.device(device.id);
       }
-      // Stopped by the time limit while `work update` ran there: it may already have updated.
-      if (ran.stopped) return step.uncertain(deviceLabel(device));
+      // Stopped by the time limit while `work update` ran there, or the connection lost once a
+      // package went in: it may already have updated, and its address needs no correcting.
+      if (ran.stopped || (justInstalled && lost(ran))) return step.uncertain(deviceLabel(device));
       // The package is already there: a connection lost now is lost while sending.
       if (ran.code === SSH_FAILED) {
         const refused = await this.host.refusedOver(address, sshRefusal(ran.stderr), true);

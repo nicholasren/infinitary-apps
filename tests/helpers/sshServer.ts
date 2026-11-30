@@ -98,6 +98,12 @@ export type SshServer = {
    */
   freeze: () => void;
   thaw: () => void;
+  /**
+   * Every session this server holds ends at once, as a connection lost on the
+   * way: each client sees SSH fail, and what the session ran there goes on
+   * without it. The server goes on taking new ones.
+   */
+  drop: () => void;
   stop: () => Promise<void>;
 };
 
@@ -134,18 +140,21 @@ function running(pid: number): boolean {
   }
 }
 
-function processTree(pid: number): number[] {
-  let kids: number[] = [];
+function childrenOf(pid: number): number[] {
   try {
-    kids = execFileSync("/usr/bin/pgrep", ["-P", String(pid)], { encoding: "utf8" })
+    return execFileSync("/usr/bin/pgrep", ["-P", String(pid)], { encoding: "utf8" })
       .trim()
       .split("\n")
       .map(Number)
       .filter((each) => each > 0);
   } catch {
     // pgrep exits 1 when nothing is under it.
+    return [];
   }
-  return [pid, ...kids.flatMap(processTree)];
+}
+
+function processTree(pid: number): number[] {
+  return [pid, ...childrenOf(pid).flatMap(processTree)];
 }
 
 function keygen(path: string, passphrase = ""): string {
@@ -471,6 +480,13 @@ export async function startSshServer(
     thaw: () => {
       for (const pid of frozen) signalIfAlive(pid, "SIGCONT");
       frozen = [];
+    },
+    drop: () => {
+      if (server.pid === undefined) return;
+      // Each session is the listener's child and that child's own, which holds the
+      // connection; what the session ran goes on without them, as it would there.
+      for (const session of childrenOf(server.pid))
+        for (const part of [session, ...childrenOf(session)]) signalIfAlive(part, "SIGKILL");
     },
     stop: async () => {
       for (const pid of frozen) signalIfAlive(pid, "SIGCONT");

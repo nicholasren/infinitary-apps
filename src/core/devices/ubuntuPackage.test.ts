@@ -187,7 +187,7 @@ async function stage(
   upTo: "ready" | "half" | "received" | "install",
   options: {
     passwordLine?: boolean;
-    rmFails?: boolean;
+    rmFails?: "stage" | "install";
     aptExit?: number;
     lingerFails?: boolean;
   } = {},
@@ -223,8 +223,18 @@ async function stage(
     `exit ${options.aptExit ?? 0}`,
   ]);
   tool("loginctl", [`exit ${options.lingerFails ? 1 : 0}`]);
-  // Nothing either step made or was given can be removed.
-  if (options.rmFails) tool("rm", ["exit 1"]);
+  // Either root's staging folder, the first one made, cannot be removed, or
+  // nothing the install's own step made or was given can: its folder, the
+  // second one made, and the deb in the staging folder.
+  if (options.rmFails)
+    tool("rm", [
+      `first="$(/usr/bin/sed -n 1p ${file("staged")})"`,
+      `second="$(/usr/bin/sed -n 2p ${file("staged")})"`,
+      options.rmFails === "stage"
+        ? 'if [ "$2" = "$first" ]; then exit 1; fi'
+        : 'case "$2" in "$second" | "$first/infinitary.deb") exit 1 ;; esac',
+      'exec /bin/rm "$@"',
+    ]);
   const child = spawn(
     "/bin/sh",
     ["-c", STAGE_AS_ROOT, "firstmate", String(deb.length), sum, INSTALL_AS_ROOT],
@@ -345,24 +355,52 @@ describe("root's step that receives the package", () => {
   });
 
   it.each([
-    ["once let go", "received", {}, 6, false, false],
-    ["after an install, keeping its exit", "install", {}, 0, true, false],
+    ["its staging folder once let go", "received", "stage", {}, 6, false, false],
     [
-      "after an install that could not turn on linger",
+      "its staging folder after an install, keeping its exit",
+      "install",
+      "stage",
+      {},
+      0,
+      true,
+      false,
+    ],
+    [
+      "the install's own after an install, keeping its exit",
+      "install",
+      "install",
+      {},
+      0,
+      true,
+      false,
+    ],
+    [
+      "the install's own after an install that could not turn on linger",
+      "install",
       "install",
       { lingerFails: true },
       0,
       true,
       true,
     ],
-    ["after a failed install, keeping its exit", "install", { aptExit: 100 }, 100, true, false],
+    [
+      "the install's own after a failed install, keeping its exit",
+      "install",
+      "install",
+      { aptExit: 100 },
+      100,
+      true,
+      false,
+    ],
   ] as const)(
-    "says so when it could not remove what it made or was given %s",
-    async (_, upTo, more, code, installed, lingerSaid) => {
-      const ran = await stage(upTo, { rmFails: true, ...more });
+    "says so when it could not remove %s",
+    async (_, upTo, rmFails, more, code, installed, lingerSaid) => {
+      const ran = await stage(upTo, { rmFails, ...more });
       const said = ran.stdout.split("\n");
       expect(ran.status).toBe(code);
       expect(ran.wasInstalled()).toBe(installed);
+      // Only the one that could not be removed is left, and that is said.
+      expect(ran.left()).toHaveLength(1);
       expect(said).toContain(STAGE_KEPT_LINE);
       expect(said.includes(LINGER_OFF_LINE)).toBe(lingerSaid);
     },

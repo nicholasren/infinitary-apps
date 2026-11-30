@@ -638,7 +638,7 @@ Match tries the normal connection route before trying a package update for a wor
 When the connection cannot update an installed Linux copy, Match tries the saved address or a candidate from the worker’s current local or private connection before asking for one.
 It still verifies the Remote Login host and the worker’s grant, and shows any questions inside that worker’s row.
 When that address is refused - unreachable, or another account, worker or package there - the worker's address form opens prefilled with it and says why, so it can be corrected.
-An installer or restart there that ran past its time limit, or whose connection was lost once it was told to install, may already have updated it, so that warning stays as it is, with no form to try again, whether the address was tried on its own or typed, confirmed and answered with a password in the form.
+An installer or restart there that ran past its time limit, or whose connection was lost once it was told to install or, after a package went in, to start again, may already have updated it, so that warning stays as it is, with no form to try again, whether the address was tried on its own or typed, confirmed and answered with a password in the form.
 The worker's questions and address form are its own: another update's or an add's questions, field and refusal stay in their own place, and a reply or Cancel reaches only the flow that asked it.
 That fallback asks the worker without getting the AppImage for that system first, since the worker may need the package instead; any copy it asks for is got when it asks.
 The package route refuses a worker already running a kept AppImage, even if an Ubuntu package is also installed.
