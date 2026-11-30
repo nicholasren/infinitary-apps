@@ -332,6 +332,30 @@
   "cardRevisionLinksUnavailable": "改动链接不可用",
   "cardRevisionMore": "还有 {count} 个",
   "cardRevisionShowFewer": "收起",
+  "cardRunDecline": "暂不",
+  "cardRunDeclineWords": "对上面每一行都回答不，各按其方式。",
+  "cardRunFinished": {
+    "plural": "count",
+    "other": "已完成 {count} 个"
+  },
+  "cardRunHow": "每一行都已选好船员的选择。按需修改后一次全部发送。",
+  "cardRunLead": {
+    "plural": "count",
+    "other": "这项自动化的运行带来的 {count} 个任务需要你回答。"
+  },
+  "cardRunMeta": "自动化",
+  "cardRunRowChoice": "你对 {task} 的回答",
+  "cardRunRowLeft": "已在别处回答或关闭",
+  "cardRunRowUnsafe": "这个任务会读取不可信的外部数据，请谨慎对待它的话。",
+  "cardRunSend": "发送我的选择",
+  "cardRunSendWords": "把每一行的选择发送给提问的任务。",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "一项自动化",
+  "cardRunWaiting": {
+    "plural": "count",
+    "other": "还有 {count} 个等待下一轮"
+  },
+  "cardRunWaitingHow": "你发送这些回答后，接下来的行会出现在这张卡片上。",
   "cardSavedResetCrewWaits": "除非你使用一次已保存的重置，否则船员的工作会改用较弱的模型，或等到额度重置。",
   "cardSavedResetCrewWaitsThere": "除非你使用一次已保存的重置，否则船员{where}进行的工作会改用较弱的模型，或等到额度重置。",
   "cardSavedResetsNow": {

@@ -535,6 +535,48 @@
       <string>%1$ld개 부분 제거됨</string>
     </dict>
   </dict>
+  <key>cardRunFinished</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld개 완료</string>
+    </dict>
+  </dict>
+  <key>cardRunLead</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>이 자동화의 실행에서 나온 작업 %1$ld개가 답을 기다립니다.</string>
+    </dict>
+  </dict>
+  <key>cardRunWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld개가 다음 차례를 기다립니다</string>
+    </dict>
+  </dict>
   <key>cardSavedResetsNow</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

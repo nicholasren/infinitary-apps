@@ -64,6 +64,8 @@ import { MergeCardActions } from "./mergeCardActions";
 import type { ProjectFilter } from "./projectFilter";
 import { reviewedTaskOf } from "./reviewCard";
 import { reviewHistory } from "./reviewHistory";
+import { decliningAction, parseRunCardArg, runRowFieldOf } from "./runCards";
+import { escapeCardText } from "./cardText";
 import { holdsMerge, type MergeBehind } from "./settleCardFacts";
 import { askedUnderCardLine } from "./threadWords";
 import type { TypedWake } from "./wakes";
@@ -335,6 +337,44 @@ export class CardActions {
         });
     }
     return this.core.cards.thread(id);
+  }
+
+  /**
+   * The captain's Send my picks or Not now on a rule's run card (docs/automation.md,
+   * "A run's card"), already checked against the offer it showed: each row
+   * it took answers for is answered through its own card's click, with
+   * the row's pick, or its own way to say no, and only the answers to the
+   * fields its own body draws. A row whose card refuses stays open, and the
+   * run card raised next lists it again.
+   */
+  answerRunCard(arg: string | undefined, answers: readonly CardAnswer[] | undefined): void {
+    const parsed = parseRunCardArg(arg);
+    if (!parsed) return;
+    const runs = this.core.cards.runs;
+    runs.holding(() => {
+      for (const { card } of runs.answerable(parsed.ruleId)) {
+        const field = runRowFieldOf(card.id);
+        const picked =
+          parsed.answer === "decline"
+            ? decliningAction(card)
+            : (card.actions.find(
+                (action) =>
+                  action.id === answers?.find((answer) => answer.name === field)?.values[0],
+              ) ??
+              card.actions.find((action) => action.default) ??
+              card.actions[0]);
+        if (!picked) continue;
+        const own = (answers ?? []).filter((answer) =>
+          card.body.includes(`name="${escapeCardText(answer.name)}"`),
+        );
+        try {
+          this.act(card.id, picked.id, "chrome", { answers: own });
+          runs.noteAnswered(card.id, picked.label);
+        } catch (caught) {
+          console.warn(`[crew] a run card's row ${card.id} was not answered:`, caught);
+        }
+      }
+    });
   }
 
   /** A task's title for a feed line, or what the caller had when there is no record. */
@@ -649,6 +689,19 @@ export class CardActions {
       card.author === "host" &&
       effect?.kind === "request_write" &&
       effect.integration &&
+      submission !== undefined
+    ) {
+      const gesture = gestureSchema.safeParse(submission);
+      if (!gesture.success || gesture.data.remounted || gesture.data.offerId !== card.offerId) {
+        this.core.cards.showOpenCard(card.id);
+        throw new CardChoiceUnavailableError("action-changed");
+      }
+    }
+    // A rule's run card answers the rows of the offer it showed, whose
+    // body draws each row's card as it stood (docs/automation.md, "A run's card").
+    if (
+      effect?.kind === "host" &&
+      effect.op === "answer-run-card" &&
       submission !== undefined
     ) {
       const gesture = gestureSchema.safeParse(submission);

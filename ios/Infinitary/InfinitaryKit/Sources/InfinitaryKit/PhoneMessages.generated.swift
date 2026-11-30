@@ -675,6 +675,21 @@ public enum PhoneMessages {
     public static func `cardRevisionLinksUnavailable`() -> String { PhoneWords.format("cardRevisionLinksUnavailable", []) }
     public static func `cardRevisionMore`(`count`: String) -> String { PhoneWords.format("cardRevisionMore", [`count`]) }
     public static func `cardRevisionShowFewer`() -> String { PhoneWords.format("cardRevisionShowFewer", []) }
+    public static func `cardRunDecline`() -> String { PhoneWords.format("cardRunDecline", []) }
+    public static func `cardRunDeclineWords`() -> String { PhoneWords.format("cardRunDeclineWords", []) }
+    public static func `cardRunFinished`(`count`: Int) -> String { PhoneWords.format("cardRunFinished", [`count`]) }
+    public static func `cardRunHow`() -> String { PhoneWords.format("cardRunHow", []) }
+    public static func `cardRunLead`(`count`: Int) -> String { PhoneWords.format("cardRunLead", [`count`]) }
+    public static func `cardRunMeta`() -> String { PhoneWords.format("cardRunMeta", []) }
+    public static func `cardRunRowChoice`(`task`: String) -> String { PhoneWords.format("cardRunRowChoice", [`task`]) }
+    public static func `cardRunRowLeft`() -> String { PhoneWords.format("cardRunRowLeft", []) }
+    public static func `cardRunRowUnsafe`() -> String { PhoneWords.format("cardRunRowUnsafe", []) }
+    public static func `cardRunSend`() -> String { PhoneWords.format("cardRunSend", []) }
+    public static func `cardRunSendWords`() -> String { PhoneWords.format("cardRunSendWords", []) }
+    public static func `cardRunTitle`(`rule`: String, `time`: String) -> String { PhoneWords.format("cardRunTitle", [`rule`, `time`]) }
+    public static func `cardRunUnnamed`() -> String { PhoneWords.format("cardRunUnnamed", []) }
+    public static func `cardRunWaiting`(`count`: Int) -> String { PhoneWords.format("cardRunWaiting", [`count`]) }
+    public static func `cardRunWaitingHow`() -> String { PhoneWords.format("cardRunWaitingHow", []) }
     public static func `cardSavedResetCrewWaits`() -> String { PhoneWords.format("cardSavedResetCrewWaits", []) }
     public static func `cardSavedResetCrewWaitsThere`(`where`: String) -> String { PhoneWords.format("cardSavedResetCrewWaitsThere", [`where`]) }
     public static func `cardSavedResetsNow`(`account`: String, `count`: Int) -> String { PhoneWords.format("cardSavedResetsNow", [`account`, `count`]) }
@@ -5827,6 +5842,21 @@ extension PhoneWords {
         "cardRevisionLinksUnavailable": [],
         "cardRevisionMore": ["count"],
         "cardRevisionShowFewer": [],
+        "cardRunDecline": [],
+        "cardRunDeclineWords": [],
+        "cardRunFinished": ["count"],
+        "cardRunHow": [],
+        "cardRunLead": ["count"],
+        "cardRunMeta": [],
+        "cardRunRowChoice": ["task"],
+        "cardRunRowLeft": [],
+        "cardRunRowUnsafe": [],
+        "cardRunSend": [],
+        "cardRunSendWords": [],
+        "cardRunTitle": ["rule", "time"],
+        "cardRunUnnamed": [],
+        "cardRunWaiting": ["count"],
+        "cardRunWaitingHow": [],
         "cardSavedResetCrewWaits": [],
         "cardSavedResetCrewWaitsThere": ["where"],
         "cardSavedResetsNow": ["account", "count"],
@@ -10345,6 +10375,9 @@ extension PhoneWords {
         "cardRecordFoldMessages": "count",
         "cardRevisedPartsNew": "count",
         "cardRevisedPartsRemoved": "count",
+        "cardRunFinished": "count",
+        "cardRunLead": "count",
+        "cardRunWaiting": "count",
         "cardSavedResetsNow": "count",
         "cardThreadJumpNew": "count",
         "cardThreadMessageCount": "count",

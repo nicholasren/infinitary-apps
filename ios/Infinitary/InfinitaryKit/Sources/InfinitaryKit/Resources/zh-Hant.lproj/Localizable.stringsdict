@@ -535,6 +535,48 @@
       <string>移除 %1$ld 個部分</string>
     </dict>
   </dict>
+  <key>cardRunFinished</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>已完成 %1$ld 個</string>
+    </dict>
+  </dict>
+  <key>cardRunLead</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>這項自動化的執行帶來的 %1$ld 個任務需要你回答。</string>
+    </dict>
+  </dict>
+  <key>cardRunWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>還有 %1$ld 個等待下一輪</string>
+    </dict>
+  </dict>
   <key>cardSavedResetsNow</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

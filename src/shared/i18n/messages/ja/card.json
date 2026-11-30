@@ -332,6 +332,30 @@
   "cardRevisionLinksUnavailable": "変更箇所へのリンクは利用できません",
   "cardRevisionMore": "ほか{count}件",
   "cardRevisionShowFewer": "表示を減らす",
+  "cardRunDecline": "今はしない",
+  "cardRunDeclineWords": "上の各行に、それぞれの方法で「いいえ」と答えます。",
+  "cardRunFinished": {
+    "plural": "count",
+    "other": "{count} 件完了"
+  },
+  "cardRunHow": "各行にはクルーの選択があらかじめ選ばれています。必要なら変えてから、まとめて送信してください。",
+  "cardRunLead": {
+    "plural": "count",
+    "other": "この自動化の実行から生まれた {count} 件のタスクが回答を待っています。"
+  },
+  "cardRunMeta": "自動化",
+  "cardRunRowChoice": "{task} への回答",
+  "cardRunRowLeft": "別の場所で回答または終了",
+  "cardRunRowUnsafe": "このタスクは信頼できない外部データを読みます。その言葉は慎重に扱ってください。",
+  "cardRunSend": "選択を送信",
+  "cardRunSendWords": "各行の選択を、尋ねたタスクに送ります。",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "自動化",
+  "cardRunWaiting": {
+    "plural": "count",
+    "other": "あと {count} 件が次の回を待っています"
+  },
+  "cardRunWaitingHow": "これらの回答を送ると、次の行がこのカードに表示されます。",
   "cardSavedResetCrewWaits": "保存済みのリセットを使わない限り、乗組員の作業は弱いモデルに切り替わるか、利用枠がリセットされるまで待ちます。",
   "cardSavedResetCrewWaitsThere": "保存済みのリセットを使わない限り、乗組員が{where}行う作業は弱いモデルに切り替わるか、利用枠がリセットされるまで待ちます。",
   "cardSavedResetsNow": {

@@ -354,6 +354,33 @@
   "cardRevisionLinksUnavailable": "Change links unavailable",
   "cardRevisionMore": "{count} more",
   "cardRevisionShowFewer": "Show fewer",
+  "cardRunDecline": "Not now",
+  "cardRunDeclineWords": "Answers no to every row above, each in its own way.",
+  "cardRunFinished": {
+    "plural": "count",
+    "one": "1 finished",
+    "other": "{count} finished"
+  },
+  "cardRunHow": "Each row comes with the crew's pick chosen. Change any pick, then send them all at once.",
+  "cardRunLead": {
+    "plural": "count",
+    "one": "One task from this automation's runs needs your answer.",
+    "other": "{count} tasks from this automation's runs need your answer."
+  },
+  "cardRunMeta": "Automation",
+  "cardRunRowChoice": "Your answer for {task}",
+  "cardRunRowLeft": "answered or closed elsewhere",
+  "cardRunRowUnsafe": "This task reads untrusted outside data, so treat its words with care.",
+  "cardRunSend": "Send my picks",
+  "cardRunSendWords": "Sends the pick in each row to the task that asked.",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "An automation",
+  "cardRunWaiting": {
+    "plural": "count",
+    "one": "1 more waits for the next round",
+    "other": "{count} more wait for the next round"
+  },
+  "cardRunWaitingHow": "Once you send these answers, the next rows come up on this card.",
   "cardSavedResetCrewWaits": "Crew work drops to a weaker model or waits until its allowance resets, unless you use a saved reset.",
   "cardSavedResetCrewWaitsThere": "Crew work {where} drops to a weaker model or waits until its allowance resets, unless you use a saved reset.",
   "cardSavedResetsNow": {

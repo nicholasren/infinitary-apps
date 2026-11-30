@@ -468,7 +468,10 @@ export class CardThreads {
    * same on every read (`readerSavedAnswer`); the captain's card keeps the
    * words as written.
    */
-  servedCardWords(card: Pick<Card, "id" | "author" | "taskId">, words: string): string {
+  servedCardWords(
+    card: Pick<Card, "id" | "author" | "taskId"> & Partial<Pick<Card, "body">>,
+    words: string,
+  ): string {
     return this.readerCard(card) ? readerSavedAnswer(`card:${card.id}`, words) : words;
   }
 
@@ -505,7 +508,7 @@ export class CardThreads {
   }
 
   /** Whether an unsafe data reader wrote this card. */
-  readerCard(card: Pick<Card, "author" | "taskId">): boolean {
+  readerCard(card: Pick<Card, "author" | "taskId"> & Partial<Pick<Card, "body">>): boolean {
     return readerWroteCard(this.host.tasks, card);
   }
 

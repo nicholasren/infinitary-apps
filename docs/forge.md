@@ -736,6 +736,7 @@ One `write-answered` steer names every outcome, each sent write's answer fenced 
 A write outside the project, a release file and a validation effect are refused, and `emit_card` refuses a card naming a reader's ask.
 A web page the reader waits to open (`WebReadAsk`, `docs/agents-reach.md`, "Web pages") joins the same card as a row showing `GET` and its whole address, and the card adds a lead about pages, its title naming pages alone, writes on one place and pages, or calls and pages; its click opens the page once through `ReaderWebService.sendTaken`, and the steer carries the page's first part fenced under `web-data`.
 A reader's Build row joins the same card but is never sent: the click files it as the captain picked on its row (`docs/agents-reach.md`, "A reader's Build rows").
+A reader that is the crew's own work from an automation's run, such as an outside intake round, keeps this card on the record, and the captain answers it as a row of the rule's run card, whose Send my picks clicks it with that row's ticks and Build rows (`docs/automation.md`, "A run's card").
 
 ### A change that answers an issue
 

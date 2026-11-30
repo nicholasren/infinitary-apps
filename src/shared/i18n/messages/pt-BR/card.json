@@ -376,6 +376,36 @@
   "cardRevisionLinksUnavailable": "Links de alteração indisponíveis",
   "cardRevisionMore": "mais {count}",
   "cardRevisionShowFewer": "Mostrar menos",
+  "cardRunDecline": "Agora não",
+  "cardRunDeclineWords": "Responde não a cada linha acima, cada uma do seu jeito.",
+  "cardRunFinished": {
+    "plural": "count",
+    "one": "1 concluída",
+    "many": "{count} concluídas",
+    "other": "{count} concluídas"
+  },
+  "cardRunHow": "Cada linha vem com a escolha da tripulação marcada. Mude o que quiser e envie tudo de uma vez.",
+  "cardRunLead": {
+    "plural": "count",
+    "one": "Uma tarefa das execuções desta automação precisa da sua resposta.",
+    "many": "{count} tarefas das execuções desta automação precisam da sua resposta.",
+    "other": "{count} tarefas das execuções desta automação precisam da sua resposta."
+  },
+  "cardRunMeta": "Automação",
+  "cardRunRowChoice": "Sua resposta para {task}",
+  "cardRunRowLeft": "respondida ou fechada em outro lugar",
+  "cardRunRowUnsafe": "Esta tarefa lê dados externos não confiáveis; trate as palavras dela com cuidado.",
+  "cardRunSend": "Enviar minhas escolhas",
+  "cardRunSendWords": "Envia a escolha de cada linha para a tarefa que perguntou.",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "Uma automação",
+  "cardRunWaiting": {
+    "plural": "count",
+    "one": "Mais 1 espera a próxima rodada",
+    "many": "Mais {count} esperam a próxima rodada",
+    "other": "Mais {count} esperam a próxima rodada"
+  },
+  "cardRunWaitingHow": "Quando você enviar essas respostas, as próximas linhas aparecem neste cartão.",
   "cardSavedResetCrewWaits": "O trabalho da tripulação passa para um modelo mais fraco ou espera até a franquia renovar, a menos que você use uma redefinição salva.",
   "cardSavedResetCrewWaitsThere": "O trabalho da tripulação {where} passa para um modelo mais fraco ou espera até a franquia renovar, a menos que você use uma redefinição salva.",
   "cardSavedResetsNow": {

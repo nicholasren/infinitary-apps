@@ -535,6 +535,48 @@
       <string>%1$ldか所削除</string>
     </dict>
   </dict>
+  <key>cardRunFinished</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld 件完了</string>
+    </dict>
+  </dict>
+  <key>cardRunLead</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>この自動化の実行から生まれた %1$ld 件のタスクが回答を待っています。</string>
+    </dict>
+  </dict>
+  <key>cardRunWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>あと %1$ld 件が次の回を待っています</string>
+    </dict>
+  </dict>
   <key>cardSavedResetsNow</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

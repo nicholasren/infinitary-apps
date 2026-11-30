@@ -687,6 +687,60 @@
       <string>%1$ld partes removidas</string>
     </dict>
   </dict>
+  <key>cardRunFinished</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>1 concluída</string>
+      <key>many</key>
+      <string>%1$ld concluídas</string>
+      <key>other</key>
+      <string>%1$ld concluídas</string>
+    </dict>
+  </dict>
+  <key>cardRunLead</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Uma tarefa das execuções desta automação precisa da sua resposta.</string>
+      <key>many</key>
+      <string>%1$ld tarefas das execuções desta automação precisam da sua resposta.</string>
+      <key>other</key>
+      <string>%1$ld tarefas das execuções desta automação precisam da sua resposta.</string>
+    </dict>
+  </dict>
+  <key>cardRunWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Mais 1 espera a próxima rodada</string>
+      <key>many</key>
+      <string>Mais %1$ld esperam a próxima rodada</string>
+      <key>other</key>
+      <string>Mais %1$ld esperam a próxima rodada</string>
+    </dict>
+  </dict>
   <key>cardSavedResetsNow</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

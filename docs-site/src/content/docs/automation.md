@@ -110,6 +110,12 @@ They put up no card just to tell you they finished, and none waits for your **Do
 A card from one of them asks only for what only you can give, such as a yes or a choice, or tells you something you should see.
 Merge cards still come to you.
 
+An automation shows its tasks' questions on one card, named for the automation and the time it ran.
+Each row names the task that asks, with your crew's pick already marked.
+Change any pick, then choose **Send my picks**, or **Not now** to answer no to every row.
+A later run adds its rows to the same card while you have not answered it.
+The card takes eight answers at a time; the rest wait in a fold and come up next.
+
 If you want one task's result as a card, such as a morning briefing, say so in the automation's prompt.
 If you start one of these tasks yourself, its result comes back to you.
 

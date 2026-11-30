@@ -354,6 +354,33 @@
   "cardRevisionLinksUnavailable": "Änderungslinks nicht verfügbar",
   "cardRevisionMore": "{count} weitere",
   "cardRevisionShowFewer": "Weniger anzeigen",
+  "cardRunDecline": "Nicht jetzt",
+  "cardRunDeclineWords": "Sagt Nein zu jeder Zeile oben, jeweils auf ihre eigene Art.",
+  "cardRunFinished": {
+    "plural": "count",
+    "one": "1 erledigt",
+    "other": "{count} erledigt"
+  },
+  "cardRunHow": "In jeder Zeile ist die Wahl der Crew schon ausgewählt. Ändere, was du willst, und sende dann alles auf einmal.",
+  "cardRunLead": {
+    "plural": "count",
+    "one": "Eine Aufgabe aus den Läufen dieser Automatisierung braucht deine Antwort.",
+    "other": "{count} Aufgaben aus den Läufen dieser Automatisierung brauchen deine Antwort."
+  },
+  "cardRunMeta": "Automatisierung",
+  "cardRunRowChoice": "Deine Antwort für {task}",
+  "cardRunRowLeft": "anderswo beantwortet oder geschlossen",
+  "cardRunRowUnsafe": "Diese Aufgabe liest nicht vertrauenswürdige Daten von außen; lies ihre Worte mit Vorsicht.",
+  "cardRunSend": "Meine Wahl senden",
+  "cardRunSendWords": "Sendet die Wahl jeder Zeile an die Aufgabe, die gefragt hat.",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "Eine Automatisierung",
+  "cardRunWaiting": {
+    "plural": "count",
+    "one": "1 weitere wartet auf die nächste Runde",
+    "other": "{count} weitere warten auf die nächste Runde"
+  },
+  "cardRunWaitingHow": "Sobald du diese Antworten sendest, erscheinen die nächsten Zeilen auf dieser Karte.",
   "cardSavedResetCrewWaits": "Crew-Arbeit wechselt zu einem schwächeren Modell oder wartet, bis sein Kontingent zurückgesetzt wird, außer du löst einen gespeicherten Reset ein.",
   "cardSavedResetCrewWaitsThere": "Crew-Arbeit {where} wechselt zu einem schwächeren Modell oder wartet, bis sein Kontingent zurückgesetzt wird, außer du löst einen gespeicherten Reset ein.",
   "cardSavedResetsNow": {

@@ -915,6 +915,78 @@
       <string>%1$ld جزء محذوف</string>
     </dict>
   </dict>
+  <key>cardRunFinished</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>لم يكتمل شيء</string>
+      <key>one</key>
+      <string>اكتمل صف واحد</string>
+      <key>two</key>
+      <string>اكتمل صفان</string>
+      <key>few</key>
+      <string>اكتملت %1$ld صفوف</string>
+      <key>many</key>
+      <string>اكتمل %1$ld صفًا</string>
+      <key>other</key>
+      <string>اكتمل %1$ld صف</string>
+    </dict>
+  </dict>
+  <key>cardRunLead</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>لا توجد مهام تحتاج إلى إجابتك.</string>
+      <key>one</key>
+      <string>مهمة واحدة من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.</string>
+      <key>two</key>
+      <string>مهمتان من تشغيلات هذه الأتمتة تحتاجان إلى إجابتك.</string>
+      <key>few</key>
+      <string>%1$ld مهام من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.</string>
+      <key>many</key>
+      <string>%1$ld مهمة من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.</string>
+      <key>other</key>
+      <string>%1$ld مهمة من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.</string>
+    </dict>
+  </dict>
+  <key>cardRunWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>لا شيء ينتظر</string>
+      <key>one</key>
+      <string>صف آخر ينتظر الجولة التالية</string>
+      <key>two</key>
+      <string>صفان آخران ينتظران الجولة التالية</string>
+      <key>few</key>
+      <string>%1$ld صفوف أخرى تنتظر الجولة التالية</string>
+      <key>many</key>
+      <string>%1$ld صفًا آخر ينتظر الجولة التالية</string>
+      <key>other</key>
+      <string>%1$ld صف آخر ينتظر الجولة التالية</string>
+    </dict>
+  </dict>
   <key>cardSavedResetsNow</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

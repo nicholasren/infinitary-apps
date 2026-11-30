@@ -16,6 +16,9 @@ const AUTO_SAVED_RESETS = contractChange("auto-saved-resets");
 /** The event screen's offer card's Turn on (`event-screen-offer.md`). */
 const EVENT_SCREEN_OFFER = contractChange("event-screen-offer");
 
+/** A rule's run card's Send my picks and Not now (`run-card.md`). */
+const RUN_CARD = contractChange("run-card");
+
 /** Major 15 includes this button; older read-only views still need its historical name. */
 export function readsTaskAllow(version: string, changes?: readonly string[]): boolean {
   return speaksSince(version, "15.0.0") || (changes?.includes("integration-task-allow") ?? false);
@@ -52,6 +55,16 @@ export function readsSecretKeep(changes?: readonly string[]): boolean {
  */
 export function readsEventScreenOffer(changes?: readonly string[], system?: string): boolean {
   return system === "ios" || listsChange(changes, EVENT_SCREEN_OFFER);
+}
+
+/**
+ * Whether a view reads a rule's run card's buttons (`run-card.md`): a
+ * desktop view that lists the change; the phone reads a host effect's
+ * operation as text. One without it reads the card's rows with no button,
+ * and answers them from a view that has it.
+ */
+export function readsRunCard(changes?: readonly string[], system?: string): boolean {
+  return system === "ios" || listsChange(changes, RUN_CARD);
 }
 
 /**
@@ -97,6 +110,8 @@ export interface ActionReads {
   savedReset?: boolean;
   /** Use saved resets on their own on a run-out card (`readsAutoSavedResets`); absent reads as true. */
   autoSavedResets?: boolean;
+  /** Send my picks and Not now on a run card (`readsRunCard`); absent reads as true. */
+  runCard?: boolean;
 }
 
 /** The markers only a frame carrying one of those buttons holds, so most frames pass as they are. */
@@ -107,6 +122,7 @@ const EVENT_SCREEN_MARK = '"op":"turn-on-event-screen"';
 const SECRET_BRING_MARK = '"op":"secrets-bring"';
 const SAVED_RESET_MARK = '"op":"use-saved-reset"';
 const AUTO_SAVED_RESETS_MARK = '"op":"use-saved-resets"';
+const RUN_CARD_MARK = '"op":"answer-run-card"';
 
 function effectOf(action: unknown): { kind?: unknown; integration?: unknown; op?: unknown } {
   return (action as { effect?: { kind?: unknown } } | null)?.effect ?? {};
@@ -126,6 +142,8 @@ function unread(action: unknown, reads: ActionReads): boolean {
     return true;
   if (reads.autoSavedResets === false && effect.kind === "host" && effect.op === "use-saved-resets")
     return true;
+  if (reads.runCard === false && effect.kind === "host" && effect.op === "answer-run-card")
+    return true;
   return !reads.keepGoing && effect.kind === "host" && effect.op === "keep-going-on-credits";
 }
 
@@ -137,7 +155,8 @@ export function withoutUnreadActions(value: unknown, reads: ActionReads): unknow
     reads.eventScreen !== false &&
     reads.secretBring !== false &&
     reads.savedReset !== false &&
-    reads.autoSavedResets !== false
+    reads.autoSavedResets !== false &&
+    reads.runCard !== false
   )
     return value;
   if (Array.isArray(value)) return value.map((entry) => withoutUnreadActions(entry, reads));
@@ -172,7 +191,8 @@ export function frameWithoutUnreadActions(text: string, reads: ActionReads): str
     (reads.eventScreen === false && text.includes(EVENT_SCREEN_MARK)) ||
     (reads.secretBring === false && text.includes(SECRET_BRING_MARK)) ||
     (reads.savedReset === false && text.includes(SAVED_RESET_MARK)) ||
-    (reads.autoSavedResets === false && text.includes(AUTO_SAVED_RESETS_MARK));
+    (reads.autoSavedResets === false && text.includes(AUTO_SAVED_RESETS_MARK)) ||
+    (reads.runCard === false && text.includes(RUN_CARD_MARK));
   return carries ? JSON.stringify(withoutUnreadActions(JSON.parse(text), reads)) : text;
 }
 

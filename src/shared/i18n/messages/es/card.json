@@ -376,6 +376,36 @@
   "cardRevisionLinksUnavailable": "Enlaces de cambios no disponibles",
   "cardRevisionMore": "{count} más",
   "cardRevisionShowFewer": "Mostrar menos",
+  "cardRunDecline": "Ahora no",
+  "cardRunDeclineWords": "Responde que no a cada fila de arriba, cada una a su manera.",
+  "cardRunFinished": {
+    "plural": "count",
+    "one": "1 terminada",
+    "many": "{count} terminadas",
+    "other": "{count} terminadas"
+  },
+  "cardRunHow": "Cada fila trae elegida la opción de la tripulación. Cambia la que quieras y envíalas todas a la vez.",
+  "cardRunLead": {
+    "plural": "count",
+    "one": "Una tarea de las ejecuciones de esta automatización necesita tu respuesta.",
+    "many": "{count} tareas de las ejecuciones de esta automatización necesitan tu respuesta.",
+    "other": "{count} tareas de las ejecuciones de esta automatización necesitan tu respuesta."
+  },
+  "cardRunMeta": "Automatización",
+  "cardRunRowChoice": "Tu respuesta para {task}",
+  "cardRunRowLeft": "respondida o cerrada en otro lugar",
+  "cardRunRowUnsafe": "Esta tarea lee datos externos no confiables; trata sus palabras con cuidado.",
+  "cardRunSend": "Enviar mis opciones",
+  "cardRunSendWords": "Envía la opción de cada fila a la tarea que preguntó.",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "Una automatización",
+  "cardRunWaiting": {
+    "plural": "count",
+    "one": "1 más espera a la siguiente ronda",
+    "many": "{count} más esperan a la siguiente ronda",
+    "other": "{count} más esperan a la siguiente ronda"
+  },
+  "cardRunWaitingHow": "Cuando envíes estas respuestas, las siguientes filas aparecerán en esta tarjeta.",
   "cardSavedResetCrewWaits": "El trabajo de la tripulación pasa a un modelo más débil o espera hasta que se restablezca su asignación, a menos que uses un restablecimiento guardado.",
   "cardSavedResetCrewWaitsThere": "El trabajo de la tripulación {where} pasa a un modelo más débil o espera hasta que se restablezca su asignación, a menos que uses un restablecimiento guardado.",
   "cardSavedResetsNow": {

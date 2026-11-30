@@ -23,7 +23,12 @@ export class EndedCards {
   constructor(
     private readonly store: Pick<CardStore, "markEnded" | "listEnded">,
     /** The open stack: its snapshot and its push. */
-    private readonly open: { snapshot(): Card[]; scheduleBroadcast(): void },
+    private readonly open: {
+      snapshot(): Card[];
+      scheduleBroadcast(): void;
+      /** The open cards a run card lists in their place (`RunCards`). */
+      runCardRows?(): ReadonlySet<string>;
+    },
   ) {}
 
   /** The ended cards a restart finds: only resolved rows, so none is back on the stack. */
@@ -74,10 +79,13 @@ export class EndedCards {
 
   /**
    * The stack the views draw, and only they: the stage's snapshot, which
-   * every reader in the crew reads, and the ended cards in their places.
+   * every reader in the crew reads, less the cards a run card lists, and
+   * the ended cards in their places.
    */
   stack(): Card[] {
-    const open = this.open.snapshot();
+    const rows = this.open.runCardRows?.();
+    const snapshot = this.open.snapshot();
+    const open = rows?.size ? snapshot.filter((card) => !rows.has(card.id)) : snapshot;
     if (this.cards.size === 0) return open;
     return [...open, ...[...this.cards.values()].map(endedView)].sort(compareStack);
   }

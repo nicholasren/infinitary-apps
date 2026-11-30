@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "one-card-per-automation",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "An automation asks you its questions on one card",
+      "body": "The questions an automation's tasks have for you now come on one card named for the automation and when it ran, one row per task with your crew's pick marked. Change any pick and send them all at once, or answer no to every row with Not now. A later run adds its rows to the same card until you answer it.",
+      "noPicture": "PLACEHOLDER",
+      "docsSite": ["automation"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

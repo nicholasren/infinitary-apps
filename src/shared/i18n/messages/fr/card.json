@@ -376,6 +376,36 @@
   "cardRevisionLinksUnavailable": "Liens de modification indisponibles",
   "cardRevisionMore": "{count} de plus",
   "cardRevisionShowFewer": "Afficher moins",
+  "cardRunDecline": "Pas maintenant",
+  "cardRunDeclineWords": "Répond non à chaque ligne ci-dessus, chacune à sa façon.",
+  "cardRunFinished": {
+    "plural": "count",
+    "one": "1 terminée",
+    "many": "{count} terminées",
+    "other": "{count} terminées"
+  },
+  "cardRunHow": "Chaque ligne arrive avec le choix de l'équipage sélectionné. Modifie ce que tu veux, puis envoie tout d'un coup.",
+  "cardRunLead": {
+    "plural": "count",
+    "one": "Une tâche issue des exécutions de cette automatisation attend ta réponse.",
+    "many": "{count} tâches issues des exécutions de cette automatisation attendent ta réponse.",
+    "other": "{count} tâches issues des exécutions de cette automatisation attendent ta réponse."
+  },
+  "cardRunMeta": "Automatisation",
+  "cardRunRowChoice": "Ta réponse pour {task}",
+  "cardRunRowLeft": "répondue ou fermée ailleurs",
+  "cardRunRowUnsafe": "Cette tâche lit des données extérieures non fiables ; lis ses mots avec prudence.",
+  "cardRunSend": "Envoyer mes choix",
+  "cardRunSendWords": "Envoie le choix de chaque ligne à la tâche qui a demandé.",
+  "cardRunTitle": "{rule} · {time}",
+  "cardRunUnnamed": "Une automatisation",
+  "cardRunWaiting": {
+    "plural": "count",
+    "one": "1 autre attend le tour suivant",
+    "many": "{count} autres attendent le tour suivant",
+    "other": "{count} autres attendent le tour suivant"
+  },
+  "cardRunWaitingHow": "Dès que tu envoies ces réponses, les lignes suivantes apparaissent sur cette carte.",
   "cardSavedResetCrewWaits": "Le travail de l’équipage passe à un modèle moins puissant ou attend que son allocation se réinitialise, sauf si vous utilisez une réinitialisation enregistrée.",
   "cardSavedResetCrewWaitsThere": "Le travail de l’équipage {where} passe à un modèle moins puissant ou attend que son allocation se réinitialise, sauf si vous utilisez une réinitialisation enregistrée.",
   "cardSavedResetsNow": {
