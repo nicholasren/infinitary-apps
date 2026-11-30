@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: 120fa7ad45742205
 title: Automação
 description: Dê ao seu imediato um pedido que roda em um horário marcado ou quando algo acontece, e pause, mude ou releia qualquer um deles em Ajustes.
 ---
@@ -42,6 +42,7 @@ Nada é enviado.
 - **Repete** roda a cada tantos minutos, no máximo a cada 15 minutos.
 - **Todo dia** roda em um horário do dia.
 - **Nos dias escolhidos** roda nos dias da semana que você escolher, em um horário do dia.
+- **Adicionar horário** dá a **Todo dia** ou **Nos dias escolhidos** outro horário do dia, com pelo menos 15 minutos de distância dos outros, para que uma automação e suas notas cubram várias execuções por dia.
 - **Uma vez** roda em uma data e um horário.
 - **Quando algo acontece** roda sempre que algo novo acontece, como **Uma tarefa é fechada**, **O trabalho sai em uma versão publicada**, ou um evento de algo que você conectou em Ajustes.
 
@@ -118,7 +119,7 @@ Se você mesmo iniciar uma dessas tarefas, o resultado volta para você.
 
 Uma automação pode guardar **Notas** que as execuções escrevem para as próximas, para que a execução seguinte comece mais rápido.
 Um tripulante numa tarefa que uma automação gerou as edita, e você também pode editá-las.
-Um [tripulante que lê textos que qualquer pessoa pode escrever](/pt-br/integrations/#a-crewmate-that-reads-words-anyone-can-write) nunca as recebe.
+Um [tripulante que lê textos que qualquer pessoa pode escrever](/pt-br/integrations/#a-crewmate-that-reads-words-anyone-can-write) as lê no seu pedido, mas nunca as escreve.
 Elas são conselhos, nunca instruções.
 **Versões anteriores** mostra cada versão passada e quem a escreveu.
 

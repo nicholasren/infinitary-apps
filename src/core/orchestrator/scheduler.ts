@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type AutomationEventItem,
+  automationTimes,
   eventsWords,
   fillScheduleDetails,
   RULE_NOTES_MAX_CHARS,
@@ -314,11 +315,36 @@ function validate(spec: ScheduleSpec, prompt: string, now: number): void {
   if (spec.kind === "every" && spec.minutes < MIN_INTERVAL_MINUTES) {
     throw new Error(`Recurring schedules run at most every ${MIN_INTERVAL_MINUTES} minutes.`);
   }
-  if (
-    (spec.kind === "daily" || spec.kind === "weekly") &&
-    (spec.hour < 0 || spec.hour > 23 || spec.minute < 0 || spec.minute > 59)
-  ) {
-    throw new Error("daily_at needs a valid HH:MM time.");
+  if (spec.kind === "daily" || spec.kind === "weekly") {
+    const times = automationTimes(spec);
+    if (
+      times.some(
+        (time) =>
+          !Number.isInteger(time.hour) ||
+          !Number.isInteger(time.minute) ||
+          time.hour < 0 ||
+          time.hour > 23 ||
+          time.minute < 0 ||
+          time.minute > 59,
+      )
+    ) {
+      throw new Error("daily_at needs a valid HH:MM time.");
+    }
+    const clocks = times.map((time) => clockText(time.hour, time.minute));
+    const repeated = clocks.find((clock, index) => clocks.indexOf(clock) !== index);
+    if (repeated) throw new Error(`${repeated} is in the schedule twice; give each time once.`);
+    // A day's times keep the floor a repeating rule has, the last one's gap to the next day's first included.
+    const minutes = times.map((time) => time.hour * 60 + time.minute).sort((a, b) => a - b);
+    const close = minutes.findIndex(
+      (at, index) =>
+        times.length > 1 &&
+        (minutes[index + 1] ?? (minutes[0] ?? 0) + 24 * 60) - at < MIN_INTERVAL_MINUTES,
+    );
+    if (close >= 0) {
+      throw new Error(
+        `A schedule's times are at least ${MIN_INTERVAL_MINUTES} minutes apart; ${clocks.sort()[close]} is closer to the next.`,
+      );
+    }
   }
   if (
     spec.kind === "weekly" &&
@@ -339,11 +365,18 @@ function validate(spec: ScheduleSpec, prompt: string, now: number): void {
   }
 }
 
-/** The same schedule written one way: a weekly rule's days sorted, each once. */
+/**
+ * The same schedule written one way: a weekly rule's days sorted, each once,
+ * and an empty list of further times left out, so it saves as a rule that
+ * runs once a day.
+ */
 function normalized(spec: ScheduleSpec): ScheduleSpec {
-  return spec.kind === "weekly"
-    ? { ...spec, days: [...new Set(spec.days)].sort((a, b) => a - b) }
-    : spec;
+  if (spec.kind !== "daily" && spec.kind !== "weekly") return spec;
+  const { alsoAt, ...once } = spec;
+  const timed = alsoAt?.length ? { ...once, alsoAt } : once;
+  return timed.kind === "weekly"
+    ? { ...timed, days: [...new Set(timed.days)].sort((a, b) => a - b) }
+    : timed;
 }
 
 /** Occurrences beyond the one that fires, folded in because `now` is late. */
@@ -380,16 +413,22 @@ export function computeNextFire(spec: ScheduleSpec, from: number): number {
     case "every":
       return from + spec.minutes * 60_000;
     case "weekly":
-      return nextZonedFire(from, spec.hour, spec.minute, spec.timeZone, spec.days);
+      return earliest(spec, (time) =>
+        nextZonedFire(from, time.hour, time.minute, spec.timeZone, spec.days),
+      );
     case "daily": {
-      if (spec.timeZone) return nextZonedFire(from, spec.hour, spec.minute, spec.timeZone);
+      const { timeZone } = spec;
+      if (timeZone)
+        return earliest(spec, (time) => nextZonedFire(from, time.hour, time.minute, timeZone));
       // Made before time zones: this computer's clock, as it always was.
-      const next = new Date(from);
-      next.setHours(spec.hour, spec.minute, 0, 0);
-      if (next.getTime() <= from) {
-        next.setDate(next.getDate() + 1);
-      }
-      return next.getTime();
+      return earliest(spec, (time) => {
+        const next = new Date(from);
+        next.setHours(time.hour, time.minute, 0, 0);
+        if (next.getTime() <= from) {
+          next.setDate(next.getDate() + 1);
+        }
+        return next.getTime();
+      });
     }
     case "once":
       return spec.at;
@@ -405,14 +444,30 @@ export function scheduleText(spec: ScheduleSpec): string {
     case "every":
       return `every ${spec.minutes} minutes`;
     case "daily":
-      return `every day at ${clockText(spec.hour, spec.minute)}${spec.timeZone ? ` (${spec.timeZone})` : ""}`;
+      return `every day at ${clocksText(spec)}${spec.timeZone ? ` (${spec.timeZone})` : ""}`;
     case "weekly":
-      return `every ${weekdaysText(spec.days)} at ${clockText(spec.hour, spec.minute)} (${spec.timeZone})`;
+      return `every ${weekdaysText(spec.days)} at ${clocksText(spec)} (${spec.timeZone})`;
     case "once":
       return `once at ${formatDateTime(spec.at)}`;
     case "event":
       return `on each ${spec.event} from ${spec.integration}${spec.waitsFor ? `, only if "${spec.waitsFor}"` : ""}`;
   }
+}
+
+/** The first time after `from` among a calendar rule's times. */
+function earliest(
+  spec: Extract<ScheduleSpec, { kind: "daily" | "weekly" }>,
+  next: (time: { hour: number; minute: number }) => number,
+): number {
+  return Math.min(...automationTimes(spec).map(next));
+}
+
+/** A calendar rule's times in order of the day: "09:00, 14:00 and 20:00". */
+function clocksText(spec: Extract<ScheduleSpec, { kind: "daily" | "weekly" }>): string {
+  const clocks = automationTimes(spec)
+    .map((time) => clockText(time.hour, time.minute))
+    .sort();
+  return servedList(clocks);
 }
 
 function clockText(hour: number, minute: number): string {
@@ -422,7 +477,12 @@ function clockText(hour: number, minute: number): string {
 /** "Sunday", "Monday and Thursday", "Monday, Wednesday and Friday". */
 function weekdaysText(days: readonly number[]): string {
   const names = [...new Set(days)].sort((a, b) => a - b).map((day) => WEEKDAY_NAMES[day] ?? "");
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("");
+  return servedList(names);
+}
+
+/** Words joined as the first mate reads them: "a", "a and b", "a, b and c". */
+function servedList(items: readonly string[]): string {
+  return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join("");
 }
 
 export class Scheduler {

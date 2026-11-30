@@ -84073,6 +84073,29 @@
                               "minimum": 0,
                               "maximum": 59
                             },
+                            "alsoAt": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hour": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  },
+                                  "minute": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 59
+                                  }
+                                },
+                                "required": [
+                                  "hour",
+                                  "minute"
+                                ]
+                              }
+                            },
                             "timeZone": {
                               "type": "string",
                               "minLength": 1,
@@ -84111,6 +84134,29 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 59
+                            },
+                            "alsoAt": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hour": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  },
+                                  "minute": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 59
+                                  }
+                                },
+                                "required": [
+                                  "hour",
+                                  "minute"
+                                ]
+                              }
                             },
                             "timeZone": {
                               "type": "string",
@@ -84328,6 +84374,29 @@
                               "minimum": 0,
                               "maximum": 59
                             },
+                            "alsoAt": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hour": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  },
+                                  "minute": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 59
+                                  }
+                                },
+                                "required": [
+                                  "hour",
+                                  "minute"
+                                ]
+                              }
+                            },
                             "timeZone": {
                               "type": "string",
                               "minLength": 1,
@@ -84366,6 +84435,29 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 59
+                            },
+                            "alsoAt": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hour": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 23
+                                  },
+                                  "minute": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 59
+                                  }
+                                },
+                                "required": [
+                                  "hour",
+                                  "minute"
+                                ]
+                              }
                             },
                             "timeZone": {
                               "type": "string",
@@ -84713,6 +84805,30 @@
                     "minimum": 0,
                     "maximum": 59
                   },
+                  "alsoAt": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 59
+                        }
+                      },
+                      "required": [
+                        "hour",
+                        "minute"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "timeZone": {
                     "type": "string",
                     "minLength": 1,
@@ -84752,6 +84868,30 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 59
+                  },
+                  "alsoAt": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 59
+                        }
+                      },
+                      "required": [
+                        "hour",
+                        "minute"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
                   "timeZone": {
                     "type": "string",
@@ -84902,6 +85042,30 @@
                         "minimum": 0,
                         "maximum": 59
                       },
+                      "alsoAt": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "hour": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            },
+                            "minute": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 59
+                            }
+                          },
+                          "required": [
+                            "hour",
+                            "minute"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
                       "timeZone": {
                         "type": "string",
                         "minLength": 1,
@@ -84941,6 +85105,30 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 59
+                      },
+                      "alsoAt": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "hour": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            },
+                            "minute": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 59
+                            }
+                          },
+                          "required": [
+                            "hour",
+                            "minute"
+                          ],
+                          "additionalProperties": false
+                        }
                       },
                       "timeZone": {
                         "type": "string",
@@ -85098,6 +85286,29 @@
                     "minimum": 0,
                     "maximum": 59
                   },
+                  "alsoAt": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 59
+                        }
+                      },
+                      "required": [
+                        "hour",
+                        "minute"
+                      ]
+                    }
+                  },
                   "timeZone": {
                     "type": "string",
                     "minLength": 1,
@@ -85136,6 +85347,29 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 59
+                  },
+                  "alsoAt": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 59
+                        }
+                      },
+                      "required": [
+                        "hour",
+                        "minute"
+                      ]
+                    }
                   },
                   "timeZone": {
                     "type": "string",
@@ -85357,6 +85591,29 @@
                     "minimum": 0,
                     "maximum": 59
                   },
+                  "alsoAt": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 59
+                        }
+                      },
+                      "required": [
+                        "hour",
+                        "minute"
+                      ]
+                    }
+                  },
                   "timeZone": {
                     "type": "string",
                     "minLength": 1,
@@ -85395,6 +85652,29 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 59
+                  },
+                  "alsoAt": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "minute": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 59
+                        }
+                      },
+                      "required": [
+                        "hour",
+                        "minute"
+                      ]
+                    }
                   },
                   "timeZone": {
                     "type": "string",

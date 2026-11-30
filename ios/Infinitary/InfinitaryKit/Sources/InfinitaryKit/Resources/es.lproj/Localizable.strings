@@ -3062,6 +3062,7 @@
 "settingsAppearanceWash" = "Velo de la ventana";
 "settingsAppearanceWashDescription" = "Cuánto del color del tema cubre el fondo desenfocado. 0 %% es el valor predeterminado.";
 "settingsAppearanceWashValue" = "%1$@ %% de opacidad";
+"settingsAutomationAddTime" = "Añadir una hora";
 "settingsAutomationBack" = "Atrás";
 "settingsAutomationBroughtNote" = "Viene con el manual Heartbeat. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.";
 "settingsAutomationCancelCleared" = "La conversación de tu primer oficial se borró antes de que la leyera.";
@@ -3177,6 +3178,7 @@
 "settingsAutomationPrompt" = "Dile a tu primer oficial";
 "settingsAutomationPromptAsSent" = "Indicación tal como se envió";
 "settingsAutomationPromptPlaceholder" = "Revisa mis tareas abiertas y sugiere las prioridades de esta semana.";
+"settingsAutomationRemoveTime" = "Quitar %1$@";
 "settingsAutomationRemovedProject" = "Un proyecto eliminado";
 "settingsAutomationRepeatsAtMost" = "Las repeticiones se ejecutan como mucho cada %1$@ minutos.";
 "settingsAutomationResume" = "Reanudar";
@@ -3200,6 +3202,7 @@
 "settingsAutomationThu" = "Jue";
 "settingsAutomationThursday" = "Jueves";
 "settingsAutomationTimeOfDay" = "Hora del día";
+"settingsAutomationTimeTwice" = "Indica cada hora solo una vez.";
 "settingsAutomationTimeZone" = "Zona horaria";
 "settingsAutomationTitle" = "Automatización";
 "settingsAutomationTue" = "Mar";

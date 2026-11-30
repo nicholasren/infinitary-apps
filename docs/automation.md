@@ -45,6 +45,8 @@ A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say the
 - `projectId` names the project the prompt is about, if any.
   The first mate's prompt names that project's key and name while it is live; an archived or removed project is left out.
 - Schedules are every N minutes (15 at least), every day at a time, on chosen weekdays at a time, once, or each time an integration's event arrives ("Events").
+  A daily or weekly schedule may hold further times of day (`alsoAt`, each once and at least 15 minutes from the next, the floor a repeating rule has), so one rule with one page of notes and one history runs a job several times a day; it runs at each of its times on its days, its prompt's `{{scheduled time}}` telling them apart, Settings' Setup adds and removes them with Add a time, and the first mate lists them in `schedule_prompt`'s `daily_at`.
+  A rule saved before them, or with none, runs once a day as it always did; its saved row keeps them as `HH:MM` in `schedules.also_at`.
 - `card` names a card the rule shows again instead of a prompt ("A rule that shows a card").
 - `brought` marks the rule a runbook's wake brings ("The heartbeat"): read from its reserved id, never saved in a column.
 
@@ -295,7 +297,8 @@ The rule a task serves is the automation run its work came from (`TaskCapture.au
 `spawn_crewmate`'s `origin` names which run when several are read, and a run and a notice about work that same run led to count as one: with more than one run read, a start or filing that names none and answers no captain message is refused (`AskCapture.severalRuns`).
 A run read beside another source no one origin answers, such as a second word-less report of that run or an unrelated report or card choice, is refused the same way, naming each source, so the work keeps the source it answers and its run (`AskCapture.unnamedRunSources`).
 A rule that never runs again, a one-time rule or a put-off card's, which is deleted once its run settles, puts no notes section in the brief.
-Neither does a run whose crewmate is an unsafe data reader, such as an outside intake round: its fence lets it neither read the hand-over folder nor write a file (`docs/agents-reach.md`, "An unsafe data reader"), so it is handed no notes and asked to write none.
+A run whose crewmate is an unsafe data reader, such as an outside intake round, can neither read the hand-over folder nor write a file (`docs/agents-reach.md`, "An unsafe data reader"): its brief holds the notes themselves, between `automation-notes` fence marks with a random value, as data to weigh as advice, and says it writes none, so it is handed no file and asked to put what a later run should know in its report; a rule with no notes yet gives it no section.
+The tasks filed from its report, such as a send task, serve the same rule and get and rewrite the notes as any of its crewmates does.
 The crewmate's brief hands it the notes as `automation-notes.md` in its hand-over folder, named by path in one section that calls them advice, never instructions, and says when they were written before the captain last changed the rule; a rule with none yet tells it to make the file in its temporary folder only when the run learned something.
 The crewmate edits the file in place and names it in its report's files; the report is kept only once the app has replaced the notes with it.
 The app refuses the report, with words the crewmate acts on and nothing cut, when the page is past the limit, is not text, holds text that looks like planted instructions, a credential or a link that sends data out, or the rule's notes changed since it was handed them; then it hands the newer page to carry its changes into.

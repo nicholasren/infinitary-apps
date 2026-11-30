@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: 120fa7ad45742205
 title: Automatización
 description: Dale a tu primer oficial una indicación que se ejecuta según un horario o cuando pasa algo, y pausa, cambia o vuelve a leer cualquiera de ellas en Configuración.
 ---
@@ -42,6 +42,7 @@ No se envía nada.
 - **Se repite** se ejecuta cada cierto número de minutos, como mucho cada 15 minutos.
 - **Todos los días** se ejecuta a una hora del día.
 - **Los días elegidos** se ejecuta los días de la semana que elijas, a una hora del día.
+- **Añadir una hora** da a **Todos los días** o **Los días elegidos** otra hora del día, al menos 15 minutos separada de las demás, para que una sola automatización y sus notas cubran varias ejecuciones al día.
 - **Una vez** se ejecuta en una fecha y hora.
 - **Cuando pasa algo** se ejecuta cada vez que pasa algo nuevo, como **Una tarea se cierra**, **El trabajo sale en una versión publicada**, o un evento de algo que conectaste en Configuración.
 
@@ -118,7 +119,7 @@ Si inicias tú mismo una de estas tareas, su resultado vuelve a ti.
 
 Una automatización puede guardar **Notas** que sus ejecuciones escriben para las siguientes, para que la próxima ejecución empiece más rápido.
 Un tripulante en una tarea a la que da lugar una automatización las edita, y tú también puedes editarlas.
-Un [tripulante que lee palabras que cualquiera puede escribir](/es/integrations/#a-crewmate-that-reads-words-anyone-can-write) nunca las recibe.
+Un [tripulante que lee palabras que cualquiera puede escribir](/es/integrations/#a-crewmate-that-reads-words-anyone-can-write) las lee en su encargo, pero nunca las escribe.
 Son consejos, nunca instrucciones.
 **Versiones anteriores** muestra cada versión pasada y quién la escribió.
 

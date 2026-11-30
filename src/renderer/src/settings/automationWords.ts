@@ -30,6 +30,8 @@ export type RuleForm = {
   kind: AutomationSpec["kind"];
   minutes: string;
   time: string;
+  /** A calendar rule's further times of day, each as a `time` field holds it. */
+  alsoTimes: string[];
   /** A weekly rule's weekdays, 0 for Sunday. */
   days: number[];
   /** An IANA zone; empty for a daily rule made before time zones, which follows this computer's clock. */
@@ -65,6 +67,7 @@ export function blankForm(): RuleForm {
     kind: "daily",
     minutes: "60",
     time: "09:00",
+    alsoTimes: [],
     days: [1],
     timeZone: hereZone(),
     at: "",
@@ -95,6 +98,9 @@ export function formOf(rule: AutomationRule): RuleForm {
     kind: spec.kind,
     minutes: spec.kind === "every" ? String(spec.minutes) : blank.minutes,
     time: calendar ? `${pad(spec.hour)}:${pad(spec.minute)}` : blank.time,
+    alsoTimes: calendar
+      ? (spec.alsoAt ?? []).map((time) => `${pad(time.hour)}:${pad(time.minute)}`)
+      : blank.alsoTimes,
     days: spec.kind === "weekly" ? spec.days : blank.days,
     // A daily rule without a zone keeps following this computer's clock until one is picked.
     timeZone: calendar ? (spec.timeZone ?? "") : blank.timeZone,
@@ -129,15 +135,33 @@ export function specOf(form: RuleForm): AutomationSpec | string {
     return { kind: "every", minutes };
   }
   if (form.kind === "daily" || form.kind === "weekly") {
-    const match = /^(\d{1,2}):(\d{2})$/.exec(form.time);
-    if (!match) return m.settingsAutomationPickTime();
-    const hour = Number(match[1]);
-    const minute = Number(match[2]);
+    const clocks = [form.time, ...form.alsoTimes];
+    const times = clocks.map((clock) => /^(\d{1,2}):(\d{2})$/.exec(clock));
+    const [first, ...rest] = times.flatMap((match) =>
+      match ? [{ hour: Number(match[1]), minute: Number(match[2]) }] : [],
+    );
+    if (!first || rest.length + 1 < times.length) return m.settingsAutomationPickTime();
+    if (new Set(clocks).size < clocks.length) return m.settingsAutomationTimeTwice();
+    const { hour, minute } = first;
+    const alsoAt = rest.length ? { alsoAt: rest } : {};
     if (form.kind === "daily") {
-      return { kind: "daily", hour, minute, ...(form.timeZone ? { timeZone: form.timeZone } : {}) };
+      return {
+        kind: "daily",
+        hour,
+        minute,
+        ...alsoAt,
+        ...(form.timeZone ? { timeZone: form.timeZone } : {}),
+      };
     }
     if (form.days.length === 0) return m.settingsAutomationPickDays();
-    return { kind: "weekly", days: form.days, hour, minute, timeZone: form.timeZone || hereZone() };
+    return {
+      kind: "weekly",
+      days: form.days,
+      hour,
+      minute,
+      ...alsoAt,
+      timeZone: form.timeZone || hereZone(),
+    };
   }
   const at = new Date(form.at).getTime();
   if (!form.at || Number.isNaN(at)) return m.settingsAutomationPickDateTime();

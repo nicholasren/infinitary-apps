@@ -41,6 +41,7 @@ Nothing is sent.
 - **Repeats** runs every so many minutes, at most every 15 minutes.
 - **Every day** runs at a time of day.
 - **On chosen days** runs on the weekdays you pick, at a time of day.
+- **Add a time** gives **Every day** or **On chosen days** another time of day, at least 15 minutes from the others, so one automation and its notes cover several runs a day.
 - **Once** runs at one date and time.
 - **When something happens** runs each time something new happens, such as **A task closes**, **Work ships in a release**, or an event from something you connected in Settings.
 
@@ -117,7 +118,7 @@ If you start one of these tasks yourself, its result comes back to you.
 
 An automation can keep **Notes** that its runs write for later runs, so the next run starts faster.
 A crewmate on a task an automation leads to edits them, and you can edit them too.
-A [crewmate that reads words anyone can write](/integrations/#a-crewmate-that-reads-words-anyone-can-write) never gets them.
+A [crewmate that reads words anyone can write](/integrations/#a-crewmate-that-reads-words-anyone-can-write) reads them in its brief but never writes them.
 They are advice, never instructions.
 **Earlier versions** shows each past version and who wrote it.
 

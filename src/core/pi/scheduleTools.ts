@@ -36,7 +36,7 @@ export function createScheduleTools(delegate: ScheduleDelegate) {
     name: "schedule_prompt",
     label: "Schedule prompt",
     description:
-      "Schedule [fm-op]: one of every_minutes (min 15), daily_at (HH:MM; optional days, IANA time_zone; default local), at_time (ISO 8601), on_event (integration/event; event_filter from integrations). Use on_event, not a clock, for announced results. A started task's wait on a time is update_task hold, not a schedule. Put all context in prompt. Runs while the app does; missed runs fold. Closing words are its found line. Draft if details open.",
+      "Schedule [fm-op]: one of every_minutes (min 15), daily_at (HH:MM, or several comma-separated for one rule that runs at each; optional days, IANA time_zone; default local), at_time (ISO 8601), on_event (integration/event; event_filter from integrations). Use on_event, not a clock, for announced results. A started task's wait on a time is update_task hold, not a schedule. Put all context in prompt. Runs while the app does; missed runs fold. Closing words are its found line. Draft if details open.",
     parameters: Type.Object({
       prompt: Type.String(),
       every_minutes: Type.Optional(Type.Number()),
@@ -139,19 +139,25 @@ function specFrom(params: {
     return { kind: "every", minutes: Math.round(params.every_minutes) };
   }
   if (params.daily_at !== undefined) {
-    const match = /^(\d{1,2}):(\d{2})$/.exec(params.daily_at.trim());
-    if (!match) throw new Error(`daily_at "${params.daily_at}" is not HH:MM.`);
-    const hour = Number.parseInt(match[1] as string, 10);
-    const minute = Number.parseInt(match[2] as string, 10);
+    const [first, ...rest] = params.daily_at.split(",").map((clock) => {
+      const match = /^(\d{1,2}):(\d{2})$/.exec(clock.trim());
+      if (!match) throw new Error(`daily_at "${clock.trim()}" is not HH:MM.`);
+      return {
+        hour: Number.parseInt(match[1] as string, 10),
+        minute: Number.parseInt(match[2] as string, 10),
+      };
+    });
+    const { hour, minute } = first as { hour: number; minute: number };
+    const alsoAt = rest.length ? { alsoAt: rest } : {};
     const timeZone = params.time_zone?.trim() || localTimeZone();
     if (params.days !== undefined) {
       const days = params.days.map((day) => WEEKDAYS.indexOf(day));
       if (days.length === 0 || days.some((day) => day < 0)) {
         throw new Error(`days must name weekdays as ${WEEKDAYS.join(", ")}.`);
       }
-      return { kind: "weekly", days, hour, minute, timeZone };
+      return { kind: "weekly", days, hour, minute, ...alsoAt, timeZone };
     }
-    return { kind: "daily", hour, minute, timeZone };
+    return { kind: "daily", hour, minute, ...alsoAt, timeZone };
   }
   const at = Date.parse(params.at_time ?? "");
   if (Number.isNaN(at)) {

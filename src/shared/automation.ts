@@ -13,6 +13,18 @@ const minuteSchema = z.number().int().min(0).max(59);
 /** An IANA time zone name, such as America/Los_Angeles; the core checks it is one. */
 const timeZoneSchema = z.string().min(1).max(64);
 
+/**
+ * A calendar rule's times after its first, each another run on its days, so
+ * one rule with one page of notes runs a job several times a day (INF-7712
+ * part 4). Absent on a rule that runs once a day, as every rule saved before
+ * them. The core keeps each time 15 minutes from the next, the floor a
+ * repeating rule has (`MIN_INTERVAL_MINUTES`).
+ */
+const alsoAtSchema = z
+  .array(z.strictObject({ hour: hourSchema, minute: minuteSchema }))
+  .min(1)
+  .optional();
+
 export const automationEventFilterSchema = z.record(z.string(), z.string());
 
 export const automationSpecSchema = z.discriminatedUnion("kind", [
@@ -21,6 +33,7 @@ export const automationSpecSchema = z.discriminatedUnion("kind", [
     kind: z.literal("daily"),
     hour: hourSchema,
     minute: minuteSchema,
+    alsoAt: alsoAtSchema,
     /** Absent on a rule made before time zones: it follows this computer's clock. */
     timeZone: timeZoneSchema.optional(),
   }),
@@ -30,6 +43,7 @@ export const automationSpecSchema = z.discriminatedUnion("kind", [
     days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
     hour: hourSchema,
     minute: minuteSchema,
+    alsoAt: alsoAtSchema,
     timeZone: timeZoneSchema,
   }),
   z.strictObject({ kind: z.literal("once"), at: z.number().int() }),
@@ -55,6 +69,13 @@ export const automationSpecSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type AutomationSpec = z.infer<typeof automationSpecSchema>;
+
+/** A calendar rule's times of day, its first then the rest in the order saved. */
+export function automationTimes(
+  spec: Extract<AutomationSpec, { kind: "daily" | "weekly" }>,
+): { hour: number; minute: number }[] {
+  return [{ hour: spec.hour, minute: spec.minute }, ...(spec.alsoAt ?? [])];
+}
 
 /**
  * `draft` is saved but never runs until the captain turns it on after a

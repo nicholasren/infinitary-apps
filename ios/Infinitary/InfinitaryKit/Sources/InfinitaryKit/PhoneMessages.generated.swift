@@ -3212,6 +3212,7 @@ public enum PhoneMessages {
     public static func `settingsAppearanceWash`() -> String { PhoneWords.format("settingsAppearanceWash", []) }
     public static func `settingsAppearanceWashDescription`() -> String { PhoneWords.format("settingsAppearanceWashDescription", []) }
     public static func `settingsAppearanceWashValue`(`percent`: String) -> String { PhoneWords.format("settingsAppearanceWashValue", [`percent`]) }
+    public static func `settingsAutomationAddTime`() -> String { PhoneWords.format("settingsAutomationAddTime", []) }
     public static func `settingsAutomationBack`() -> String { PhoneWords.format("settingsAutomationBack", []) }
     public static func `settingsAutomationBroughtNote`() -> String { PhoneWords.format("settingsAutomationBroughtNote", []) }
     public static func `settingsAutomationCancelCleared`() -> String { PhoneWords.format("settingsAutomationCancelCleared", []) }
@@ -3327,6 +3328,7 @@ public enum PhoneMessages {
     public static func `settingsAutomationPrompt`() -> String { PhoneWords.format("settingsAutomationPrompt", []) }
     public static func `settingsAutomationPromptAsSent`() -> String { PhoneWords.format("settingsAutomationPromptAsSent", []) }
     public static func `settingsAutomationPromptPlaceholder`() -> String { PhoneWords.format("settingsAutomationPromptPlaceholder", []) }
+    public static func `settingsAutomationRemoveTime`(`time`: String) -> String { PhoneWords.format("settingsAutomationRemoveTime", [`time`]) }
     public static func `settingsAutomationRemovedProject`() -> String { PhoneWords.format("settingsAutomationRemovedProject", []) }
     public static func `settingsAutomationRepeatsAtMost`(`minutes`: String) -> String { PhoneWords.format("settingsAutomationRepeatsAtMost", [`minutes`]) }
     public static func `settingsAutomationResume`() -> String { PhoneWords.format("settingsAutomationResume", []) }
@@ -3353,6 +3355,7 @@ public enum PhoneMessages {
     public static func `settingsAutomationThu`() -> String { PhoneWords.format("settingsAutomationThu", []) }
     public static func `settingsAutomationThursday`() -> String { PhoneWords.format("settingsAutomationThursday", []) }
     public static func `settingsAutomationTimeOfDay`() -> String { PhoneWords.format("settingsAutomationTimeOfDay", []) }
+    public static func `settingsAutomationTimeTwice`() -> String { PhoneWords.format("settingsAutomationTimeTwice", []) }
     public static func `settingsAutomationTimeZone`() -> String { PhoneWords.format("settingsAutomationTimeZone", []) }
     public static func `settingsAutomationTitle`() -> String { PhoneWords.format("settingsAutomationTitle", []) }
     public static func `settingsAutomationTue`() -> String { PhoneWords.format("settingsAutomationTue", []) }
@@ -8364,6 +8367,7 @@ extension PhoneWords {
         "settingsAppearanceWash": [],
         "settingsAppearanceWashDescription": [],
         "settingsAppearanceWashValue": ["percent"],
+        "settingsAutomationAddTime": [],
         "settingsAutomationBack": [],
         "settingsAutomationBroughtNote": [],
         "settingsAutomationCancelCleared": [],
@@ -8479,6 +8483,7 @@ extension PhoneWords {
         "settingsAutomationPrompt": [],
         "settingsAutomationPromptAsSent": [],
         "settingsAutomationPromptPlaceholder": [],
+        "settingsAutomationRemoveTime": ["time"],
         "settingsAutomationRemovedProject": [],
         "settingsAutomationRepeatsAtMost": ["minutes"],
         "settingsAutomationResume": [],
@@ -8505,6 +8510,7 @@ extension PhoneWords {
         "settingsAutomationThu": [],
         "settingsAutomationThursday": [],
         "settingsAutomationTimeOfDay": [],
+        "settingsAutomationTimeTwice": [],
         "settingsAutomationTimeZone": [],
         "settingsAutomationTitle": [],
         "settingsAutomationTue": [],

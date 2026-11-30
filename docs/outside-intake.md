@@ -24,7 +24,7 @@ A reply or run approval goes out with no click only on the intake direction ("Th
 | Outside intake, afternoon | Every day at 2:00 PM, Pacific time |
 | Outside intake, evening | Every day at 8:00 PM, Pacific time |
 
-A schedule holds one time a day, so the three times are three rules with the same prompt:
+The three times are three rules with the same prompt, though one rule may hold several times a day and share one page of notes (`docs/automation.md`, "A rule"):
 
 > Outside intake round.
 > If a task titled "Outside intake round" on Infinitary is still open, start nothing and say so in one line: its card still waits.
@@ -45,7 +45,7 @@ The first mate's wake carries only these words, so a stranger's text never reach
 The issue addresses it hands a round are its own: each came from the app's notice of a filed Build row, which names the address the app read open, or from the issue a task keeps as a typed link (`docs/agents-reach.md`, "A reader's Build rows").
 The round's crewmate is an unsafe data reader (`docs/agents-reach.md`, "An unsafe data reader"): it has no shell and no browser, reads only this project, the integration reads the captain set to Always allow, and public web pages (a new address waits for the captain's click once it holds something of theirs; `docs/agents-reach.md`, "Web pages"), and every GitHub write it makes waits on the app's approval card (`docs/forge.md`, "A reader's writes").
 Its words reach the first mate marked as data.
-The reader writes no file, so it keeps no rule notes; what a later round needs to know lives on GitHub as labels and replies.
+The reader writes no file, so it writes no rule notes: it reads the rule's notes in its brief as data (`docs/automation.md`, "A rule's notes"), and the send and thank-you tasks filed from its report, which serve the same rule, rewrite them; what a later round needs to know also lives on GitHub as labels and replies.
 
 Every task the first mate files or starts for intake, a review, a send task or an issue's waiting task, is declared an internal step (`shape.internal_step`, `docs/task-graph.md`), since the maintainer asked for none of their results.
 Its crewmate reports to the first mate, which closes it as answered, and it raises no outcome card and never waits for the maintainer's Done, so one send task never holds up the next.

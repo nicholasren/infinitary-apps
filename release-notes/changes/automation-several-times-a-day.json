@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "automation-several-times-a-day",
+      "kind": "feature",
+      "title": "One automation can run several times a day",
+      "body": "In Settings → Automation, Add a time gives an automation that runs every day, or on chosen days, another time of day, at least 15 minutes from the others. A job you ran as one automation per time can now be one automation with one history and one page of notes. A crewmate that reads words anyone can write now reads those notes in its instructions, without being able to change them, and the tasks it files keep them up to date.",
+      "area": "settings",
+      "picture": {
+        "dark": "automation-several-times-a-day-dark.webp",
+        "light": "automation-several-times-a-day-light.webp",
+        "alt": "Settings, Automation, an automation named Outside intake set to run every day at 9:00 AM, 2:00 PM and 8:00 PM, with Add a time beside the times"
+      },
+      "docsSite": ["automation"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

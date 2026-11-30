@@ -1,6 +1,11 @@
 import { cutText } from "@shared/textCut";
-import type { AutomationRule, AutomationSpec, AutomationState } from "./automation";
-import { formatDate, formatDateTime, formatTime } from "./i18n/format.ts";
+import {
+  type AutomationRule,
+  type AutomationSpec,
+  type AutomationState,
+  automationTimes,
+} from "./automation";
+import { formatDate, formatDateTime, formatList, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 
 /**
@@ -78,6 +83,16 @@ export function automationClockWords(hour: number, minute: number): string {
   });
 }
 
+/** A calendar rule's times in order of the day: "9:00 AM, 2:00 PM and 8:00 PM". */
+function automationClocksWords(
+  spec: Extract<AutomationSpec, { kind: "daily" | "weekly" }>,
+): string {
+  const clocks = automationTimes(spec)
+    .sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute))
+    .map((time) => automationClockWords(time.hour, time.minute));
+  return formatList(clocks);
+}
+
 /** Chosen weekdays: "Sundays", "Mon, Wed, Fri", "Weekdays", "Weekends". */
 export function automationDaysWords(days: readonly number[]): string {
   const set = [...new Set(days)].sort((a, b) => a - b);
@@ -140,9 +155,9 @@ export function automationWhenWords(spec: AutomationSpec, when?: string): string
           : `Every ${spec.minutes / 60} hours`
         : `Every ${spec.minutes} minutes`;
     case "daily":
-      return `Every day at ${automationClockWords(spec.hour, spec.minute)}`;
+      return `Every day at ${automationClocksWords(spec)}`;
     case "weekly":
-      return `${automationDaysWords(spec.days)} at ${automationClockWords(spec.hour, spec.minute)}`;
+      return `${automationDaysWords(spec.days)} at ${automationClocksWords(spec)}`;
     case "once":
       return `Once, ${automationDateWords(spec.at)}`;
   }

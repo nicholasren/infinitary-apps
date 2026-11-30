@@ -1597,6 +1597,11 @@ export const MIGRATIONS: readonly Migration[] = [
   // is the only writer; no published view reads it. Dropping the column
   // reverses it.
   addCardMessagePictures,
+  // A calendar rule's further times of day (docs/automation.md, "A rule"),
+  // as `HH:MM` comma-separated: null on every existing rule, which runs once
+  // a day. `ScheduleStore` is the only writer; no published view reads it.
+  // Dropping the column reverses it.
+  (db) => addColumn(db, "schedules", "also_at", "TEXT"),
 ];
 
 /**

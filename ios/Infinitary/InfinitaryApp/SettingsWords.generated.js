@@ -6316,9 +6316,18 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return rules.select(count);
   }
+  function formatList(items, join = "and") {
+    if (currentLanguage() !== SOURCE_LANGUAGE) {
+      const type = join === "and" ? "conjunction" : "disjunction";
+      return new Intl.ListFormat(languageLocale(), { style: "long", type }).format(items);
+    }
+    if (items.length <= 1) return items.join("");
+    return `${items.slice(0, -1).join(", ")} ${join} ${items.at(-1)}`;
+  }
   const hourSchema = number().int().min(0).max(23);
   const minuteSchema = number().int().min(0).max(59);
   const timeZoneSchema = string().min(1).max(64);
+  const alsoAtSchema = array(strictObject({ hour: hourSchema, minute: minuteSchema })).min(1).optional();
   const automationEventFilterSchema = record(string(), string());
   const automationSpecSchema = discriminatedUnion("kind", [
     strictObject({ kind: literal("every"), minutes: number().int().min(1) }),
@@ -6326,6 +6335,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       kind: literal("daily"),
       hour: hourSchema,
       minute: minuteSchema,
+      alsoAt: alsoAtSchema,
       /** Absent on a rule made before time zones: it follows this computer's clock. */
       timeZone: timeZoneSchema.optional()
     }),
@@ -6335,6 +6345,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       days: array(number().int().min(0).max(6)).min(1).max(7),
       hour: hourSchema,
       minute: minuteSchema,
+      alsoAt: alsoAtSchema,
       timeZone: timeZoneSchema
     }),
     strictObject({ kind: literal("once"), at: number().int() }),
@@ -6359,6 +6370,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       waitsFor: string().min(1).optional()
     })
   ]);
+  function automationTimes(spec) {
+    return [{ hour: spec.hour, minute: spec.minute }, ...spec.alsoAt ?? []];
+  }
   const automationStateSchema = _enum(["draft", "enabled", "paused", "completed"]);
   strictObject({
     version: number().int(),
@@ -14074,6 +14088,10 @@ ${events}` : prompt;
       minute: "2-digit"
     });
   }
+  function automationClocksWords(spec) {
+    const clocks = automationTimes(spec).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute)).map((time2) => automationClockWords(time2.hour, time2.minute));
+    return formatList(clocks);
+  }
   function automationDaysWords(days) {
     const set = [...new Set(days)].sort((a, b) => a - b);
     if (set.length === 7) return "Every day";
@@ -14113,9 +14131,9 @@ ${events}` : prompt;
       case "every":
         return spec.minutes % 60 === 0 ? spec.minutes === 60 ? "Every hour" : `Every ${spec.minutes / 60} hours` : `Every ${spec.minutes} minutes`;
       case "daily":
-        return `Every day at ${automationClockWords(spec.hour, spec.minute)}`;
+        return `Every day at ${automationClocksWords(spec)}`;
       case "weekly":
-        return `${automationDaysWords(spec.days)} at ${automationClockWords(spec.hour, spec.minute)}`;
+        return `${automationDaysWords(spec.days)} at ${automationClocksWords(spec)}`;
       case "once":
         return `Once, ${automationDateWords(spec.at)}`;
     }

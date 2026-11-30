@@ -5,6 +5,7 @@ import {
   scheduleDetailsFor,
 } from "@shared/automation";
 import {
+  automationClockWords,
   automationDateWords,
   automationZoneOf,
   automationZoneWords,
@@ -13,7 +14,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { ProjectView } from "@shared/tasks";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, GroupedChecks, Input } from "../design";
+import { Button, GroupedChecks, IconButton, Input } from "../design";
 import { focusWithRing } from "../design/focus";
 import {
   Facts,
@@ -559,6 +560,11 @@ function When({
           />
         )}
       </div>
+      {calendar && (
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <AlsoTimes times={form.alsoTimes} onChange={(times) => set("alsoTimes", times)} />
+        </div>
+      )}
       {form.kind === "weekly" && (
         <Weekdays days={form.days} onChange={(days) => set("days", days)} />
       )}
@@ -608,6 +614,77 @@ function When({
       </span>
     </fieldset>
   );
+}
+
+/**
+ * A calendar rule's further times of day, each with its Remove, then Add a
+ * time (INF-7712 part 4: one rule runs a job several times a day). The
+ * keyboard lands on what a press made: a new time's field, or after a
+ * removal the field before it, else Add a time.
+ */
+function AlsoTimes({ times, onChange }: { times: string[]; onChange: (times: string[]) => void }) {
+  const fields = useRef<(HTMLInputElement | null)[]>([]);
+  const add = useRef<HTMLButtonElement | null>(null);
+  const [focus, setFocus] = useState<number | "add" | null>(null);
+  useEffect(() => {
+    if (focus === null) return;
+    const target = focus === "add" ? add.current : fields.current[focus];
+    if (target) focusWithRing(target);
+    setFocus(null);
+  }, [focus]);
+  return (
+    <>
+      {times.map((time, index) => (
+        // A field's place is its identity: two fields may briefly hold the same time.
+        // biome-ignore lint/suspicious/noArrayIndexKey: see above
+        <span key={index} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+          <Input
+            ref={(field) => {
+              fields.current[index] = field;
+            }}
+            aria-label={m.settingsAutomationTimeOfDay()}
+            data-automation-also-time={index}
+            type="time"
+            value={time}
+            onChange={(event) =>
+              onChange(times.map((one, at) => (at === index ? event.target.value : one)))
+            }
+            style={{ width: 140 }}
+          />
+          <IconButton
+            label={m.settingsAutomationRemoveTime({ time: clockOf(time) })}
+            data-automation-remove-time={index}
+            size={24}
+            onClick={() => {
+              onChange(times.filter((_, at) => at !== index));
+              setFocus(index > 0 ? index - 1 : "add");
+            }}
+          >
+            ×
+          </IconButton>
+        </span>
+      ))}
+      <Button
+        ref={add}
+        type="button"
+        variant="ghost"
+        size="sm"
+        data-automation-add-time
+        onClick={() => {
+          onChange([...times, ""]);
+          setFocus(times.length);
+        }}
+      >
+        {m.settingsAutomationAddTime()}
+      </Button>
+    </>
+  );
+}
+
+/** A `time` field's value as the person's clock reads it, or the value itself when it is no time yet. */
+function clockOf(value: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  return match ? automationClockWords(Number(match[1]), Number(match[2])) : value;
 }
 
 /**

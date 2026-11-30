@@ -159,6 +159,8 @@ type Row = {
   event_name: string | null;
   event_filter: string | null;
   event_waits_for: string | null;
+  /** A calendar rule's times after its first, `HH:MM` comma-separated. */
+  also_at: string | null;
   event_cursor: string | null;
   event_connection: string | null;
   card_id: string | null;
@@ -239,6 +241,7 @@ function specOf(row: Row): ScheduleSpec {
         kind: "daily",
         hour: row.hour ?? 0,
         minute: row.minute ?? 0,
+        ...alsoAtOf(row.also_at),
         ...(row.time_zone ? { timeZone: row.time_zone } : {}),
       };
     case "weekly":
@@ -247,6 +250,7 @@ function specOf(row: Row): ScheduleSpec {
         days: (row.days ?? "").split(",").filter(Boolean).map(Number),
         hour: row.hour ?? 0,
         minute: row.minute ?? 0,
+        ...alsoAtOf(row.also_at),
         timeZone: row.time_zone ?? "UTC",
       };
     case "once":
@@ -264,6 +268,21 @@ function specOf(row: Row): ScheduleSpec {
   }
 }
 
+/** The saved further times as the spec holds them; none for a rule that runs once a day. */
+function alsoAtOf(saved: string | null): { alsoAt?: { hour: number; minute: number }[] } {
+  const alsoAt = (saved ?? "")
+    .split(",")
+    .map((clock) => /^(\d{2}):(\d{2})$/.exec(clock))
+    .flatMap((match) => (match ? [{ hour: Number(match[1]), minute: Number(match[2]) }] : []));
+  return alsoAt.length ? { alsoAt } : {};
+}
+
+function alsoAtColumn(spec: ScheduleSpec): string | null {
+  if ((spec.kind !== "daily" && spec.kind !== "weekly") || !spec.alsoAt?.length) return null;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return spec.alsoAt.map((time) => `${pad(time.hour)}:${pad(time.minute)}`).join(",");
+}
+
 /** The spec's own columns, in the order `insert` and `save` write them. */
 function specColumns(spec: ScheduleSpec) {
   return [
@@ -278,6 +297,7 @@ function specColumns(spec: ScheduleSpec) {
     spec.kind === "event" ? spec.event : null,
     spec.kind === "event" && spec.filter ? JSON.stringify(spec.filter) : null,
     spec.kind === "event" && spec.waitsFor ? spec.waitsFor : null,
+    alsoAtColumn(spec),
   ] as const;
 }
 
@@ -307,8 +327,8 @@ export class ScheduleStore {
   insert(record: ScheduleRecord): void {
     this.db
       .prepare(
-        `INSERT INTO schedules (id, spec_kind, interval_minutes, hour, minute, at, days, time_zone, event_integration, event_name, event_filter, event_waits_for, prompt, next_fire, created_at, captain_requested, name, state, revision, project_id, event_cursor, event_connection, card_id, task_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO schedules (id, spec_kind, interval_minutes, hour, minute, at, days, time_zone, event_integration, event_name, event_filter, event_waits_for, also_at, prompt, next_fire, created_at, captain_requested, name, state, revision, project_id, event_cursor, event_connection, card_id, task_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         record.id,
@@ -332,7 +352,7 @@ export class ScheduleStore {
     this.db
       .prepare(
         `UPDATE schedules SET spec_kind = ?, interval_minutes = ?, hour = ?, minute = ?, at = ?, days = ?, time_zone = ?,
-           event_integration = ?, event_name = ?, event_filter = ?, event_waits_for = ?, prompt = ?, next_fire = ?, captain_requested = ?, name = ?, state = ?,
+           event_integration = ?, event_name = ?, event_filter = ?, event_waits_for = ?, also_at = ?, prompt = ?, next_fire = ?, captain_requested = ?, name = ?, state = ?,
            revision = ?, project_id = ?, event_cursor = ?, event_connection = ?, card_id = ?, task_id = ? WHERE id = ?`,
       )
       .run(

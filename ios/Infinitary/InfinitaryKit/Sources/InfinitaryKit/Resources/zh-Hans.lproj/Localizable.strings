@@ -3062,6 +3062,7 @@
 "settingsAppearanceWash" = "窗口底色";
 "settingsAppearanceWashDescription" = "主题颜色覆盖模糊背景的程度。默认为 0%%。";
 "settingsAppearanceWashValue" = "%1$@%% 不透明度";
+"settingsAutomationAddTime" = "添加时间";
 "settingsAutomationBack" = "返回";
 "settingsAutomationBroughtNote" = "随 Heartbeat 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。";
 "settingsAutomationCancelCleared" = "你的大副读到这条之前，它的对话已被清空。";
@@ -3177,6 +3178,7 @@
 "settingsAutomationPrompt" = "告诉你的大副";
 "settingsAutomationPromptAsSent" = "发送时的提示";
 "settingsAutomationPromptPlaceholder" = "查看我未完成的任务，并建议本周的优先事项。";
+"settingsAutomationRemoveTime" = "移除 %1$@";
 "settingsAutomationRemovedProject" = "已移除的项目";
 "settingsAutomationRepeatsAtMost" = "重复运行的间隔至少为 %1$@ 分钟。";
 "settingsAutomationResume" = "恢复";
@@ -3200,6 +3202,7 @@
 "settingsAutomationThu" = "周四";
 "settingsAutomationThursday" = "星期四";
 "settingsAutomationTimeOfDay" = "时间";
+"settingsAutomationTimeTwice" = "每个时间只能填写一次。";
 "settingsAutomationTimeZone" = "时区";
 "settingsAutomationTitle" = "自动化";
 "settingsAutomationTue" = "周二";

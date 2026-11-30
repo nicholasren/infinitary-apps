@@ -3,10 +3,10 @@ import type { DecisionRecord } from "@shared/provenance";
 import { describe, expect, it } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
-import { ScheduleStore } from "../storage/scheduleStore";
+import { type ScheduleSpec, ScheduleStore } from "../storage/scheduleStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
-import { computeNextFire, Scheduler } from "./scheduler";
+import { computeNextFire, missedOccurrences, Scheduler, scheduleText } from "./scheduler";
 import { TICK_PERIOD_MS, Ticker } from "./ticker";
 import { renderWake, type TypedWake } from "./wakes";
 
@@ -134,6 +134,80 @@ describe("computeNextFire", () => {
     expect(next - base).toBeLessThan(24 * 60 * 60 * 1000);
     const past = computeNextFire({ kind: "daily", hour: 7, minute: 0 }, base);
     expect(new Date(past).getDate()).toBe(20);
+  });
+});
+
+// INF-7712 part 4: one rule runs a job several times a day, so outside
+// intake's 9 AM, 2 PM and 8 PM rounds are one rule with one page of notes.
+describe("several times a day", () => {
+  const zone = "America/Los_Angeles";
+  // Monday, November 30, 2026, in Los Angeles (UTC-8).
+  const at = (day: number, hour: number) => Date.UTC(2026, 10, day, hour + 8, 0);
+  const intake: ScheduleSpec = {
+    kind: "daily",
+    hour: 9,
+    minute: 0,
+    alsoAt: [
+      { hour: 20, minute: 0 },
+      { hour: 14, minute: 0 },
+    ],
+    timeZone: zone,
+  };
+
+  it("runs at each time in the day's order, then the first time the next day", () => {
+    expect(computeNextFire(intake, at(30, 8))).toBe(at(30, 9));
+    expect(computeNextFire(intake, at(30, 9))).toBe(at(30, 14));
+    expect(computeNextFire(intake, at(30, 14))).toBe(at(30, 20));
+    expect(computeNextFire(intake, at(30, 20))).toBe(at(31, 9));
+    expect(missedOccurrences(intake, at(30, 9), at(30, 21))).toBe(2);
+  });
+
+  it("runs a weekly rule's further times only on its days", () => {
+    // Monday and Wednesday.
+    const weekly: ScheduleSpec = {
+      kind: "weekly",
+      days: [1, 3],
+      hour: 9,
+      minute: 0,
+      alsoAt: [{ hour: 14, minute: 0 }],
+      timeZone: zone,
+    };
+    expect(computeNextFire(weekly, at(30, 10))).toBe(at(30, 14));
+    // Wednesday, December 2, at 9:00 AM.
+    expect(computeNextFire(weekly, at(30, 14))).toBe(Date.UTC(2026, 11, 2, 17, 0));
+  });
+
+  it("keeps every time through a restart, and refuses a time given twice", () => {
+    const db = openInMemoryDatabase();
+    const options = { notify: () => {}, broadcastEvent: () => {}, now: () => at(30, 10) };
+    const first = new Scheduler({ store: new ScheduleStore(db), ...options });
+    const rule = first.create(intake, "Outside intake round at {{scheduled time}}.", true);
+    const reread = new ScheduleStore(db).get(rule.id);
+    expect(reread?.spec).toEqual(intake);
+    expect(reread?.nextFire).toBe(at(30, 14));
+    expect(scheduleText(intake)).toBe(`every day at 09:00, 14:00 and 20:00 (${zone})`);
+    expect(() =>
+      first.create({ ...intake, alsoAt: [{ hour: 9, minute: 0 }] }, "Outside intake round.", true),
+    ).toThrow("09:00 is in the schedule twice");
+    // The last time is 15 minutes from the next day's first at the least, as a repeating rule is.
+    expect(() =>
+      first.create(
+        { kind: "daily", hour: 0, minute: 5, alsoAt: [{ hour: 23, minute: 55 }], timeZone: zone },
+        "Outside intake round.",
+        true,
+      ),
+    ).toThrow("at least 15 minutes apart; 23:55 is closer to the next");
+    const once = first.create(
+      { kind: "daily", hour: 9, minute: 0, timeZone: zone },
+      "Morning digest.",
+      true,
+    );
+    expect(new ScheduleStore(db).get(once.id)?.spec).toEqual({
+      kind: "daily",
+      hour: 9,
+      minute: 0,
+      timeZone: zone,
+    });
   });
 });
 
