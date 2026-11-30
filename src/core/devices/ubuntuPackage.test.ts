@@ -185,7 +185,12 @@ describe("the Ubuntu address install's private copy", () => {
  */
 async function stage(
   upTo: "ready" | "half" | "received" | "install",
-  options: { passwordLine?: boolean; rmFails?: boolean } = {},
+  options: {
+    passwordLine?: boolean;
+    rmFails?: boolean;
+    aptExit?: number;
+    lingerFails?: boolean;
+  } = {},
 ) {
   const at = scratchDir("infinitary-stage-test-");
   const bin = join(at, "bin");
@@ -212,14 +217,14 @@ async function stage(
       'if [ "$1" = -c ]; then exec shasum -a 256 -c -s; fi',
       'exec shasum -a 256 "$@"',
     ]);
-  tool("apt-get", ['for arg in "$@"; do deb="$arg"; done', `cp "$deb" ${file("installed.deb")}`]);
-  tool("loginctl", ["exit 0"]);
-  // Only root's staging folder, the first one made, cannot be removed.
-  if (options.rmFails)
-    tool("rm", [
-      `if [ "$2" = "$(/usr/bin/head -n 1 ${file("staged")})" ]; then exit 1; fi`,
-      'exec /bin/rm "$@"',
-    ]);
+  tool("apt-get", [
+    'for arg in "$@"; do deb="$arg"; done',
+    `cp "$deb" ${file("installed.deb")}`,
+    `exit ${options.aptExit ?? 0}`,
+  ]);
+  tool("loginctl", [`exit ${options.lingerFails ? 1 : 0}`]);
+  // Nothing either step made or was given can be removed.
+  if (options.rmFails) tool("rm", ["exit 1"]);
   const child = spawn(
     "/bin/sh",
     ["-c", STAGE_AS_ROOT, "firstmate", String(deb.length), sum, INSTALL_AS_ROOT],
@@ -340,15 +345,26 @@ describe("root's step that receives the package", () => {
   });
 
   it.each([
-    ["once let go", "received", 6, false],
-    ["after an install, keeping its exit", "install", 0, true],
+    ["once let go", "received", {}, 6, false, false],
+    ["after an install, keeping its exit", "install", {}, 0, true, false],
+    [
+      "after an install that could not turn on linger",
+      "install",
+      { lingerFails: true },
+      0,
+      true,
+      true,
+    ],
+    ["after a failed install, keeping its exit", "install", { aptExit: 100 }, 100, true, false],
   ] as const)(
-    "says so when it could not remove its folder %s",
-    async (_, upTo, code, installed) => {
-      const ran = await stage(upTo, { rmFails: true });
+    "says so when it could not remove what it made or was given %s",
+    async (_, upTo, more, code, installed, lingerSaid) => {
+      const ran = await stage(upTo, { rmFails: true, ...more });
+      const said = ran.stdout.split("\n");
       expect(ran.status).toBe(code);
       expect(ran.wasInstalled()).toBe(installed);
-      expect(ran.stdout.split("\n")).toContain(STAGE_KEPT_LINE);
+      expect(said).toContain(STAGE_KEPT_LINE);
+      expect(said.includes(LINGER_OFF_LINE)).toBe(lingerSaid);
     },
   );
 });

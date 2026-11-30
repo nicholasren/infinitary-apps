@@ -566,6 +566,80 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
   });
 
+  it("says an update whose connection was lost once its installer started may already have installed it, and that root's removal is unconfirmed", async () => {
+    const sshd = await server();
+    const them = otherUser();
+    const record = scratchDir("infinitary-ubuntu-lost-record-");
+    const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
+    const there = ubuntu(record, "on");
+    writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
+    // The installer runs, then this session's own sshd there goes, as a dropped network would.
+    writeFileSync(
+      join(there.bin, "apt-get"),
+      [
+        "#!/bin/sh",
+        `printf ran > ${shellWord(join(record, "apt-ran"))}`,
+        "p=$PPID",
+        'while [ "$p" -gt 1 ]; do',
+        '  case "$(ps -o comm= -p "$p")" in *sshd*) kill -9 "$p"; exit 0 ;; esac',
+        '  p="$(ps -o ppid= -p "$p" | tr -d \' \')"',
+        "done",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const deb = randomBytes(64_000);
+    const builds = new FarBuilds({
+      own: () => null,
+      chip: "arm64",
+      published: new PublishedBuilds({
+        version: "0.13.0",
+        dir: scratchDir("infinitary-ubuntu-lost-builds-"),
+        fetchImpl: standInTapFetch(debRelease(deb, "0.13.0")),
+      }),
+    });
+    const ssh = sshd.ssh({
+      remote: { ...them.env, PATH: there.path },
+      programs: {
+        "/etc/os-release": there.osRelease,
+        [UBUNTU_PACKAGE_BIN]: program,
+        [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
+      },
+    });
+    const at = await home({ ssh, bundle: null, builds });
+    const { link } = at.pairing.invite({ kind: "work", at: `127.0.0.1:${at.port}` });
+    await at.settled();
+    const grant = await claimLink(link, {
+      kind: "work",
+      name: "Ubuntu worker",
+      user: { name: "builder", uid: THEIR_UID },
+    });
+    new JoinedHome(them.work, () => {}).join(grant, Date.now());
+    const options = { address: sshd.address, pause: async () => {} };
+    const check = await at.remote.update(grant.deviceId, options);
+    if (!("asks" in check) || check.asks !== "confirm")
+      throw new Error("Expected the address check before installing.");
+    const [worker] = at.pairing.list();
+    if (!worker) throw new Error("Expected the worker on the list.");
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warned.mockRestore());
+    await expect(
+      at.remote.update(grant.deviceId, { ...options, confirm: check.line }),
+    ).rejects.toMatchObject({
+      refusal: "failed",
+      uncertain: true,
+      lines: remoteLoginWords.uncertain(deviceLabel(worker)),
+    });
+    expect(existsSync(join(record, "apt-ran"))).toBe(true);
+    await vi.waitFor(() =>
+      expect(warned).toHaveBeenCalledWith(
+        `[devices] could not confirm the package sent to ${deviceLabel(worker)} was removed.`,
+      ),
+    );
+    expect(warned).toHaveBeenCalledTimes(1);
+  });
+
   // INF-1240, from INF-1194's live run: on Ubuntu 24.04 with no systemd running, apt had
   // installed the package when linger failed, and the add said nothing changed there.
   it.each(["on", "no-systemd"] as const)(

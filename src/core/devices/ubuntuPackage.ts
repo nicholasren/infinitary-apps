@@ -116,6 +116,9 @@ export const UBUNTU_KEPT_LINES: readonly string[] = [
   "fi",
 ];
 
+/** What root's steps say, on their way out, when they could not remove what they made or were given. */
+export const STAGE_KEPT_LINE = "infinitary:kept";
+
 /** What the install says when it could not turn on linger, on a line of its own. */
 export const LINGER_OFF_LINE = "infinitary:linger=off";
 
@@ -124,7 +127,9 @@ export const LINGER_OFF_LINE = "infinitary:linger=off";
  * root-owned folder, check and install that copy, turn on linger for the
  * account that asked, and delete the deb. What it was given may change after
  * it is checked, but never the checked copy apt reads. Root's copy is removed
- * on exit, including a failed check or install.
+ * on exit, including a failed check or install. A file or folder it could not
+ * remove is said with `STAGE_KEPT_LINE` and never changes its exit, so the
+ * install's own outcome stands.
  * Where systemd does not run, as in a container or WSL without it, linger
  * fails and the install still stands: the step says `LINGER_OFF_LINE`, so
  * the home names the sudo line once the work joined. The password is not in
@@ -135,7 +140,7 @@ export const INSTALL_AS_ROOT = [
   'src="$1"',
   'sum="$2"',
   'd="$(mktemp -d /tmp/infinitary-install-XXXXXX)"',
-  "trap 'rm -rf \"$d\"' EXIT",
+  `trap 'rm -rf "$d" || printf "%s\\n" ${STAGE_KEPT_LINE}' EXIT`,
   "trap 'exit 1' HUP INT TERM",
   'deb="$d/infinitary.deb"',
   'cp -- "$src" "$deb"',
@@ -149,7 +154,7 @@ export const INSTALL_AS_ROOT = [
   'apt-get install -y --allow-downgrades "$deb"',
   'user="${SUDO_USER:-$USER}"',
   `loginctl enable-linger "$user" 2>/dev/null || printf '%s\\n' ${LINGER_OFF_LINE}`,
-  'rm -f "$src"',
+  `rm -f "$src" || printf '%s\\n' ${STAGE_KEPT_LINE}`,
 ].join("\n");
 
 export function lingerOff(stdout: string): boolean {
@@ -164,9 +169,6 @@ export function lingerOff(stdout: string): boolean {
  */
 export const SUDO_PROMPT = "infinitary%password:";
 const SUDO_PROMPT_ARGUMENT = "infinitary%%password:";
-
-/** What `STAGE_AS_ROOT` says, on its way out, when it could not remove its folder. */
-export const STAGE_KEPT_LINE = "infinitary:kept";
 
 /** What `STAGE_AS_ROOT` says once sudo let it run, before anything is sent. */
 export const STAGE_READY_LINE = "infinitary:ready";

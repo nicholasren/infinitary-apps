@@ -392,7 +392,7 @@ A deb whose install does not go ahead, because the computer already runs this co
 Root then copies the deb into a second root-owned directory, checks that copy, and gives only that copy to `apt-get`.
 Only after verification does root allow apt's unprivileged reader into the directory; unverified contents stay private.
 The directory and package allow apt's unprivileged reader to read, but only root may change them.
-Root removes both directories on exit, including a failed send, check or install.
+Root removes both directories on exit, including a failed send, check or install; a file or directory it could not remove is said on its own line and never changes the install's outcome, and a session lost after root made its directory is logged as an unconfirmed removal.
 `apt-get` brings git, Xvfb and the libraries, and the package's install script loads the AppArmor profile, so Ubuntu's limit and the sandbox both stay on.
 The same step turns on linger for that account, so its work keeps running after that user logs out.
 Where systemd does not run, as in a container or WSL without it, linger fails and the install still stands: the step says so on a line of its own (`LINGER_OFF_LINE`), and the add or update goes on.
@@ -638,7 +638,7 @@ Match tries the normal connection route before trying a package update for a wor
 When the connection cannot update an installed Linux copy, Match tries the saved address or a candidate from the worker’s current local or private connection before asking for one.
 It still verifies the Remote Login host and the worker’s grant, and shows any questions inside that worker’s row.
 When that address is refused - unreachable, or another account, worker or package there - the worker's address form opens prefilled with it and says why, so it can be corrected.
-An installer or restart there that ran past its time limit may already have updated it, so that warning stays as it is, with no form to try again, whether the address was tried on its own or typed, confirmed and answered with a password in the form.
+An installer or restart there that ran past its time limit, or whose connection was lost once it was told to install, may already have updated it, so that warning stays as it is, with no form to try again, whether the address was tried on its own or typed, confirmed and answered with a password in the form.
 The worker's questions and address form are its own: another update's or an add's questions, field and refusal stay in their own place, and a reply or Cancel reaches only the flow that asked it.
 That fallback asks the worker without getting the AppImage for that system first, since the worker may need the package instead; any copy it asks for is got when it asks.
 The package route refuses a worker already running a kept AppImage, even if an Ubuntu package is also installed.

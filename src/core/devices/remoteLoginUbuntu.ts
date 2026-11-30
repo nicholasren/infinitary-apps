@@ -112,6 +112,7 @@ type StagedOutcome =
   | "linger-off"
   | "mismatch"
   | "stopped"
+  | "lost"
   | "failed"
   | "wrong"
   | "stopped-sending"
@@ -208,6 +209,8 @@ export class RemoteLoginUbuntu {
       return at.stage === "updating"
         ? at.step.uncertain(at.name)
         : at.step.stopped(at.name, "timeout");
+    // The connection was lost once told to install: nothing says whether it did.
+    if (outcome === "lost" && at.stage === "updating") return at.step.uncertain(at.name);
     if (outcome === "linger-off") return "linger-off";
     if (outcome !== "ok") return at.step.refuse("failed", { name: at.name });
     return "ready";
@@ -265,6 +268,7 @@ export class RemoteLoginUbuntu {
     const ready = heard();
     const received = heard();
     let installing = false;
+    let staging = false;
     let lettingGoSeen = false;
     let letGo: (caught: unknown) => void = () => {};
     const lettingGo = new Promise<{ letGo: unknown }>((resolve) => {
@@ -287,7 +291,10 @@ export class RemoteLoginUbuntu {
       ...this.host.sshFor(address),
       command: sudoStageCommand(size, build.sha256, secret !== null),
       onLine: (line) => {
-        if (line === STAGE_READY_LINE) ready.hear(true);
+        if (line === STAGE_READY_LINE) {
+          staging = true;
+          ready.hear(true);
+        }
         if (line === STAGE_RECEIVED_LINE) received.hear(true);
         return false;
       },
@@ -319,10 +326,13 @@ export class RemoteLoginUbuntu {
       idleTimeoutMs: limit,
       timeoutMs: limit,
     });
-    // Whatever the outcome, a folder root's step could not confirm it removed is logged on its own.
+    // Whatever the outcome, a folder root's step could not confirm it removed is logged on its own:
+    // once root made it, a session that ended with no word from root leaves its removal unknown.
     void ran.then((after) => {
       const kept = after.stdout.split("\n").includes(STAGE_KEPT_LINE);
-      const unknown = lettingGoSeen && (after.stopped || after.code !== LET_GO_EXIT);
+      const unknown =
+        (staging && (after.stopped || lost(after))) ||
+        (lettingGoSeen && after.code !== LET_GO_EXIT);
       if (kept || unknown)
         console.warn(`[devices] could not confirm the package sent to ${at.name} was removed.`);
     });
@@ -333,6 +343,7 @@ export class RemoteLoginUbuntu {
       return ended.stopped ? "stopped-sending" : "failed-sending";
     }
     if (ended.stopped) return "stopped";
+    if (lost(ended)) return "lost";
     if (ended.code === 0) return lingerOff(ended.stdout) ? "linger-off" : "ok";
     if (ended.code === 65) return "mismatch";
     return "failed";
@@ -456,6 +467,11 @@ export function afterLogoutLines(
 ): readonly string[] {
   if (!user || (background !== "running" && background !== "at-login")) return [];
   return remoteLoginWords.afterLogout(device, user);
+}
+
+/** The session ended with no exit from the command there: SSH failed, or was ended by a signal. */
+function lost(after: SshResult): boolean {
+  return !after.stopped && (after.code === null || after.code === SSH_FAILED);
 }
 
 /** sudo asked for the password again, or said it did not work: its prompt is this app's own, in any language. */
