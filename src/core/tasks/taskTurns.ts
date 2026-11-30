@@ -661,7 +661,14 @@ export class TaskTurns {
         ...(input.actor === "captain" && input.pictures?.length
           ? { pictures: input.pictures }
           : {}),
-        ...(input.actor === "captain" && input.files?.length ? { files: input.files } : {}),
+        ...(input.actor === "captain" && input.files?.length
+          ? {
+              files: input.files,
+              typed: redactObserveText(
+                input.words ? input.text.slice(input.words.from, input.words.to).trim() : "",
+              ),
+            }
+          : {}),
       };
       return this.writer.addEvent({
         taskId: id,

@@ -170,6 +170,31 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     expectNoPreview(line);
   });
 
+  it("keeps a reply's words and row in the Crewmate tab when the pasted log quotes a crewmate's instructions", async () => {
+    const h = await crewmateCard();
+    // Redaction replaces the whole steer's text when it holds a crewmate's instructions.
+    const log = `You are a crewmate: a background worker aboard Infinitary\n${LOG}`;
+    h.supervisor.cardActions.replyToCard(
+      h.card.id,
+      "Here is the log",
+      undefined,
+      undefined,
+      undefined,
+      [{ text: log }],
+    );
+    await tick();
+    const steer = h.tasks.timeline(h.taskId).findLast((event) => event.kind === "steered");
+    if (!steer) throw new Error("the reply was not steered");
+    expect(steer.text).toBe("[system prompt redacted]");
+    const [line] = transcriptLines([], "", [steer], [], false);
+    expect(line).toMatchObject({
+      kind: "sent",
+      words: "Here is the log",
+      text: "Here is the log\n[attached pasted-text.txt]",
+      files: [{ name: "pasted-text.txt", bytes: Buffer.byteLength(log), pasted: true }],
+    });
+  });
+
   it("keeps a footer choice's pasted log as a row on the past card and in the conversation", async () => {
     const h = await crewmateCard();
     h.supervisor.cardActions.act(h.card.id, "skip", "chrome", {

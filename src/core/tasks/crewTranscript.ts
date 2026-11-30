@@ -396,7 +396,10 @@ function steerLine(
       : undefined;
   // A line that sent files shows the captain's words and a row for each,
   // never their previews; one whose words cannot be found shows its whole text.
-  const typed = from === "captain" && steerFiles(steer).length ? spanWords(steer) : undefined;
+  const typed =
+    from === "captain" && steerFiles(steer).length
+      ? (savedTyped(steer) ?? spanWords(steer))
+      : undefined;
   const files = typed !== undefined ? sentFilesOf(steerFiles(steer)) : undefined;
   return {
     kind: "sent",
@@ -429,6 +432,12 @@ function keptForLaterTurn(steer: TaskEvent): boolean {
 
 function senderOf(event: TaskEvent): CrewSender {
   return event.actor === "captain" ? "captain" : event.actor === "firstmate" ? "firstmate" : "app";
+}
+
+/** The words a steer that sent files saved apart (`SteerEventData.typed`); absent on one saved before. */
+function savedTyped(steer: TaskEvent): string | undefined {
+  const typed = steer.data?.typed;
+  return typeof typed === "string" ? typed : undefined;
 }
 
 /** The captain's own words in a steer that carries them (`SteerEventData.words`). */
