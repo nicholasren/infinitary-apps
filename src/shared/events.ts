@@ -60,17 +60,35 @@ const usageCountsSchema = z.object({
 export const USAGE_REQUEST_KINDS = ["turn", "summary", "warm"] as const;
 export type UsageRequestKind = (typeof USAGE_REQUEST_KINDS)[number];
 
-const usageRequestSchema = z.object({
-  kind: z.enum(USAGE_REQUEST_KINDS),
-  /** Milliseconds from the end of the conversation's previous request to this one's start. */
-  pauseMs: z.number().optional(),
-  /**
-   * A turn that read its conversation again after a pause: the pause was
-   * longer than the model's cache lifetime and the cache served under half
-   * its prompt.
-   */
-  reread: z.boolean().optional(),
-});
+const usageRequestSchema = z.union([
+  z
+    .object({
+      kind: z.literal("turn"),
+      /** Milliseconds from the end of the conversation's previous request to this one's start. */
+      pauseMs: z.number().optional(),
+      /**
+       * A turn that read its conversation again after a pause: the pause was
+       * longer than the cache lifetime and the cache served under half its
+       * prompt. Absent when the counts or the lifetime cannot tell.
+       */
+      reread: z.boolean().optional(),
+      /**
+       * The model lists no cache lifetime, so the re-read was judged against
+       * an assumed five minutes (`UNLISTED_CACHE_LIFETIME_MS`): a possible re-read.
+       */
+      assumedLifetime: z.literal(true).optional(),
+      /** An attempt the provider failed and Pi retried; the wake stays with the retry. */
+      dropped: z.literal(true).optional(),
+    })
+    // Observe reads a re-read's pause; a re-read without one is not a re-read.
+    .refine((turn) => turn.reread === undefined || turn.pauseMs !== undefined, {
+      message: "a re-read names its pause",
+    })
+    .refine((turn) => turn.assumedLifetime === undefined || turn.reread !== undefined, {
+      message: "an assumed lifetime judges a re-read",
+    }),
+  z.object({ kind: z.enum(["summary", "warm"]) }),
+]);
 export type UsageRequest = z.infer<typeof usageRequestSchema>;
 
 export const usageSchema = usageCountsSchema.extend({

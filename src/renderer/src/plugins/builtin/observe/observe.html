@@ -62,6 +62,8 @@
     padding: var(--space-4) var(--space-4); border-bottom: 1px solid var(--line-1);
     display: flex; flex-direction: column; gap: var(--space-2);
   }
+  /* A long run's request lines must leave the transcript room; the header scrolls instead. */
+  [data-observe-header-scroll] { flex-shrink: 0; max-height: 40vh; overflow-y: auto; }
   .header-title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
   .header-title .name { font-size: var(--text-md); color: var(--fg-1); font-weight: var(--weight-medium); }
   [data-observe-role] { font-size: var(--text-sm); color: var(--fg-2); line-height: var(--leading-body); }
@@ -71,11 +73,11 @@
   }
   .header-usage { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--fg-1); }
   [data-observe-transcript] { flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; }
-  /* The two scrollers wear the feed's thin thumb (design/styles.css), not the default bar. */
-  [data-observe-session-list]::-webkit-scrollbar, [data-observe-transcript]::-webkit-scrollbar { width: 3px; height: 3px; }
-  [data-observe-session-list]::-webkit-scrollbar-track, [data-observe-transcript]::-webkit-scrollbar-track { background: transparent; }
-  [data-observe-session-list]::-webkit-scrollbar-thumb, [data-observe-transcript]::-webkit-scrollbar-thumb { background: var(--fg-3); }
-  [data-observe-session-list]::-webkit-scrollbar-button, [data-observe-transcript]::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  /* The scrollers wear the feed's thin thumb (design/styles.css), not the default bar. */
+  [data-observe-session-list]::-webkit-scrollbar, [data-observe-transcript]::-webkit-scrollbar, [data-observe-header-scroll]::-webkit-scrollbar { width: 3px; height: 3px; }
+  [data-observe-session-list]::-webkit-scrollbar-track, [data-observe-transcript]::-webkit-scrollbar-track, [data-observe-header-scroll]::-webkit-scrollbar-track { background: transparent; }
+  [data-observe-session-list]::-webkit-scrollbar-thumb, [data-observe-transcript]::-webkit-scrollbar-thumb, [data-observe-header-scroll]::-webkit-scrollbar-thumb { background: var(--fg-3); }
+  [data-observe-session-list]::-webkit-scrollbar-button, [data-observe-transcript]::-webkit-scrollbar-button, [data-observe-header-scroll]::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   .transcript-body { padding: var(--space-4) var(--space-4) var(--space-5); }
   .window-row { display: flow-root; }
   .transcript-body > .window-row { padding-bottom: var(--space-3); }

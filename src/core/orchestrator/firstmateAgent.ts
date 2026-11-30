@@ -1023,12 +1023,9 @@ export class FirstmateAgent {
     // The captain's live words ride no row (`liveCaptain`); a parked copy is typed the same.
     this.wokenBy = this.turn.liveCaptain
       ? "captain-turn"
-      : wakeKindOf(
-          (inboxRows ?? []).flatMap((row) => {
-            const saved = this.options.inbox.get(row.id);
-            return saved ? [saved] : [];
-          }),
-        );
+      : inboxRows?.length
+        ? wakeKindOf(this.options.inbox.get(Math.min(...inboxRows.map((row) => row.id))))
+        : undefined;
     // A parent whose last part this turn closes waits for the turn's end (INF-4509).
     this.options.supervisor.intake.firstmateTurnBegan();
     this.quiet.began();
@@ -1718,7 +1715,9 @@ export class FirstmateAgent {
       }
       if (event.usage) {
         const model = this.seat.session?.modelRef();
-        const wokenBy = event.usage.request?.kind === "turn" ? this.wokenBy : undefined;
+        // A dropped attempt leaves the wake to the retry that goes through.
+        const request = event.usage.request;
+        const wokenBy = request?.kind === "turn" && !request.dropped ? this.wokenBy : undefined;
         if (wokenBy !== undefined) this.wokenBy = undefined;
         this.options.recordUsage?.({
           ...(this.seat.boundAccountId ? { accountId: this.seat.boundAccountId } : {}),

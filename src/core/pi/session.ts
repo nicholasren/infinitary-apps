@@ -59,7 +59,7 @@ import { stagePluginTrees } from "../session/stagedPlugins";
 import { claimStagingFolder } from "../session/stagingFolders";
 import { PI_CONTROL_PROFILE } from "./controlProfile";
 import { speedRuntime } from "./crewSpeed";
-import { customCompaction } from "./customCompaction";
+import { customCacheRetention, customCompaction } from "./customCompaction";
 import { customPictureContext } from "./customPictureContext";
 
 export { PI_CONTROL_PROFILE } from "./controlProfile";
@@ -256,15 +256,22 @@ export function rewriteTimedOutTurn(event: unknown, cut: boolean, errorMessage: 
 
 /**
  * The session's cache facts for marking its requests: the model's listed
- * lifetime for the short retention Pi sends by default.
+ * lifetime for the retention its requests send. Pi sends the short tier by
+ * default; a custom connection sends the retention its file states.
  */
 function requestClock(session: AgentSession): PiRequestClock {
   return {
     cacheLifetimeMs: () => {
-      const seconds = session.model?.promptCache?.short;
+      const model = session.model;
+      if (!model) return undefined;
+      const retention = isCustomApiProvider(model.provider)
+        ? (customCacheRetention(model.provider, model.id) ?? "short")
+        : "short";
+      if (retention === "none") return "off";
+      const seconds = model.promptCache?.[retention];
       return seconds === undefined ? undefined : seconds * 1000;
     },
-    messages: () => session.messages,
+    entries: () => session.sessionManager.getBranch(),
     now: Date.now,
   };
 }

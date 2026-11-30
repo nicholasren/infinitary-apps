@@ -1593,13 +1593,15 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   // What each Pi request was (docs/usage.md, "What a request was"): its
   // kind, the pause before a turn, whether that turn read its conversation
-  // again, and the inbox message that woke the run. Null on every existing
-  // row and on Claude's. `UsageStore.record` is the only writer; no
-  // published view reads them. Dropping the four columns reverses it.
+  // again, whether that was judged against an assumed cache lifetime, and the
+  // inbox message that woke the run. Null on every existing row and on
+  // Claude's. `UsageStore.record` is the only writer; no published view reads
+  // them. Dropping the five columns reverses it.
   (db) => {
     addColumn(db, "usage_events", "request_kind", "TEXT");
     addColumn(db, "usage_events", "pause_ms", "INTEGER");
     addColumn(db, "usage_events", "reread", "INTEGER");
+    addColumn(db, "usage_events", "assumed_lifetime", "INTEGER");
     addColumn(db, "usage_events", "woken_by", "TEXT");
   },
 ];

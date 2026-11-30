@@ -1651,8 +1651,9 @@ it("completed context shortening reaches the task ledger and every Usage groupin
   ).toEqual(summary.total);
 });
 
-// INF-7686's approved plan, part 0: a turn records the inbox message that woke the task.
-it("records what woke each run on its first turn request alone", async () => {
+// The captain's ask: long crewmate sessions pay again to re-read their conversation, so a
+// turn records the inbox message that woke the task.
+it("records what woke each run on its first turn request that went through alone", async () => {
   const crewmate = fakeCrewmate();
   let ledger: UsageStore;
   const { supervisor, db } = setup(crewmate, {
@@ -1672,6 +1673,12 @@ it("records what woke each run on its first turn request alone", async () => {
 
   await supervisor.steer.steerCrewmate(taskId, "also cover the empty meter");
   await tick();
+  // The provider failed the first attempt and Pi retried it.
+  crewmate.emit({
+    type: "turn_end",
+    taskId,
+    usage: { input: 41_000, output: 0, request: { kind: "turn", dropped: true } },
+  });
   crewmate.emit({
     type: "turn_end",
     taskId,
@@ -1701,6 +1708,7 @@ it("records what woke each run on its first turn request alone", async () => {
     .all(taskId);
   expect(rows).toEqual([
     { kind: "turn", reread: null, wokenBy: "guidance" },
+    { kind: "turn", reread: null, wokenBy: null },
     { kind: "turn", reread: 1, wokenBy: "guidance" },
     { kind: "summary", reread: null, wokenBy: null },
     { kind: "turn", reread: null, wokenBy: null },

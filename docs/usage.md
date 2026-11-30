@@ -55,7 +55,7 @@ Usage subscribers refresh on these completions as well as ordinary replies.
 
 ## What a request was
 
-Each Pi request's usage says what the request was (`FmUsage.request`), and the ledger keeps it in `usage_events.request_kind`, `pause_ms`, `reread` and `woken_by`.
+Each Pi request's usage says what the request was (`FmUsage.request`), and the ledger keeps it in `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime` and `woken_by`.
 The Pi session marks it as its events arrive (`piSessionEvents`, `src/core/pi/piEvents.ts`); every fact is typed, and nothing reads a message's words.
 
 - **Kind.**
@@ -66,12 +66,14 @@ The Pi session marks it as its events arrive (`piSessionEvents`, `src/core/pi/pi
   A turn's `pause_ms` runs from the end of the conversation's previous request that went through to this request's start.
   A reopened conversation's first turn measures from its newest saved request; a failed or cut attempt is never the previous request.
 - **Re-read after a pause.**
-  `reread` is 1 when the pause was longer than the model's cache lifetime and the cache read covered under half the request's prompt (input, cache read and cache write together).
-  The lifetime is the model's listed short retention; a model that lists none, such as the ChatGPT sign-in's, is measured against five minutes (`UNLISTED_CACHE_LIFETIME_MS`).
-  A retried attempt, whose usage arrives without its message, is a turn with no pause.
+  `reread` is 1 when the pause was longer than the model's cache lifetime and the cache read covered under half the request's prompt (input, cache read and cache write together), and 0 when either fails.
+  It stays null when the provider left a count unreported that could decide it, or when the requests ask for no cache.
+  The lifetime is the model's listed lifetime for the retention the session's requests send (a custom connection's own setting, else short); a model that lists none, such as the ChatGPT sign-in's, is measured against five minutes (`UNLISTED_CACHE_LIFETIME_MS`), and `assumed_lifetime` is 1 on that verdict: a re-read judged so is only a possible re-read, which Observe counts apart from re-reads judged against a listed lifetime.
+  A completed summary and a saved cache warm are requests too: the next turn's pause runs from their end.
+  A retried attempt, whose usage arrives without its message, is a `dropped` turn with no pause.
 - **What woke it.**
-  The first turn request of a run records the kind of inbox message that started the run in `woken_by` (`wakeKindOf`, `src/core/orchestrator/wakes.ts`): the oldest row's typed wake kind, else the origin its emitter stamped, else `guidance`, prose an agent wrote; the captain's live words are `captain-turn`.
-  Later requests in the run keep null, so a re-read with no wake paused inside a run, such as while a long tool ran.
+  The first turn request of a run that went through records the kind of inbox message that started the run in `woken_by` (`wakeKindOf`, `src/core/orchestrator/wakes.ts`): the oldest row's typed wake kind under any carrier that only brings pictures, a kept merge or a response request along, else the origin its emitter stamped, else `guidance`, prose an agent wrote; the captain's live words are `captain-turn`.
+  A dropped attempt leaves the wake to the retry, and later requests in the run keep null, so a null wake is a pause inside a run or a record that names none.
 
 Settings → Usage does not read these columns; Observe's session detail shows them (`docs/dev-observe.md`).
 

@@ -42,6 +42,8 @@ const observeRecordedUsageSchema = z.object({
   }),
   priced: z.number(),
 });
+/** Recorded sums with their coverage: which counts and prices the records reported. */
+export type ObserveRecordedUsage = z.infer<typeof observeRecordedUsageSchema>;
 export const observeUsageModelSchema = observeRecordedUsageSchema.extend({
   provider: z.string().nullable(),
   model: z.string().nullable(),
@@ -167,15 +169,6 @@ export const observeCardThreadSchema = z.object({
 });
 export type ObserveCardThread = z.infer<typeof observeCardThreadSchema>;
 
-const observeRequestAmountSchema = z.object({
-  records: z.number(),
-  input: z.number(),
-  cacheRead: z.number(),
-  cacheWrite: z.number(),
-  /** The sum of positive saved estimates; absent when none was priced. */
-  cost: z.number().optional(),
-});
-
 /**
  * What the session's ledger records say each Pi request was (docs/usage.md,
  * "What a request was"). `unmarked` counts records saved without a kind:
@@ -183,20 +176,23 @@ const observeRequestAmountSchema = z.object({
  */
 export const observeRequestsSchema = z.object({
   kinds: z.array(
-    observeRequestAmountSchema.extend({ kind: z.enum([...USAGE_REQUEST_KINDS, "unmarked"]) }),
+    observeRecordedUsageSchema.extend({ kind: z.enum([...USAGE_REQUEST_KINDS, "unmarked"]) }),
   ),
   /**
    * Turns that read the conversation again after a pause, by the kind of
-   * message that woke them; null when none was recorded, such as a pause
-   * inside a run while a tool ran.
+   * message that woke them (null when the record names none), with possible
+   * re-reads, judged against an assumed cache lifetime, apart.
    */
-  rereadsBy: z.array(observeRequestAmountSchema.extend({ wokenBy: z.string().nullable() })),
+  rereadsBy: z.array(
+    observeRecordedUsageSchema.extend({ wokenBy: z.string().nullable(), possible: z.boolean() }),
+  ),
   /** The newest re-reads, newest first, at most `OBSERVE_REREADS_SHOWN`. */
   rereads: z.array(
-    observeRequestAmountSchema.omit({ records: true }).extend({
+    observeRecordedUsageSchema.extend({
       at: z.number(),
       pauseMs: z.number(),
       wokenBy: z.string().nullable(),
+      possible: z.boolean(),
     }),
   ),
 });

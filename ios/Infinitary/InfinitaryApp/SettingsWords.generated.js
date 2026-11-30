@@ -17934,18 +17934,31 @@ ${events}` : prompt;
     }).optional(),
     costSource: usageCostSourceSchema.optional()
   });
-  const USAGE_REQUEST_KINDS = ["turn", "summary", "warm"];
-  const usageRequestSchema = object({
-    kind: _enum(USAGE_REQUEST_KINDS),
-    /** Milliseconds from the end of the conversation's previous request to this one's start. */
-    pauseMs: number().optional(),
-    /**
-     * A turn that read its conversation again after a pause: the pause was
-     * longer than the model's cache lifetime and the cache served under half
-     * its prompt.
-     */
-    reread: boolean().optional()
-  });
+  const usageRequestSchema = union([
+    object({
+      kind: literal("turn"),
+      /** Milliseconds from the end of the conversation's previous request to this one's start. */
+      pauseMs: number().optional(),
+      /**
+       * A turn that read its conversation again after a pause: the pause was
+       * longer than the cache lifetime and the cache served under half its
+       * prompt. Absent when the counts or the lifetime cannot tell.
+       */
+      reread: boolean().optional(),
+      /**
+       * The model lists no cache lifetime, so the re-read was judged against
+       * an assumed five minutes (`UNLISTED_CACHE_LIFETIME_MS`): a possible re-read.
+       */
+      assumedLifetime: literal(true).optional(),
+      /** An attempt the provider failed and Pi retried; the wake stays with the retry. */
+      dropped: literal(true).optional()
+    }).refine((turn) => turn.reread === void 0 || turn.pauseMs !== void 0, {
+      message: "a re-read names its pause"
+    }).refine((turn) => turn.assumedLifetime === void 0 || turn.reread !== void 0, {
+      message: "an assumed lifetime judges a re-read"
+    }),
+    object({ kind: _enum(["summary", "warm"]) })
+  ]);
   const usageSchema = usageCountsSchema.extend({
     /** Set by the Pi session for each of its requests; Claude's usage leaves it out. */
     request: usageRequestSchema.optional(),

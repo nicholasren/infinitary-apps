@@ -339,52 +339,102 @@ test("discloses category and price coverage without turning ledger rows into tur
   expect(header()).not.toContain("3 turns");
 });
 
-// INF-7686's approved plan, part 0: Observe shows each Pi request's kind and the re-reads after a pause.
+// The captain's ask: long crewmate sessions pay again to re-read their conversation.
 test("shows a session's requests by kind and its re-reads after a pause by what woke the task", async () => {
   const session = crew("long-task");
   const at = new Date(2026, 10, 29, 18, 41, 2).getTime();
+  const record = (input: number, cacheRead: number | undefined, cost?: number) => ({
+    records: 1,
+    input,
+    output: 600,
+    cacheRead: cacheRead ?? 0,
+    cacheWrite: 0,
+    reported: { input: 1, output: 1, cacheRead: cacheRead === undefined ? 0 : 1, cacheWrite: 0 },
+    priced: cost === undefined ? 0 : 1,
+    ...(cost === undefined ? {} : { cost }),
+  });
   await publish("observe.sessions", [main, session]);
   doc().querySelector<HTMLElement>('[data-observe-session="long-task"]')?.click();
   await publish("observe.session", {
     ...detailOf(session, []),
     requests: {
       kinds: [
-        { kind: "summary", records: 1, input: 96_000, cacheRead: 0, cacheWrite: 0, cost: 0.25 },
-        { kind: "turn", records: 14, input: 233_000, cacheRead: 762_000, cacheWrite: 0 },
+        {
+          kind: "summary",
+          records: 1,
+          input: 96_000,
+          output: 4_000,
+          cacheRead: 0,
+          cacheWrite: 0,
+          reported: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+          priced: 1,
+          cost: 0.25,
+        },
+        {
+          kind: "turn",
+          records: 14,
+          input: 233_000,
+          output: 9_000,
+          cacheRead: 762_000,
+          cacheWrite: 0,
+          reported: { input: 14, output: 14, cacheRead: 12, cacheWrite: 0 },
+          priced: 0,
+        },
       ],
       rereadsBy: [
-        { wokenBy: "checks-finished", records: 1, input: 82_000, cacheRead: 0, cacheWrite: 0 },
-        { wokenBy: null, records: 1, input: 26_000, cacheRead: 0, cacheWrite: 0 },
+        { wokenBy: "checks-finished", possible: false, ...record(82_000, 0, 0.00004) },
+        { wokenBy: null, possible: false, ...record(26_000, undefined) },
+        { wokenBy: "card-choice", possible: true, ...record(150_000, 0) },
       ],
       rereads: [
         {
           at,
           pauseMs: 14 * 60_000,
           wokenBy: "checks-finished",
-          input: 82_000,
-          cacheRead: 0,
-          cacheWrite: 0,
-          cost: 0.17,
+          possible: false,
+          ...record(82_000, 0, 0.00004),
         },
         {
           at: at - 3_600_000,
           pauseMs: 65 * 60_000,
           wokenBy: null,
-          input: 26_000,
-          cacheRead: 0,
-          cacheWrite: 0,
+          possible: false,
+          ...record(26_000, undefined),
+        },
+        {
+          at: at - 7_200_000,
+          pauseMs: 9 * 60_000,
+          wokenBy: "card-choice",
+          possible: true,
+          ...record(150_000, 0),
         },
       ],
     },
   });
   const requests = () => words(one("[data-observe-requests]"));
-  await expect.poll(requests).toContain("turn · 14 records · 233.0k in · 762.0k cache read");
+  await expect
+    .poll(requests)
+    .toContain(
+      "turn · 233.0k in · 9.0k out · 762.0k cache read (12/14 records) · Not available cache write · Estimated Not available (0/14 records priced) · 14 usage records",
+    );
   expect(requests()).toContain(
-    "summary · 1 record · 96.0k in · 0 cache read · 0 cache write · $0.2500",
+    "summary · 96.0k in · 4.0k out · Not available cache read · Not available cache write · Estimated $0.2500 (1/1 records priced) · 1 usage record",
   );
   expect(requests()).toContain("Re-reads after a pause: 2, by what woke the task:");
-  expect(requests()).toContain("checks-finished · 1 · 82.0k in");
-  expect(requests()).toContain("inside a run · 1 · 26.0k in");
+  expect(requests()).toContain(
+    "checks-finished · 82.0k in · 600 out · 0 cache read · Not available cache write · Estimated <$0.0001 (1/1 records priced)",
+  );
+  expect(requests()).toContain("wake not recorded · 26.0k in · 600 out · Not available cache read");
   expect(requests()).toContain("18:41:02 · after 14m · checks-finished · 82.0k in");
-  expect(requests()).toContain("after 1h 5m · inside a run");
+  expect(requests()).toContain("after 1h 5m · wake not recorded");
+  // A re-read judged against an assumed cache lifetime is counted apart, as possible.
+  expect(requests()).toContain(
+    "1 possible re-read after a pause (the model lists no cache lifetime; five minutes assumed), by what woke the task:",
+  );
+  expect(requests()).toContain("card-choice · 150.0k in");
+  expect(requests()).toContain("16:41:02 · possible · after 9m · card-choice");
+  // A long run's request lines scroll inside the header, which the keyboard can reach.
+  const header = one("[data-observe-header-scroll]");
+  expect(header?.tabIndex).toBe(0);
+  expect(header ? getComputedStyle(header).overflowY : "").toBe("auto");
 });

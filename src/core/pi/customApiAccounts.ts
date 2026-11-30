@@ -59,7 +59,7 @@ import {
   createCustomApiTransport,
   readCustomApiDestination,
 } from "./customApiTransport";
-import { setCustomCompaction } from "./customCompaction";
+import { setCustomCacheRetention, setCustomCompaction } from "./customCompaction";
 import { createModelRuntime } from "./modelRuntime";
 
 // This owner alone may read/write a custom key or secret header. Pi receives only an in-memory
@@ -664,6 +664,7 @@ export class CustomApiAccountOwner {
     if (!live) return;
     live.closed = true;
     setCustomCompaction(live.ref.providerId, []);
+    setCustomCacheRetention(live.ref.providerId, []);
     live.rechecking?.abort();
     live.transport?.close();
     live.stored.input.key = "";
@@ -717,6 +718,13 @@ export class CustomApiAccountOwner {
     setCustomCompaction(
       live.ref.providerId,
       input.models.map((model) => [model.id, { ...input.compaction, ...model.compaction }]),
+    );
+    setCustomCacheRetention(
+      live.ref.providerId,
+      input.models.map((model) => [
+        model.id,
+        model.cacheRetention ?? customDefaultCacheRetention(input.protocol),
+      ]),
     );
     runtime.registerProvider(live.ref.providerId, {
       api: input.protocol,

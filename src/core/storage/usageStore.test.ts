@@ -961,7 +961,8 @@ describe("UsageStore.taskCosts, Settings → Usage → Cost per task", () => {
   });
 });
 
-describe("UsageStore, what each request was (INF-7686 part 0)", () => {
+// The captain's ask: long crewmate sessions pay again to re-read their conversation.
+describe("UsageStore, what each request was", () => {
   it("answers a session's records by request kind and its re-reads by what woke the task", () => {
     const store = new UsageStore(openInMemoryDatabase());
     const model = { provider: "openai-codex", id: "gpt-5.5" };
@@ -1000,50 +1001,97 @@ describe("UsageStore, what each request was (INF-7686 part 0)", () => {
       {
         input: 26_000,
         output: 400,
-        request: { kind: "turn", pauseMs: 41 * MINUTE, reread: true },
+        // The model lists no cache lifetime: a possible re-read.
+        request: { kind: "turn", pauseMs: 41 * MINUTE, reread: true, assumedLifetime: true },
       },
       "card-choice",
     );
     // A Claude record names no request kind.
     store.record({ taskId: "long-task", at, usage: { input: 50, output: 10 } });
 
+    // Counts a record never reported stay out of `reported`, apart from a reported zero.
+    const cardChoice = {
+      records: 1,
+      input: 26_000,
+      output: 400,
+      cacheRead: 0,
+      cacheWrite: 0,
+      reported: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+      priced: 0,
+    };
+    const checksFinished = {
+      records: 1,
+      input: 150_000,
+      output: 610,
+      cacheRead: 0,
+      cacheWrite: 0,
+      reported: { input: 1, output: 1, cacheRead: 1, cacheWrite: 0 },
+      priced: 1,
+      cost: 0.125,
+    };
     expect(store.requestsOf("long-task")).toEqual({
       kinds: [
-        { kind: "summary", records: 1, input: 96_000, cacheRead: 0, cacheWrite: 0, cost: 0.75 },
-        { kind: "turn", records: 4, input: 195_200, cacheRead: 30_000, cacheWrite: 0, cost: 0.875 },
-        { kind: "unmarked", records: 1, input: 50, cacheRead: 0, cacheWrite: 0 },
-      ],
-      rereadsBy: [
-        { wokenBy: "card-choice", records: 1, input: 26_000, cacheRead: 0, cacheWrite: 0 },
         {
-          wokenBy: "checks-finished",
+          kind: "summary",
           records: 1,
-          input: 150_000,
+          input: 96_000,
+          output: 4_000,
           cacheRead: 0,
           cacheWrite: 0,
-          cost: 0.125,
+          reported: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+          priced: 1,
+          cost: 0.75,
         },
+        {
+          kind: "turn",
+          records: 4,
+          input: 195_200,
+          output: 2_510,
+          cacheRead: 30_000,
+          cacheWrite: 0,
+          reported: { input: 4, output: 4, cacheRead: 2, cacheWrite: 0 },
+          priced: 3,
+          cost: 0.875,
+        },
+        {
+          kind: "unmarked",
+          records: 1,
+          input: 50,
+          output: 10,
+          cacheRead: 0,
+          cacheWrite: 0,
+          reported: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+          priced: 0,
+        },
+      ],
+      rereadsBy: [
+        { wokenBy: "checks-finished", possible: false, ...checksFinished },
+        { wokenBy: "card-choice", possible: true, ...cardChoice },
       ],
       rereads: [
         {
           at: at + 60 * MINUTE,
           pauseMs: 41 * MINUTE,
           wokenBy: "card-choice",
-          input: 26_000,
-          cacheRead: 0,
-          cacheWrite: 0,
+          possible: true,
+          ...cardChoice,
         },
         {
           at: at + 15 * MINUTE,
           pauseMs: 12 * MINUTE,
           wokenBy: "checks-finished",
-          input: 150_000,
-          cacheRead: 0,
-          cacheWrite: 0,
-          cost: 0.125,
+          possible: false,
+          ...checksFinished,
         },
       ],
     });
+    // A record saved after a read is in the next read.
+    record(90, {
+      input: 9_000,
+      output: 100,
+      request: { kind: "turn", pauseMs: 30 * MINUTE, reread: true },
+    });
+    expect(store.requestsOf("long-task")?.rereads).toHaveLength(3);
     expect(store.requestsOf("never-ran")).toBeUndefined();
   });
 });

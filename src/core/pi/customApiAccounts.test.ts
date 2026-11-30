@@ -15,6 +15,7 @@ import { SettingsStore } from "../storage/settingsStore";
 import { AccountVault } from "./accountVault";
 import { fixture, input, vault, vaults } from "./customApiAccountsFixture";
 import { CustomApiError } from "./customApiPolicy";
+import { customCacheRetention } from "./customCompaction";
 import { COMPACTED_PICTURES_NOTICE } from "./customPictureContext";
 import { catalogRefreshesSettled } from "./modelRuntime";
 import { usageFromMessage } from "./piEvents";
@@ -1176,6 +1177,24 @@ it.each(["openai-completions", "openai-responses"] as const)(
 
 // INF-6581's plan, piece 1: a stated name and price win over the catalog, a
 // free model is priced at nothing, and editing them never checks again.
+// The captain's ask: long crewmate sessions pay again to re-read their conversation. A
+// custom connection's requests ask for its own cache retention, which a pause is measured against.
+it("keeps the cache retention each saved model's requests send until the connection is removed", async () => {
+  const api = await fixture();
+  const world = vault();
+  const draft = world.vault.customPrepare({
+    ...input(api.baseUrl),
+    models: [{ id: "operator-model", context: 65536, output: 1024 }],
+  });
+  await world.vault.customCheck(draft.draftId ?? "", "operator-model");
+  const account = await world.vault.customSave(draft.draftId ?? "", false);
+  await world.vault.runtimeFor(account.id);
+  // A Chat Completions connection with no profile caches nothing.
+  expect(customCacheRetention(account.providerId, "operator-model")).toBe("none");
+  await world.vault.remove(account.id);
+  expect(customCacheRetention(account.providerId, "operator-model")).toBeUndefined();
+});
+
 it("uses a model's stated name and prices, and keeps its saved check when only those change", async () => {
   const api = await fixture();
   const world = vault();

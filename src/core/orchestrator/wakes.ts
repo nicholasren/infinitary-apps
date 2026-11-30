@@ -465,16 +465,28 @@ export function rowAttachments(rows: readonly InboxRow[]): AttachmentRef[] {
 
 /**
  * What kind of message woke a run, for the usage ledger's `woken_by`
- * (docs/usage.md, "What a request was"): the oldest row's typed kind, else
- * the origin its emitter stamped, else `guidance`, prose an agent wrote.
- * The oldest row is the one whose arrival made the lane due.
+ * (docs/usage.md, "What a request was"), from the oldest row of its batch,
+ * the one whose arrival made the lane due: the typed kind under any carrier
+ * that only brings pictures, a kept merge or a response request along, else
+ * the origin its sender stamped, else `guidance`, prose an agent wrote.
  */
 export function wakeKindOf(
-  rows: readonly Pick<WakeEnvelope, "facts" | "origin">[],
+  row: Pick<WakeEnvelope, "facts" | "origin"> | undefined,
 ): string | undefined {
-  const [first] = rows;
-  return first ? (first.facts?.kind ?? first.origin ?? "guidance") : undefined;
+  if (!row) return undefined;
+  let facts: WakeFacts | string | undefined = row.facts;
+  while (typeof facts === "object" && CARRIER_KINDS.has(facts.kind))
+    facts = (facts as { guidance: string | WakeFacts }).guidance;
+  return typeof facts === "object" ? facts.kind : (row.origin ?? "guidance");
 }
+
+const CARRIER_KINDS: ReadonlySet<string> = new Set([
+  "attachments-kept",
+  "attachments-dropped",
+  "kept-merge-guidance",
+  "response-request",
+  "responses-cancelled",
+]);
 
 export function withAttachmentsDropped(body: WakeBody): TypedWake {
   if (typeof body === "string") return { facts: { kind: "attachments-dropped", guidance: body } };

@@ -1,3 +1,4 @@
+import type { CacheRetention } from "@earendil-works/pi-ai";
 import type { CustomCompaction } from "@shared/customApi";
 
 /**
@@ -19,4 +20,24 @@ export function setCustomCompaction(
 
 export function customCompaction(provider: string, model: string): CustomCompaction | undefined {
   return stated.get(provider)?.get(model);
+}
+
+/**
+ * The cache retention each custom connection sends for its models, by
+ * provider and model id, with the same one writer; a session reads it to
+ * measure a pause against the cache its requests asked for.
+ */
+const retentions = new Map<string, Map<string, CacheRetention>>();
+
+export function setCustomCacheRetention(
+  provider: string,
+  models: Iterable<[string, CacheRetention]>,
+): void {
+  const kept = new Map(models);
+  if (kept.size) retentions.set(provider, kept);
+  else retentions.delete(provider);
+}
+
+export function customCacheRetention(provider: string, model: string): CacheRetention | undefined {
+  return retentions.get(provider)?.get(model);
 }

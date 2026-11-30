@@ -110,7 +110,8 @@
   const groups = new Map();
   const personalEl = el("div", null);
   listEl.append(personalEl);
-  const headerEl = el("div", null);
+  // The header keeps its scroll and focus while its contents are redrawn.
+  const headerEl = el("div", { "data-observe-header-scroll": "", tabindex: "0" });
   const scroller = el("div", {
     "data-observe-transcript": "",
     tabindex: "0",
@@ -200,7 +201,7 @@
 
   /**
    * Known recorded sums, not a turn count or a bill.
-   * @param {Usage | import("@shared/observe").ObserveUsageModel} usage
+   * @param {Usage | import("@shared/observe").ObserveRecordedUsage} usage
    */
   function usageLine(usage) {
     const parts = [];
@@ -560,31 +561,32 @@
   }
 
   /**
-   * One slice of the session's requests, by its recorded sums.
-   * @param {{ input: number, cacheRead: number, cacheWrite: number, cost?: number }} amount
-   */
-  function requestAmount(amount) {
-    const parts = [
-      `${formatTokens(amount.input)} in`,
-      `${formatTokens(amount.cacheRead)} cache read`,
-      `${formatTokens(amount.cacheWrite)} cache write`,
-    ];
-    if (amount.cost !== undefined) parts.push(`$${amount.cost.toFixed(4)}`);
-    return parts.join(" · ");
-  }
-
-  /**
    * What each Pi request was, and the turns that read the conversation again
    * after a pause, by what woke them (docs/dev-observe.md).
    * @param {NonNullable<Detail["requests"]>} requests
    */
   function requestsBlock(requests) {
-    const rereads = requests.rereadsBy.reduce((sum, slice) => sum + slice.records, 0);
+    const confirmed = requests.rereadsBy.filter((slice) => !slice.possible);
+    const possible = requests.rereadsBy.filter((slice) => slice.possible);
+    /** @param {readonly { records: number }[]} slices */
+    const count = (slices) => slices.reduce((sum, slice) => sum + slice.records, 0);
+    const rereads = count(confirmed);
+    const candidates = count(possible);
+    /** @param {(typeof requests.rereadsBy)[number]} slice */
+    const byWake = (slice) =>
+      el(
+        "div",
+        {
+          "data-observe-reread-wake": slice.wokenBy ?? "",
+          "data-observe-possible": String(slice.possible),
+        },
+        [`${slice.wokenBy ?? "wake not recorded"} · ${usageLine(slice)}`],
+      );
     return el("div", { class: "header-usage", "data-observe-requests": "" }, [
       "Requests by kind (unmarked: Claude's, or recorded before kinds):",
       ...requests.kinds.map((slice) =>
         el("div", { "data-observe-request-kind": slice.kind }, [
-          `${slice.kind} · ${slice.records} record${slice.records === 1 ? "" : "s"} · ${requestAmount(slice)}`,
+          `${slice.kind} · ${usageLine(slice)}`,
         ]),
       ),
       el("div", { "data-observe-rereads": String(rereads) }, [
@@ -592,15 +594,17 @@
           ? "No re-reads after a pause recorded."
           : `Re-reads after a pause: ${rereads}, by what woke the task:`,
       ]),
-      ...requests.rereadsBy.map((slice) =>
-        el("div", { "data-observe-reread-wake": slice.wokenBy ?? "" }, [
-          `${slice.wokenBy ?? "inside a run"} · ${slice.records} · ${requestAmount(slice)}`,
-        ]),
-      ),
+      ...confirmed.map(byWake),
+      candidates === 0
+        ? null
+        : el("div", { "data-observe-possible-rereads": String(candidates) }, [
+            `${candidates} possible re-read${candidates === 1 ? "" : "s"} after a pause (the model lists no cache lifetime; five minutes assumed), by what woke the task:`,
+          ]),
+      ...possible.map(byWake),
       requests.rereads.length > 0 ? el("div", null, ["Newest re-reads:"]) : null,
       ...requests.rereads.map((reread) =>
         el("div", { "data-observe-reread": "" }, [
-          `${formatClock(reread.at)} · after ${formatPause(reread.pauseMs)} · ${reread.wokenBy ?? "inside a run"} · ${requestAmount(reread)}`,
+          `${formatClock(reread.at)} · ${reread.possible ? "possible · " : ""}after ${formatPause(reread.pauseMs)} · ${reread.wokenBy ?? "wake not recorded"} · ${usageLine(reread)}`,
         ]),
       ),
     ]);

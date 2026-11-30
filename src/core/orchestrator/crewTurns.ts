@@ -368,15 +368,9 @@ export class CrewTurns {
     task.lastTurnRefused = undefined;
     task.lastEventAt = this.core.now();
     task.turnStartedAt = this.core.now();
-    const inbox = this.core.options.inbox;
-    task.wokenBy = wakeKindOf(
-      [...inboxIds]
-        .sort((a, b) => a - b)
-        .flatMap((id) => {
-          const row = inbox.get(id);
-          return row ? [row] : [];
-        }),
-    );
+    task.wokenBy = inboxIds.length
+      ? wakeKindOf(this.core.options.inbox.get(Math.min(...inboxIds)))
+      : undefined;
     task.quietLevel = 0;
     task.wallClockEscalated = false;
     this.clearWait(task);
@@ -1676,7 +1670,9 @@ export class CrewTurns {
   ): void {
     const model = task.session?.modelRef();
     const accountId = this.servingAccount(task);
-    const wokenBy = usage.request?.kind === "turn" ? task.wokenBy : undefined;
+    // A dropped attempt leaves the wake to the retry that goes through.
+    const request = usage.request;
+    const wokenBy = request?.kind === "turn" && !request.dropped ? task.wokenBy : undefined;
     if (wokenBy !== undefined) task.wokenBy = undefined;
     this.core.options.recordUsage?.({
       taskId: task.id,

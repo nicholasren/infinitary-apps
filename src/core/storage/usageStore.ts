@@ -29,7 +29,7 @@ import {
 } from "@shared/usage";
 import type { AppDatabase } from "./db";
 import { taskReadTable } from "./taskRecordFields";
-import { foldUsageDays, USAGE_DAY_SUMS } from "./usageDays";
+import { foldUsageDays, PRICED_RECORD, USAGE_DAY_SUMS } from "./usageDays";
 
 /**
  * The per-account usage ledger (broker phase 2, D-18): one `usage_events`
@@ -260,10 +260,11 @@ export class UsageStore {
       `INSERT INTO usage_events (task_id, account_id, provider, model, model_source,
          input, output, cache_read, cache_write, cost, cost_source,
          cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
-         request_kind, pause_ms, reread, woken_by, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         request_kind, pause_ms, reread, assumed_lifetime, woken_by, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const request = input.usage.request;
+    const turn = request?.kind === "turn" ? request : undefined;
     const row = (
       model: { provider: string | null; id: string } | undefined,
       source: ModelSource | null,
@@ -300,8 +301,9 @@ export class UsageStore {
         counts.costParts?.cacheWrite ?? null,
         counts.reasoning ?? null,
         request?.kind ?? null,
-        request?.pauseMs ?? null,
-        request?.reread === undefined ? null : request.reread ? 1 : 0,
+        turn?.pauseMs ?? null,
+        turn?.reread === undefined ? null : turn.reread ? 1 : 0,
+        turn?.assumedLifetime ? 1 : null,
         input.wokenBy ?? null,
         input.at,
       );
@@ -722,21 +724,69 @@ export class UsageStore {
    * which keep no request facts.
    */
   requestsOf(taskId: string): ObserveRequests | undefined {
+    // Observe re-reads the selected session on every turn anywhere; the ledger only grows.
+    const newest =
+      // i18n-exempt: SQL, never shown to a person
+      (this.db.prepare("SELECT MAX(id) AS id FROM usage_events").get() as { id: number | null }).id;
+    const cached = this.requestsRead;
+    if (cached?.taskId === taskId && cached.newest === newest) return cached.value;
+    const value = this.readRequests(taskId);
+    this.requestsRead = { taskId, newest, value };
+    return value;
+  }
+
+  private requestsRead?: {
+    taskId: string;
+    newest: number | null;
+    value: ObserveRequests | undefined;
+  };
+
+  private readRequests(taskId: string): ObserveRequests | undefined {
     // i18n-exempt: SQL, never shown to a person
-    const amount = `COUNT(*) AS records, COALESCE(SUM(input), 0) AS input,
+    const amount = `COUNT(*) AS records,
+       COUNT(input) AS reportedInput, COUNT(output) AS reportedOutput,
+       COUNT(cache_read) AS reportedCacheRead, COUNT(cache_write) AS reportedCacheWrite,
+       COALESCE(SUM(input), 0) AS input, COALESCE(SUM(output), 0) AS output,
        COALESCE(SUM(cache_read), 0) AS cacheRead, COALESCE(SUM(cache_write), 0) AS cacheWrite,
-       SUM(CASE WHEN cost > 0 THEN cost END) AS cost`;
+       SUM(CASE WHEN ${PRICED_RECORD} THEN cost END) AS cost,
+       SUM(CASE WHEN ${PRICED_RECORD} THEN 1 ELSE 0 END) AS priced`;
     type Amount = {
       records: number;
+      reportedInput: number;
+      reportedOutput: number;
+      reportedCacheRead: number;
+      reportedCacheWrite: number;
       input: number;
+      output: number;
       cacheRead: number;
       cacheWrite: number;
       cost: number | null;
+      priced: number;
     };
-    const priced = <T extends { cost: number | null }>({ cost, ...rest }: T) => ({
-      ...rest,
-      ...(cost !== null ? { cost } : {}),
+    const judged = <T extends Amount & { possible: number }>(row: T) => ({
+      ...covered(row),
+      possible: row.possible === 1,
     });
+    const covered = <T extends Amount>(row: T) => {
+      const {
+        reportedInput,
+        reportedOutput,
+        reportedCacheRead,
+        reportedCacheWrite,
+        cost,
+        ...rest
+      } = row;
+      return {
+        ...rest,
+        reported: {
+          input: reportedInput,
+          output: reportedOutput,
+          cacheRead: reportedCacheRead,
+          cacheWrite: reportedCacheWrite,
+        },
+        ...(cost !== null ? { cost } : {}),
+      };
+    };
     const kinds = this.db
       .prepare(
         // i18n-exempt: SQL, never shown to a person
@@ -748,27 +798,26 @@ export class UsageStore {
     const rereadsBy = this.db
       .prepare(
         // i18n-exempt: SQL, never shown to a person
-        `SELECT woken_by AS wokenBy, ${amount}
+        `SELECT woken_by AS wokenBy, assumed_lifetime IS NOT NULL AS possible, ${amount}
          FROM usage_events WHERE task_id = ? AND reread = 1
-         GROUP BY woken_by ORDER BY records DESC, woken_by`,
+         GROUP BY woken_by, possible ORDER BY possible, records DESC, woken_by`,
       )
-      .all(taskId) as Array<Amount & { wokenBy: string | null }>;
+      .all(taskId) as Array<Amount & { wokenBy: string | null; possible: number }>;
     const rereads = this.db
       .prepare(
         // i18n-exempt: SQL, never shown to a person
-        `SELECT at, pause_ms AS pauseMs, woken_by AS wokenBy, COALESCE(input, 0) AS input,
-                COALESCE(cache_read, 0) AS cacheRead, COALESCE(cache_write, 0) AS cacheWrite,
-                CASE WHEN cost > 0 THEN cost END AS cost
+        `SELECT at, pause_ms AS pauseMs, woken_by AS wokenBy,
+                assumed_lifetime IS NOT NULL AS possible, ${amount}
          FROM usage_events WHERE task_id = ? AND reread = 1
-         ORDER BY at DESC, id DESC LIMIT ?`,
+         GROUP BY id ORDER BY at DESC, id DESC LIMIT ?`,
       )
       .all(taskId, OBSERVE_REREADS_SHOWN) as Array<
-      Omit<Amount, "records"> & { at: number; pauseMs: number; wokenBy: string | null }
+      Amount & { at: number; pauseMs: number; wokenBy: string | null; possible: number }
     >;
     return {
-      kinds: kinds.map(priced),
-      rereadsBy: rereadsBy.map(priced),
-      rereads: rereads.map(priced),
+      kinds: kinds.map(covered),
+      rereadsBy: rereadsBy.map(judged),
+      rereads: rereads.map(judged),
     };
   }
 

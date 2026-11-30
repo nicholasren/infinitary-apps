@@ -613,6 +613,25 @@ describe("FirstmateAgent", () => {
     expect(usages).toHaveLength(2);
   });
 
+  // The captain's ask: long crewmate sessions pay again to re-read their conversation, so a
+  // run's first turn request that went through records what woke it.
+  it("leaves the wake of a captain's turn to the retry after an attempt the provider failed", async () => {
+    const { agent, session, usages } = setup();
+    await agent.converse("check usage");
+    session.emit({
+      type: "turn_end",
+      taskId: "firstmate",
+      usage: { input: 9_000, output: 0, request: { kind: "turn", dropped: true } },
+    });
+    session.emitTurnEnd("checked", { input: 9_000, output: 40, request: { kind: "turn" } });
+    session.resolveNextPrompt();
+    await tick();
+    expect(usages.map((usage) => (usage as { wokenBy?: string }).wokenBy)).toEqual([
+      undefined,
+      "captain-turn",
+    ]);
+  });
+
   /** INF-3011, captain's pick: the character's cinch lasts as long as the shortening does. */
   it("INF-3011: tells the window the conversation is shortening from its start to its end", async () => {
     const { agent, session, events } = setup();

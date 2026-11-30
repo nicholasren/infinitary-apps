@@ -278,17 +278,21 @@ export function usageFromMessage(message: unknown): FmUsage | undefined {
 /**
  * The cache lifetime a request is measured against when the model's catalog
  * lists none (the ChatGPT sign-in's models list none): five minutes, the
- * shortest default lifetime the providers document, so a longer pause is
- * never mistaken for one the cache outlived.
+ * shortest default lifetime the providers document. A re-read judged against
+ * it is only possible (`assumedLifetime`) until the real lifetime is known.
  */
 export const UNLISTED_CACHE_LIFETIME_MS = 5 * 60_000;
 
 /** What a Pi session knows of its conversation's cache, for marking its requests. */
 export type PiRequestClock = {
-  /** The model's listed cache lifetime for the requests it sends, or undefined when it lists none. */
-  cacheLifetimeMs(): number | undefined;
-  /** The conversation's saved messages, for the request before this subscription's first. */
-  messages(): readonly unknown[];
+  /**
+   * The cache lifetime for the retention the session's requests send: the
+   * model's listed tier, undefined when it lists none, or `off` when the
+   * requests ask for no caching, so no pause can outlive a cache.
+   */
+  cacheLifetimeMs(): number | "off" | undefined;
+  /** The conversation's saved entries, for the request before this subscription's first. */
+  entries(): readonly unknown[];
   now(): number;
 };
 
@@ -307,37 +311,69 @@ function failedRequest(message: TimedAssistant): boolean {
   return message.stopReason === "error" || message.stopReason === "aborted";
 }
 
-/** When the newest saved request that started before `start` ended. */
-function previousTurnEnd(messages: readonly unknown[], start: number): number | undefined {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index] as TimedAssistant | null;
-    if (message?.role !== "assistant" || typeof message.timestamp !== "number") continue;
-    if (failedRequest(message)) continue;
-    if (message.timestamp >= start) continue;
-    return message.timestamp + (typeof message.durationMs === "number" ? message.durationMs : 0);
+/**
+ * When a saved entry's model request finished, or undefined for an entry that
+ * is no finished request. A summary and a cache warm are requests too; the
+ * entry's own stamp is when it was saved, as the request finished.
+ */
+function requestEnd(entry: unknown): number | undefined {
+  const saved = entry as { type?: unknown; timestamp?: unknown; message?: TimedAssistant } | null;
+  const stamp = typeof saved?.timestamp === "string" ? Date.parse(saved.timestamp) : Number.NaN;
+  if (saved?.type === "compaction" || saved?.type === "usage")
+    return Number.isNaN(stamp) ? undefined : stamp;
+  const message = saved?.type === "message" ? saved.message : undefined;
+  if (message?.role !== "assistant" || failedRequest(message)) return undefined;
+  if (typeof message.timestamp === "number" && typeof message.durationMs === "number")
+    return message.timestamp + message.durationMs;
+  return Number.isNaN(stamp) ? undefined : stamp;
+}
+
+/** When the newest saved request that finished before `start` ended. */
+function previousRequestEnd(entries: readonly unknown[], start: number): number | undefined {
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const end = requestEnd(entries[index]);
+    if (end !== undefined && end <= start) return end;
   }
   return undefined;
 }
 
 /**
+ * Whether a turn's cache read covered under half its prompt, from the counts
+ * the provider reported; undefined when a missing count leaves it open.
+ */
+function readUnderHalf(usage: FmUsage): boolean | undefined {
+  if (usage.input === undefined || usage.cacheRead === undefined) return undefined;
+  const known = usage.input + usage.cacheRead;
+  if (usage.cacheWrite !== undefined) return usage.cacheRead * 2 < known + usage.cacheWrite;
+  // An unreported cache write only adds to the prompt, so it settles only a short read.
+  return usage.cacheRead * 2 < known ? true : undefined;
+}
+
+/**
  * A turn request's facts (docs/usage.md, "What a request was"): how long the
- * conversation sat since its previous turn request ended, and whether the
- * request read the conversation again because the cache had lapsed.
+ * conversation sat since its previous request ended, and whether the request
+ * read the conversation again because the cache had lapsed.
  */
 function turnRequest(
   message: unknown,
   usage: FmUsage,
   previousEnd: number | undefined,
-  lifetimeMs: number,
+  lifetimeMs: number | "off" | undefined,
 ): UsageRequest {
   const start = (message as { timestamp?: unknown } | null)?.timestamp;
   if (typeof start !== "number" || previousEnd === undefined || start < previousEnd)
     return { kind: "turn" };
   const pauseMs = start - previousEnd;
-  if (usage.input === undefined) return { kind: "turn", pauseMs };
-  const cacheRead = usage.cacheRead ?? 0;
-  const prompt = usage.input + cacheRead + (usage.cacheWrite ?? 0);
-  return { kind: "turn", pauseMs, reread: pauseMs > lifetimeMs && cacheRead * 2 < prompt };
+  const underHalf = lifetimeMs === "off" ? undefined : readUnderHalf(usage);
+  if (underHalf === undefined || lifetimeMs === "off") return { kind: "turn", pauseMs };
+  if (lifetimeMs === undefined)
+    return {
+      kind: "turn",
+      pauseMs,
+      reread: pauseMs > UNLISTED_CACHE_LIFETIME_MS && underHalf,
+      assumedLifetime: true,
+    };
+  return { kind: "turn", pauseMs, reread: pauseMs > lifetimeMs && underHalf };
 }
 
 /**
@@ -365,22 +401,26 @@ export function piSessionEvents(
           ? assistant.timestamp + assistant.durationMs
           : clock.now();
     }
+    const compact = event as { aborted?: unknown; errorMessage?: unknown; result?: unknown };
+    if (type === "compaction_end" && compact.result && !compact.aborted && !compact.errorMessage)
+      lastEnd = clock.now();
+    // A summary or a cache warm the session saved is the conversation's newest request.
+    if (type === "entry_appended") {
+      const end = requestEnd((event as { entry?: unknown }).entry);
+      if (end !== undefined) lastEnd = end;
+    }
     return events.map((seat) => {
       if (seat.type === "turn_end" && seat.usage) {
         // A retried attempt's usage arrives without its message: a turn with no pause known.
         const usageOnly = (event as { usageOnly?: unknown }).usageOnly === true;
-        if (usageOnly) return { ...seat, usage: { ...seat.usage, request: { kind: "turn" } } };
+        if (usageOnly)
+          return { ...seat, usage: { ...seat.usage, request: { kind: "turn", dropped: true } } };
         const message = (event as { message?: unknown }).message;
         const start = (message as { timestamp?: unknown } | null)?.timestamp;
         const previousEnd =
           endBeforeCurrent ??
-          (typeof start === "number" ? previousTurnEnd(clock.messages(), start) : undefined);
-        const request = turnRequest(
-          message,
-          seat.usage,
-          previousEnd,
-          clock.cacheLifetimeMs() ?? UNLISTED_CACHE_LIFETIME_MS,
-        );
+          (typeof start === "number" ? previousRequestEnd(clock.entries(), start) : undefined);
+        const request = turnRequest(message, seat.usage, previousEnd, clock.cacheLifetimeMs());
         return { ...seat, usage: { ...seat.usage, request } };
       }
       if (type === "compaction_end" && seat.type === "tool_end" && seat.usage)

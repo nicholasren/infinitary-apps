@@ -135,6 +135,19 @@ describe("the read catalog", () => {
     expect(sessions.events?.({ type: "turn_end", taskId: "t" }, {})).toBe(true);
     expect(sessions.events?.({ type: "assistant_delta", taskId: "t", text: "x" }, {})).toBe(false);
     expect(sessions.pollMs).toBe(2_000);
+    // A summary's usage lands on a tool_end, and the selected session's requests re-read.
+    const session = readCatalog["observe.session"].invalidate.events;
+    const summary = {
+      type: "tool_end" as const,
+      taskId: "t1",
+      callId: "t1:compaction",
+      toolName: "compact",
+      isError: false,
+      usage: { input: 96_000, output: 4_000, request: { kind: "summary" as const } },
+    };
+    expect(session?.(summary, { id: "t1" })).toBe(true);
+    expect(session?.(summary, { id: "t2" })).toBe(false);
+    expect(session?.({ ...summary, usage: undefined }, { id: "t1" })).toBe(false);
     expect(
       readCatalog["feed.recent"].invalidate.events?.({ type: "firstmate_note", text: "x" }, {}),
     ).toBe(true);

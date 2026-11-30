@@ -34,6 +34,9 @@ import {
   type TypedWake,
   type WakeFacts,
   type WakeTask,
+  wakeKindOf,
+  withAttachmentsDropped,
+  withGuidanceMark,
 } from "./wakes";
 
 describe("renderWake", () => {
@@ -885,5 +888,25 @@ describe("the answer-delivery wake", () => {
     expect(renderWake(captainTurn("hello", false, undefined, "a1b2c3d4"))).toBe(
       renderWake(captainTurn("hello", false)),
     );
+  });
+});
+
+// The captain's ask: long crewmate sessions pay again to re-read their conversation, so the
+// usage ledger names what kind of message woke each run.
+describe("wakeKindOf", () => {
+  it("names the typed message under a carrier that only brings pictures or a mark along", () => {
+    const nudge = idleNudge();
+    expect(wakeKindOf({ ...withAttachmentsDropped(nudge), origin: null })).toBe("idle-nudge");
+    expect(
+      wakeKindOf({ ...withAttachmentsDropped(withGuidanceMark(nudge, 4)), origin: null }),
+    ).toBe("idle-nudge");
+  });
+
+  it("names prose by the origin its sender stamped, else guidance", () => {
+    expect(wakeKindOf({ origin: "captain" })).toBe("captain");
+    expect(wakeKindOf({ ...withAttachmentsDropped("Look at the meter"), origin: "captain" })).toBe(
+      "captain",
+    );
+    expect(wakeKindOf({ origin: null })).toBe("guidance");
   });
 });

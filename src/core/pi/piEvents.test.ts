@@ -407,24 +407,40 @@ describe("completed context shortening usage", () => {
 });
 
 /**
- * INF-7686's approved plan, part 0: the usage ledger marks each Pi request
- * as a turn or a summary, and a turn as a re-read after a pause when its
- * cache read covers under half its prompt and the conversation's previous
- * request ended more than the model's cache lifetime earlier.
+ * The captain's ask: long crewmate sessions pay again to re-read their
+ * conversation. The usage ledger marks each Pi request as a turn or a
+ * summary, and a turn as a re-read after a pause when its cache read covers
+ * under half its prompt and the conversation's previous request ended more
+ * than the model's cache lifetime earlier.
  */
-describe("what each Pi request was (INF-7686 part 0)", () => {
+describe("what each Pi request was", () => {
   const MINUTE = 60_000;
   const START = Date.UTC(2026, 10, 29, 18, 0, 0);
-  // A long crewmate conversation of about 150,000 tokens on a ChatGPT sign-in model.
-  const warm = { input: 1_800, output: 640, cacheRead: 148_200, cacheWrite: 0 };
-  const cold = { input: 150_000, output: 610, cacheRead: 0, cacheWrite: 0 };
+  /** Usage as Pi reports it: counts beside the price it worked out from them. */
+  const pi = (counts: {
+    input: number;
+    output: number;
+    cacheRead?: number;
+    cacheWrite?: number;
+  }) => ({
+    cacheWrite: 0,
+    ...counts,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+  });
+  // A long crewmate conversation of about 150,000 tokens.
+  const warm = pi({ input: 1_800, output: 640, cacheRead: 148_200 });
+  const cold = pi({ input: 150_000, output: 610, cacheRead: 0 });
 
-  function conversation(options: { lifetimeMs?: number; saved?: unknown[] } = {}) {
+  /** A conversation on a model that lists a five-minute cache lifetime, unless told otherwise. */
+  function conversation(
+    options: { lifetimeMs?: number | "off" | "unlisted"; saved?: unknown[] } = {},
+  ) {
+    const lifetimeMs = options.lifetimeMs ?? 5 * MINUTE;
     let now = START;
     const saved = options.saved ?? [];
     const translate = piSessionEvents("task", () => "openai-codex", {
-      cacheLifetimeMs: () => options.lifetimeMs,
-      messages: () => saved,
+      cacheLifetimeMs: () => (lifetimeMs === "unlisted" ? undefined : lifetimeMs),
+      entries: () => saved,
       now: () => now,
     });
     /** One model request that starts `at` and answers in two seconds; its turn's usage. */
@@ -437,8 +453,19 @@ describe("what each Pi request was (INF-7686 part 0)", () => {
       const ended = translate({ type: "turn_end", message, toolResults: [] });
       return ended.find((event) => event.type === "turn_end")?.usage?.request;
     };
-    return { translate, request };
+    const at = (time: number) => {
+      now = time;
+    };
+    return { translate, request, at };
   }
+
+  /** A session entry as Pi saves it, stamped when it was written. */
+  const entry = (time: number, fields: object) => ({
+    id: String(time),
+    parentId: null,
+    timestamp: new Date(time).toISOString(),
+    ...fields,
+  });
 
   it("marks a turn after a pause longer than the cache lifetime that read under half its prompt as a re-read", () => {
     const { request } = conversation();
@@ -461,7 +488,19 @@ describe("what each Pi request was (INF-7686 part 0)", () => {
     });
   });
 
-  it("does not call a cold turn inside the cache lifetime a re-read", () => {
+  it("calls a read just under half its prompt a re-read, and exactly half not", () => {
+    const { request } = conversation();
+    request(START, warm);
+    // 74,999 of 150,000 prompt tokens came from the cache.
+    expect(
+      request(START + 2_000 + 12 * MINUTE, pi({ input: 75_001, output: 600, cacheRead: 74_999 })),
+    ).toMatchObject({ reread: true });
+    expect(
+      request(START + 4_000 + 24 * MINUTE, pi({ input: 75_000, output: 600, cacheRead: 75_000 })),
+    ).toMatchObject({ reread: false });
+  });
+
+  it("does not call a cold turn inside the cache lifetime a re-read, nor one paused exactly the lifetime", () => {
     const { request } = conversation();
     request(START, warm);
     expect(request(START + 2_000 + 3 * MINUTE, cold)).toEqual({
@@ -469,29 +508,116 @@ describe("what each Pi request was (INF-7686 part 0)", () => {
       pauseMs: 3 * MINUTE,
       reread: false,
     });
+    expect(request(START + 4_000 + 8 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 5 * MINUTE,
+      reread: false,
+    });
   });
 
-  it("measures the pause against the model's listed lifetime, else five minutes", () => {
+  it("measures the pause against the model's listed lifetime", () => {
     const listed = conversation({ lifetimeMs: 60 * MINUTE });
     listed.request(START, warm);
-    expect(listed.request(START + 2_000 + 12 * MINUTE, cold)).toMatchObject({ reread: false });
-    const unlisted = conversation();
+    expect(listed.request(START + 2_000 + 12 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
+      reread: false,
+    });
+  });
+
+  it("calls a re-read judged against an assumed five minutes, when the model lists no lifetime, possible", () => {
+    const unlisted = conversation({ lifetimeMs: "unlisted" });
     unlisted.request(START, warm);
-    expect(unlisted.request(START + 2_000 + 5 * MINUTE + 1_000, cold)).toMatchObject({
+    expect(unlisted.request(START + 2_000 + 5 * MINUTE + 1_000, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 5 * MINUTE + 1_000,
       reread: true,
+      assumedLifetime: true,
+    });
+    expect(unlisted.request(START + 4_000 + 6 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: MINUTE - 1_000,
+      reread: false,
+      assumedLifetime: true,
+    });
+  });
+
+  it("calls no turn a re-read when the requests ask for no cache", () => {
+    const { request } = conversation({ lifetimeMs: "off" });
+    request(START, warm);
+    expect(request(START + 2_000 + 12 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
+    });
+  });
+
+  it("leaves a re-read open when the provider reported no cache read", () => {
+    const { request } = conversation();
+    request(START, warm);
+    // A custom connection's reply that volunteers no cache count.
+    const unreported = { input: 150_000, output: 610, cost: { total: Number.NaN } };
+    expect(request(START + 2_000 + 12 * MINUTE, unreported)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
     });
   });
 
   it("measures a reopened conversation's first turn from its newest saved request", () => {
     const saved = [
-      { role: "user", timestamp: START - 30 * MINUTE },
-      { role: "assistant", timestamp: START - 20 * MINUTE, durationMs: 4_000, stopReason: "stop" },
+      entry(START - 30 * MINUTE, {
+        type: "message",
+        message: { role: "user", timestamp: START - 30 * MINUTE },
+      }),
+      entry(START - 20 * MINUTE + 4_000, {
+        type: "message",
+        message: {
+          role: "assistant",
+          timestamp: START - 20 * MINUTE,
+          durationMs: 4_000,
+          stopReason: "stop",
+        },
+      }),
     ];
-    const { request } = conversation({ saved: [...saved] });
+    const { request } = conversation({ saved });
     expect(request(START, cold)).toEqual({
       kind: "turn",
       pauseMs: 20 * MINUTE - 4_000,
       reread: true,
+    });
+  });
+
+  it("measures a reopened conversation from a saved summary or cache warm newer than its last turn", () => {
+    const saved = [
+      entry(START - 30 * MINUTE + 2_000, {
+        type: "message",
+        message: {
+          role: "assistant",
+          timestamp: START - 30 * MINUTE,
+          durationMs: 2_000,
+          stopReason: "stop",
+        },
+      }),
+      entry(START - 3 * MINUTE, { type: "usage", kind: "cache_warm", usage: {} }),
+    ];
+    const { request } = conversation({ saved });
+    expect(request(START, cold)).toEqual({ kind: "turn", pauseMs: 3 * MINUTE, reread: false });
+  });
+
+  it("measures the turn after a summary from the summary's end", () => {
+    const { translate, request, at } = conversation();
+    request(START, warm);
+    translate({ type: "compaction_start", reason: "threshold" });
+    at(START + 10 * MINUTE);
+    translate({
+      type: "compaction_end",
+      reason: "threshold",
+      aborted: false,
+      result: { usage: { input: 96_000, output: 4_000, cacheRead: 0, cacheWrite: 0 } },
+    });
+    expect(request(START + 11 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: MINUTE,
+      reread: false,
     });
   });
 
@@ -503,6 +629,19 @@ describe("what each Pi request was (INF-7686 part 0)", () => {
       kind: "turn",
       pauseMs: 12 * MINUTE + 4_000,
       reread: true,
+    });
+  });
+
+  it("marks an attempt the provider failed and Pi retried as a dropped turn", () => {
+    const { translate } = conversation();
+    const ended = translate({
+      type: "turn_end",
+      usageOnly: true,
+      usage: { input: 150_000, output: 0, provider: "openai-codex" },
+    });
+    expect(ended.find((event) => event.type === "turn_end")?.usage?.request).toEqual({
+      kind: "turn",
+      dropped: true,
     });
   });
 

@@ -168,6 +168,7 @@ export const REVERSE_USAGE_REQUEST_FACTS = `
   ALTER TABLE usage_events DROP COLUMN request_kind;
   ALTER TABLE usage_events DROP COLUMN pause_ms;
   ALTER TABLE usage_events DROP COLUMN reread;
+  ALTER TABLE usage_events DROP COLUMN assumed_lifetime;
   ALTER TABLE usage_events DROP COLUMN woken_by;
 `;
 /** Legacy usage reversal removes the later request columns and 83's reasoning count before 66's six columns. */
