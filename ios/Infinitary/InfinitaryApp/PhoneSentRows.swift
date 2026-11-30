@@ -6,7 +6,7 @@ extension EnvironmentValues {
     @Entry var phoneSentSession: ReadOnlySession? = nil
 }
 
-/// What the captain sent beside his words, as the Mac draws it (docs/composer.md, "Pictures you sent" and
+/// What the captain sent beside their words, as the Mac draws it (docs/composer.md, "Pictures you sent" and
 /// "Files you sent"): each picture small and opened large on a press, each text file by its name and size.
 struct PhoneSentRows: View {
     let sent: PhoneSentPictures?

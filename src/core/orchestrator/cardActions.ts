@@ -325,7 +325,7 @@ export class CardActions {
           cardId: id,
           images: hasImages ? images : undefined,
           attachments: kept,
-          // The Crewmate tab draws each file as a row beside his words, never its preview.
+          // The Crewmate tab draws each file as a row beside their words, never its preview.
           ...(messageFiles.length ? { files: messageFiles, typedLength: typed.length } : {}),
         })
         .catch((caught: unknown) => {

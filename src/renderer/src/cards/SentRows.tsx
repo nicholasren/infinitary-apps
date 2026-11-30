@@ -11,7 +11,7 @@ import { PictureViewer, type ViewerPicture } from "../design/cards/PictureViewer
 import "./sentRows.css";
 
 /**
- * What the captain sent beside his words (docs/composer.md, "Pictures you
+ * What the captain sent beside their words (docs/composer.md, "Pictures you
  * sent" and "Files you sent"): each picture small, read once it comes into
  * view and opened large in the picture viewer, and each text file as a row
  * with its name and size, never the preview its reader got. One primitive
@@ -176,7 +176,7 @@ export function SentFileRow({ files }: { files: readonly SentFile[] }) {
   );
 }
 
-/** Both rows under a captain's words, when he sent anything beside them. */
+/** Both rows under a captain's words, when they sent anything beside them. */
 export function SentRows({
   sent,
   files,

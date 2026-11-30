@@ -433,9 +433,9 @@ describe("the Crewmate tab's transcript", () => {
   });
 
   // INF-7521's approved plan, part 2: a reply the captain sent with a pasted
-  // text shows his words and a row for the file, never the preview the
-  // crewmate read after them; its steer's span ends where his words end.
-  it("shows a reply that sent a pasted text as his words and a file row", () => {
+  // text shows their words and a row for the file, never the preview the
+  // crewmate read after them; its steer's span ends where their words end.
+  it("shows a reply that sent a pasted text as their words and a file row", () => {
     const { dir, transcripts } = setup();
     const said = "Here is the log";
     const preview = "2026-11-29 12:00:07 vite: transformed module src/renderer/page0.tsx in 40 ms";

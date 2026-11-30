@@ -56,9 +56,9 @@ export function messageOf(row: MessageRow): CardMessage {
 
 /**
  * A captain's line as a view that draws what rode along shows it
- * (docs/card-threads.md, "Pictures and files you sent"): his own words in
- * `words`, apart from the app's picture line and his files' previews, and
- * each file by name and size. A line saved without his words alone keeps
+ * (docs/card-threads.md, "Pictures and files you sent"): their own words in
+ * `words`, apart from the app's picture line and their files' previews, and
+ * each file by name and size. A line saved without their words alone keeps
  * its files undrawn, so a file's preview is never shown beside its row.
  */
 export function withWords(

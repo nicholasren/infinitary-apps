@@ -179,7 +179,7 @@ export const steerEventDataSchema = z.object({
   /**
    * The text files the captain sent with it, pasted or dropped, by name and
    * size (docs/composer.md, "Files you sent"): the Crewmate tab draws each
-   * as a row beside his words (`words`) in place of its preview.
+   * as a row beside their words (`words`) in place of its preview.
    */
   files: z.array(sentFileSchema).optional(),
 });

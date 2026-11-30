@@ -78,7 +78,7 @@ const CHOICE_ATTACHMENTS_CHANGE = contractChange(CHOICE_ATTACHMENTS);
 /** The pictures a captain's line or choice sent, each read with `inf:pictures:sent` (`sent-pictures.md`). */
 export const SENT_PICTURES = contractChange("sent-pictures");
 
-/** A captain's line's text files and his words apart from them (`sent-files.md`). */
+/** A captain's line's text files and their words apart from them (`sent-files.md`). */
 export const SENT_FILES = contractChange("sent-files");
 
 /** The replies that may hold a past card. */
@@ -258,7 +258,7 @@ export type CardReads = {
   answeredByCrewmate: boolean;
   /** A captain's line's pictures (`SENT_PICTURES`). */
   sent: boolean;
-  /** A captain's line's text files and his own words (`SENT_FILES`). */
+  /** A captain's line's text files and their own words (`SENT_FILES`). */
   sentFiles?: boolean;
 };
 

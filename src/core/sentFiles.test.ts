@@ -79,7 +79,7 @@ async function crewmateCard() {
 }
 
 describe("a text the captain pasted shows as a file row, never its preview", () => {
-  it("keeps a reply under a crewmate's card to his words and a row, and its steer's words to his", async () => {
+  it("keeps a reply under a crewmate's card to their words and a row, and its steer's words to theirs", async () => {
     const h = await crewmateCard();
     const thread = h.supervisor.cardActions.replyToCard(
       h.card.id,
@@ -96,14 +96,14 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     // The crewmate still reads the preview: only what the captain is shown changed.
     expect(line?.text).toContain("vite: transformed module");
     expectNoPreview({ words: line?.words, files: line?.files });
-    // The steer that delivered it spans only his words, and names the file by name and size.
+    // The steer that delivered it spans only their words, and names the file by name and size.
     const steer = h.tasks.timeline(h.taskId).findLast((event) => event.kind === "steered");
     const span = steer?.data?.words as { from: number; to: number };
     expect(steer?.text.slice(span.from, span.to)).toBe("Here is the log");
     expect(steer?.data?.files).toEqual([PASTED]);
   });
 
-  it("shows a reply under the first mate's card in the conversation and the strip as his words and a row", async () => {
+  it("shows a reply under the first mate's card in the conversation and the strip as their words and a row", async () => {
     prepared();
     const h = setupFirstmate({ silent: true });
     const id = h.supervisor.cards.addFirstmateCard({
@@ -123,7 +123,7 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     expect(last).toMatchObject({ words: "Here is the log", files: [PASTED] });
   });
 
-  it("shows a message with a pasted text as his words and a row, keeping its words for the phone to match", async () => {
+  it("shows a message with a pasted text as their words and a row, keeping its words for the phone to match", async () => {
     prepared();
     const h = setupFirstmate();
     const turn = prepareComposerTurn({ text: "Why is this slow", files: [{ text: LOG }] });

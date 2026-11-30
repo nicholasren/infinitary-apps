@@ -182,7 +182,7 @@ export class CrewSteer {
       files?: readonly MessageFile[];
       /**
        * How long the captain's own words are at the start of a reply's words,
-       * which go on into his files' previews; the record's span ends there.
+       * which go on into their files' previews; the record's span ends there.
        */
       typedLength?: number;
       /** First mate tool messages expect answers; host/captain steers do not. */
@@ -463,7 +463,7 @@ export class CrewSteer {
     let message = renderWake(body);
     // A reply the captain typed under a card: the record reads the captain's words in the message.
     const span = replyWordsSpan(body);
-    // Past the captain's own words come his files' previews, which are the app's words.
+    // Past the captain's own words come their files' previews, which are the app's words.
     const words =
       span && given.typedLength !== undefined
         ? { from: span.from, to: Math.min(span.to, span.from + given.typedLength) }

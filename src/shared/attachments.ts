@@ -279,7 +279,7 @@ export const sentFilesSchema = z.array(sentFileSchema).min(1);
 /**
  * What a captain's card line carries beside `sent`: the text files it sent,
  * pasted or dropped, by name and size, and, on a line that sent pictures or
- * files, his own words alone, which a view that draws `sent` and `files`
+ * files, their own words alone, which a view that draws `sent` and `files`
  * shows in place of the line's `text`; `text` keeps what the author read,
  * the picture line and each file's preview included.
  */

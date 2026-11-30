@@ -436,7 +436,7 @@ describe("sent pictures compatibility", () => {
 });
 
 // INF-7521's approved plan, part 2 (`sent-files.md`): a captain's line that
-// sent a text file carries it by name and size and his words apart from its
+// sent a text file carries it by name and size and their words apart from its
 // preview, which an older desktop's strict decoder cannot read, so a view that
 // does not list the change gets the line as it was, its preview in its text.
 describe("sent files compatibility", () => {

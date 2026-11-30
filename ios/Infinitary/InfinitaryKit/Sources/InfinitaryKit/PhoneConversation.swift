@@ -63,13 +63,13 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
     /// the last turn does not hold, or from an older computer.
     public internal(set) var askId: String?
     public internal(set) var sentAt: Double?
-    /// What the captain sent beside his words (`sent-pictures`, `sent-files`): the pictures, read one by one, and the
-    /// text files by name and size, with `words` his typed words without their previews.
+    /// What the captain sent beside their words (`sent-pictures`, `sent-files`): the pictures, read one by one, and the
+    /// text files by name and size, with `words` their typed words without their previews.
     public let sent: PhoneSentPictures?
     public let files: [PhoneSentFile]
     public let words: String?
 
-    /// The captain's words as the phone shows them: what he typed, never a file's preview the first mate read.
+    /// The captain's words as the phone shows them: what they typed, never a file's preview the first mate read.
     public var shown: String { words ?? you }
     /// One line for the round where it has no room for its rows: the words, or what it sent when it sent nothing else.
     public var cue: String {

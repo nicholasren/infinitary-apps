@@ -7,7 +7,7 @@ import { openSize, openWindow } from "./window";
 
 /**
  * INF-7521's approved plan, part 2: each picture the captain sent shows small
- * under his words in a card's thread, a button that opens it in the picture
+ * under their words in a card's thread, a button that opens it in the picture
  * viewer, and one whose kept copy is gone draws a tile that says so. A long
  * pasted text shows as a row with its name and size: the captain's words on
  * the cut-file hint, "we should not actually render the full thing in the
@@ -41,7 +41,7 @@ async function shownThread() {
   await expect.poll(() => inShown("[data-sent-files]").textContent).toBeTruthy();
 }
 
-test("shows what the captain sent under his words, never a preview or the first mate's hint", async () => {
+test("shows what the captain sent under their words, never a preview or the first mate's hint", async () => {
   await shownThread();
 
   // A pasted text: a row with its name and size.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the captain sent beside his words (docs/composer.md, "Pictures you sent" and "Files you sent";
+/// What the captain sent beside their words (docs/composer.md, "Pictures you sent" and "Files you sent";
 /// `src/shared/attachments.ts`): each picture by the record that sent it and its number from 1, read whole with
 /// `inf:pictures:sent`, and each text file by its name and size, never the preview the first mate read.
 public struct PhoneSentPictures: Decodable, Sendable, Equatable {
@@ -28,7 +28,7 @@ public struct PhoneSentPictures: Decodable, Sendable, Equatable {
 public struct PhoneSentFile: Decodable, Sendable, Equatable {
     public let name: String
     public let bytes: Int
-    /// Pasted into the message box rather than a file of the captain's: its name is the app's, not his.
+    /// Pasted into the message box rather than a file of the captain's: its name is the app's, not theirs.
     public let pasted: Bool
 
     private enum Keys: String, CodingKey { case name, bytes, pasted }
@@ -69,7 +69,7 @@ extension ReadOnlySession {
     }
 }
 
-/// A card line's words as the thread shows them: a captain's line that sent pictures or files shows his own words,
+/// A card line's words as the thread shows them: a captain's line that sent pictures or files shows their own words,
 /// its pictures and files drawn apart, never the line naming them or a file's preview the first mate read.
 public enum PhoneSentLine {
     public static func words(_ message: PhoneJSON) -> String {

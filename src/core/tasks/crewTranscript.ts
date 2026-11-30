@@ -430,7 +430,7 @@ function captainWords(steer: TaskEvent): string | undefined {
   return spanWords(steer) || undefined;
 }
 
-/** The words `SteerEventData.words` spans, empty when he typed none; undefined without a span that fits. */
+/** The words `SteerEventData.words` spans, empty when they typed none; undefined without a span that fits. */
 function spanWords(steer: TaskEvent): string | undefined {
   const span = steer.data?.words as { from?: unknown; to?: unknown } | undefined;
   if (!span || typeof span.from !== "number" || typeof span.to !== "number") return undefined;

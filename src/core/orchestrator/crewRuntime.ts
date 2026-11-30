@@ -83,7 +83,7 @@ export type SteerSource = {
   pictures?: readonly AttachmentRef[];
   /** The text files the captain sent with it, by name and size, which its timeline event names. */
   files?: readonly SentFile[];
-  /** How long the captain's own words are before his files' previews (`steerCrewmate`). */
+  /** How long the captain's own words are before their files' previews (`steerCrewmate`). */
   typedLength?: number;
 };
 

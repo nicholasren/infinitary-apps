@@ -1231,7 +1231,7 @@ function WorkingRow({ entrance, doing }: { entrance: boolean; doing?: string | u
 
 /**
  * A line's words as the thread shows them: a captain's line that sent
- * pictures or files shows his own words, its pictures and files drawn
+ * pictures or files shows their own words, its pictures and files drawn
  * apart, never the line naming them or a file's preview.
  */
 function shownText(message: CardMessage): string {

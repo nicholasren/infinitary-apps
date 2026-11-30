@@ -473,7 +473,7 @@ export class AskStore {
     if (!row) return null;
     const round = (saved: Saved) => {
       const deliveryFacts = parseDeliveryFacts(saved.delivery_facts);
-      // A text file's preview stays the Firstmate's: the line shows his own
+      // A text file's preview stays the Firstmate's: the line shows their own
       // words, when they are known, and names the file beside them.
       const words = deliveryFacts.receipt ?? saved.typed ?? undefined;
       const files = words === undefined ? undefined : sentFilesOf(askFiles(saved.images_json));

@@ -324,10 +324,10 @@ A past card whose home kept no link to its pictures (`carried.sent` absent) name
 
 ## Files you sent
 
-A text file the captain sends, pasted or dropped, shows under his words as a row with its name and size, never its text: "Pasted text" for a long paste, the file's own name for a dropped file.
+A text file the captain sends, pasted or dropped, shows under their words as a row with its name and size, never its text: "Pasted text" for a long paste, the file's own name for a dropped file.
 The first mate and the crewmate still read the preview, the pointer to the kept copy and, for the first mate, the hint to hand the whole file to a crewmate (`withPastedFiles`); none of that is shown to the captain.
 The record that sent it keeps each file by name and size: a message's ask row beside its pictures (`captain_asks.images_json`), a card line's `card_messages.files_json` and a steer's `files`.
-A view reads them as `SentFile` (`src/shared/attachments.ts`: name, size and `pasted`) on `files`, with the captain's typed words apart on `words`: a card thread's captain line, a conversation round and the strip's last turn, and a Crewmate tab line, whose steer's span ends where his words end.
+A view reads them as `SentFile` (`src/shared/attachments.ts`: name, size and `pasted`) on `files`, with the captain's typed words apart on `words`: a card thread's captain line, a conversation round and the strip's last turn, and a Crewmate tab line, whose steer's span ends where their words end.
 A round's `you` keeps the words the first mate read, which an older view and the phone's held copy of a message it sent still match.
 A home lists `sent-files` before a view gets `files` and `words` on a thread line; an older view gets the line as it was.
 

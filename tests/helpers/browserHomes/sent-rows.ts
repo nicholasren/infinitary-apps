@@ -27,7 +27,7 @@ export const asked: HomeRead[] = [
 
 /**
  * A first mate's card whose thread holds a line the captain sent with two
- * pictures, the second's kept copy since removed, and a line he sent with a
+ * pictures, the second's kept copy since removed, and a line they sent with a
  * pasted log, written through the stores the card reply path writes.
  */
 export default function seed(userDataDir: string, home: SentRowsHome): void {

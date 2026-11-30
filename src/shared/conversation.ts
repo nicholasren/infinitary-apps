@@ -48,7 +48,7 @@ const sentFilesFields = {
   /** The text files it sent, pasted or dropped, by name and size. */
   files: sentFilesSchema.optional(),
   /**
-   * His own words alone, when `you` also holds what the app added about what
+   * Their own words alone, when `you` also holds what the app added about what
    * rode along, such as each file's preview: a view that draws `files` and
    * `sent` shows these in place of `you`.
    */

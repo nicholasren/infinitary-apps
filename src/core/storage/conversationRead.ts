@@ -242,7 +242,7 @@ function roundOf(
       you: row.text,
       answer: answerOf(db, row.card_id, row.line),
       ...(sent ? { sent } : {}),
-      // A line that sent pictures shows his words without the app's picture line.
+      // A line that sent pictures shows their words without the app's picture line.
       ...(sent && row.captain_text !== null && !files.words ? { words: row.captain_text } : {}),
       ...files,
     };
@@ -258,7 +258,7 @@ function roundOf(
 
 /**
  * A round's files beside the captain's own words, which a view shows in
- * their place; without his words the round keeps its text and draws no row.
+ * their place; without their words the round keeps its text and draws no row.
  */
 function withFiles(
   words: string | undefined,
@@ -268,7 +268,7 @@ function withFiles(
   return words !== undefined && shown ? { files: shown, words } : {};
 }
 
-/** A message's own words: the receipt a card reply kept, or what he typed in the message box. */
+/** A message's own words: the receipt a card reply kept, or what they typed in the message box. */
 function askReceiptWords(row: AskRow): string | undefined {
   return parseDeliveryFacts(row.delivery_facts).receipt ?? row.captain_text ?? undefined;
 }
