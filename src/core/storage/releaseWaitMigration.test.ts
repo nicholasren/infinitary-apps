@@ -1,8 +1,9 @@
 import type { WorkShape } from "@shared/routingPolicy";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { tmpUserData } from "../../../tests/helpers/migrations";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { Scheduler } from "../orchestrator/scheduler";
+import { withTaskEvents } from "../orchestrator/taskEvents";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { CardStore } from "./cardStore";
@@ -24,7 +25,7 @@ import type { TaskDelivery } from "./taskRecords";
  * check's cards come down.
  */
 describe("moving release waits to tags (INF-7716 Part 3)", () => {
-  it("moves each release rule, hold and moment to tags, pauses a delivered watch with its history, drops an open release check with its cards, and keeps first releases saved", () => {
+  it("moves each release rule, hold and moment to tags, pauses a delivered watch with its history, drops an open release check with its cards, and keeps first releases saved", async () => {
     const dir = tmpUserData();
     const older = openDatabase(dir, RELEASE_WAITS_TO_TAGS_VERSION - 1);
     const tasks = new TaskService({ db: older, now: () => 1_000 });
@@ -87,6 +88,8 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
         createdAt: 1_000,
         state: "enabled",
         revision: 1,
+        // The old build stamped a task event rule with the Tasks connection.
+        connection: "tasks",
         ...extra,
       });
     rule("hold-release", "task_released", { task: "tell-item" });
@@ -235,11 +238,17 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     expect(readCards.chosenAction("check-answer")).toBe("obsolete");
     expect(readCards.chosenAction("old-check-answer")).toBe("got-it");
 
-    // The backfill keeps each rule, moment and fact as it was saved.
+    // The backfill keeps each rule, run, moment and fact as it was saved.
     const backfill = db
       .prepare("SELECT kind, row_id, saved FROM release_wait_backfill ORDER BY kind, row_id")
       .all() as { kind: string; row_id: string; saved: string }[];
-    expect(backfill.map(({ kind, row_id }) => `${kind}:${row_id}`)).toEqual([
+    const runOf = (id: string) => String(after.runs(id, 1)[0]?.id);
+    expect(backfill.filter((row) => row.kind === "run").map((row) => row.row_id)).toEqual(
+      expect.arrayContaining(["rule-delivered", "rule-typed-key", "rule-queued"].map(runOf)),
+    );
+    expect(
+      backfill.filter((row) => row.kind !== "run").map(({ kind, row_id }) => `${kind}:${row_id}`),
+    ).toEqual([
       "check:check",
       "check:old-check",
       "moment:tell-item",
@@ -259,6 +268,28 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       filter: JSON.stringify(before.filter?.kind === "event" ? before.filter.filter : undefined),
       state: "enabled",
     });
+
+    // A delivered watch resumed stays quiet on its task's tag; one pointed at
+    // new work, and one whose message never reached a turn, each run once (INF-7806).
+    const notify = vi.fn();
+    const scheduler = new Scheduler({
+      store: after,
+      notify,
+      broadcastEvent: () => {},
+      now: () => 5_000,
+      events: withTaskEvents(read, undefined, {
+        holding: async () => ({ repoId: "nimbus", project: "nimbus-api", tag: "v1.4.0" }),
+      }),
+    });
+    scheduler.resume("rule-delivered");
+    for (let look = 0; look < 3; look += 1) {
+      scheduler.lookNow("tasks");
+      await scheduler.settled();
+    }
+    expect(after.runs("rule-delivered", 10)).toHaveLength(1);
+    expect(after.runs("rule-retargeted", 10)).toHaveLength(2);
+    expect(after.runs("rule-orphaned", 10)).toHaveLength(2);
+    expect(after.runs("rule-queued", 10)).toHaveLength(1);
     db.close();
   });
 });

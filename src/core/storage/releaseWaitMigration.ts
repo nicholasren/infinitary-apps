@@ -7,11 +7,14 @@ import type { AppDatabase } from "./db";
  *
  * - each rule and hold on `tasks/task_released` waits on `tasks/task_tagged`
  *   instead, naming the same task in the `tasks` filter and no tag
- *   expression, so the first tag of any kind ends it; an enabled rule whose
- *   runs already delivered the release of the task it names now is paused,
- *   since a tag event's id is new to it and would run its prompt again. It
- *   is paused rather than completed because the scheduler deletes a
- *   completed rule with its run history, which stays. A release carried for
+ *   expression, so the first tag of any kind ends it. When a rule's run
+ *   already delivered the release of the task it names now, that run's
+ *   receipt (`released:<task id>:<version>`) takes the tag event's id
+ *   (`tagged:<task id>`), so the scheduler counts the tag as carried and the
+ *   rule never runs its prompt again, even once resumed; pointed at other
+ *   work, its new event id is new to it. Such a rule still enabled is
+ *   paused rather than completed, because the scheduler deletes a completed
+ *   rule with its run history, which stays. A release carried for
  *   a task the rule named before an edit, or in a run that never reached a
  *   turn - one the event screen kept, one an edit recalled, or one waiting
  *   whose inbox message a cleared conversation took - leaves it waiting, as
@@ -21,9 +24,10 @@ import type { AppDatabase } from "./db";
  *   and one still open is dropped with its open cards retired as a drop
  *   retires them, since nothing files or closes checks now.
  *
- * Every rule, moment and check it changes is listed in
+ * Every rule, run, moment and check it changes is listed in
  * `release_wait_backfill` with the saved value before it (a rule's filter
- * and state, a task's placement request or workspace facts); a dropped
+ * and state, a run's events, a task's placement request or workspace
+ * facts); a dropped
  * check's close and its retired cards are not, and stay
  * (docs/saved-data-compatibility.md, "Release waits moved to tags").
  * `ScheduleStore` writes the rules and `TaskService` the tasks after this;
@@ -58,7 +62,7 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
   // message still there; one saved before deliveries were tracked counts too.
   // i18n-exempt: SQL, never shown
   const runs = db.prepare(
-    `SELECT events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL
+    `SELECT id, events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL
      AND (delivery IS NULL OR delivery = 'handled'
        OR (delivery = 'waiting' AND inbox_id IN (SELECT id FROM inbox)))`,
   );
@@ -78,26 +82,33 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
   // A release event's id was `released:<task id>:<version>`; a run's events
   // are a JSON list of items with an `id`, and one not in that shape carried
   // nothing, as did an item the event screen kept from the first mate.
-  const delivered = (id: string, ref: string | undefined): boolean => {
+  // The run that delivered the named task's release, with its events and that task's id.
+  const delivered = (
+    id: string,
+    ref: string | undefined,
+  ): { run: number; items: { id: string }[]; at: number; task: string } | undefined => {
     const task = ref ? taskOf(ref) : undefined;
-    if (!task) return false;
-    return (runs.all(id) as { events: string }[]).some((run) => {
+    if (!task) return undefined;
+    for (const run of runs.all(id) as { id: number; events: string }[]) {
+      let items: unknown;
       try {
-        const items = JSON.parse(run.events) as unknown;
-        return (
-          Array.isArray(items) &&
-          items.some(
-            (item) =>
-              typeof item?.id === "string" &&
-              item.id.startsWith(`released:${task}:`) &&
-              item.screened !== true,
-          )
-        );
+        items = JSON.parse(run.events);
       } catch {
-        return false;
+        continue;
       }
-    });
+      if (!Array.isArray(items)) continue;
+      const at = items.findIndex(
+        (item) =>
+          typeof item?.id === "string" &&
+          item.id.startsWith(`released:${task}:`) &&
+          item.screened !== true,
+      );
+      if (at >= 0) return { run: run.id, items, at, task };
+    }
+    return undefined;
   };
+  // i18n-exempt: SQL, never shown
+  const receipt = db.prepare("UPDATE schedule_runs SET events = ? WHERE id = ?");
   // i18n-exempt: SQL, never shown
   const pause = db.prepare("UPDATE schedules SET state = 'paused' WHERE id = ?");
   // i18n-exempt: SQL, never shown
@@ -108,7 +119,13 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
     const task = savedFilterTask(rule.event_filter);
     log.run("rule", rule.id, JSON.stringify({ filter: rule.event_filter, state: rule.state }), now);
     retarget.run(JSON.stringify(task === undefined ? {} : { tasks: task }), rule.id);
-    if (rule.state === "enabled" && delivered(rule.id, task)) pause.run(rule.id);
+    const found = delivered(rule.id, task);
+    if (!found) continue;
+    const before = JSON.stringify(found.items);
+    found.items[found.at] = { ...found.items[found.at], id: `tagged:${found.task}` };
+    log.run("run", String(found.run), before, now);
+    receipt.run(JSON.stringify(found.items), found.run);
+    if (rule.state === "enabled") pause.run(rule.id);
   }
 
   // A task's moment is saved in its placement request, a release check's
