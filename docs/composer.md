@@ -125,7 +125,7 @@ A round is one thing the captain did and what came back: a message and the reply
 
 - **What shows.**
   The newest round sits nearest the input and the older round above it at 50% opacity.
-  The captain's words sit on the right in a soft grey bubble (`--fg-1` mixed at 8%, corners 11, 11, 4 and 11 px, padding 2 px by 10 px), `--text-sm` in `--fg-1` on a 22 px row, at most 75% of the width; a message that was only pictures or files shows its rows alone (see "Pictures you sent").
+  The captain's words sit on the right in a soft grey bubble (`--fg-1` mixed at 8%, corners 11, 11, 4 and 11 px, padding 2 px by 10 px), `--text-sm` in `--fg-1` on a 22 px row, at most 75% of the width; a message that was only pictures reads "A picture", and one that sent only files names its first file (the conversation shows such a message as its rows alone, "Pictures you sent").
   The first mate's reply sits 2 px below on the left, plain `--text-sm` in `--fg-1` on a 20 px row, after the first mate's mark, the app's 14 px hexagon in `--accent`, 8 px before the words, at most 80% of the width.
   Newest ordinary words rest at 75% `--fg-2` mixed with 25% `--fg-3`, and the newest bubble rests at 4% `--fg-1` over transparent (INF-1968, the captain’s C selection).
   Hovering a round or focusing its button lights only that round's words, never its sibling's.
