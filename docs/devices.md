@@ -386,7 +386,8 @@ The look also reads whether the account may install software (`sudo -n true`) an
 An account that may not is refused as `cannot-install`, unless the package already matches this computer's version, in which case no password is asked.
 This computer gets the deb for its own version from the tap, checks it, and sends it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`).
 Root copies the received deb from the account's cache into a root-owned directory under `/tmp`, checks that copy against the SHA-256, and gives only that copy to `apt-get`.
-A deb whose install does not go ahead, because the computer already runs this computer's version, is deleted from the account's cache as that account (`DISCARD_DEB`): only that file, in the folder the receive made directly in the cache, then the folder once it is empty. The update's end does not wait for it, and a deb it could not delete is logged.
+A deb whose install does not go ahead, because the computer already runs this computer's version, is deleted from the account's cache as that account (`DISCARD_DEB`): only that file, in the folder the receive made directly in the cache, then the folder once it is empty.
+The update's end does not wait for it, and a deb it could not delete is logged.
 Only after verification does root allow apt's unprivileged reader into the directory; unverified contents stay private even if the received path points at a root-only file.
 The directory and package allow apt's unprivileged reader to read, but only root may change them, so replacing the account's received file cannot change what apt installs.
 Root removes its private directory on exit, including a failed copy, check or install; a successful install also removes the received deb.
