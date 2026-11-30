@@ -77,6 +77,7 @@ describe("the save a computer that runs work does before its update", () => {
       home.contact("gone");
       return Promise.reject(new DeviceOutOfReachError());
     });
+    home.answers.push(async () => ({ stopped: ["task-footer"] }));
     let current = false;
     const saving = saveThereFor(home, MINI, 60_000, () => current)?.save(
       new AbortController().signal,
