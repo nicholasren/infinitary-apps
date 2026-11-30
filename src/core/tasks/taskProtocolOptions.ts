@@ -38,6 +38,8 @@ export type TaskProtocolOptions = {
   cards: {
     listOpen(): Card[];
     answerNoteForTask?(taskId: string): Card | undefined;
+    /** The card the views draw in this one's place, a run card listing it (`CardService.shownAs`). */
+    shownAs?(cardId: string): string;
     snapshot(): Card[];
     /** Every card a task showed, newest first (the record's Cards row); `extraIds` are ones its timeline names. */
     forTask?(taskId: string, extraIds: readonly string[]): TaskCardRow[];

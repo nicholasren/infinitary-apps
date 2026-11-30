@@ -56,7 +56,6 @@ import {
   type NotePress,
   withoutCarried,
 } from "./cardSubmissionValue";
-import { escapeCardText } from "./cardText";
 import { CardWriteAsks } from "./cardWriteAsks";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
@@ -65,7 +64,7 @@ import { MergeCardActions } from "./mergeCardActions";
 import type { ProjectFilter } from "./projectFilter";
 import { reviewedTaskOf } from "./reviewCard";
 import { reviewHistory } from "./reviewHistory";
-import { decliningAction, parseRunCardArg, runRowFieldOf } from "./runCards";
+import { decliningAction, parseRunCardArg, rowOwnAnswers, runRowFieldOf } from "./runCards";
 import { holdsMerge, type MergeBehind } from "./settleCardFacts";
 import { askedUnderCardLine } from "./threadWords";
 import type { TypedWake } from "./wakes";
@@ -342,17 +341,22 @@ export class CardActions {
   /**
    * The captain's Send my picks or Not now on a rule's run card (docs/automation.md,
    * "A run's card"), already checked against the offer it showed: each row
-   * it took answers for is answered through its own card's click, with
-   * the row's pick, or its own way to say no, and only the answers to the
-   * fields its own body draws. A row whose card refuses stays open, and the
-   * run card raised next lists it again.
+   * that offer drew, whose own card still shows the offer drawn there, is
+   * answered through a click on its own card at that offer, with the row's
+   * pick, or its own way to say no, and only the answers to its own fields.
+   * A row that joined or changed since, or whose card refuses, stays open,
+   * and the run card raised next lists it again.
    */
-  answerRunCard(arg: string | undefined, answers: readonly CardAnswer[] | undefined): void {
+  answerRunCard(
+    runCard: Card,
+    arg: string | undefined,
+    answers: readonly CardAnswer[] | undefined,
+  ): void {
     const parsed = parseRunCardArg(arg);
     if (!parsed) return;
     const runs = this.core.cards.runs;
     runs.holding(() => {
-      for (const { card } of runs.answerable(parsed.ruleId)) {
+      for (const { card } of runs.answerable(parsed.ruleId, runCard.body)) {
         const field = runRowFieldOf(card.id);
         const picked =
           parsed.answer === "decline"
@@ -364,11 +368,20 @@ export class CardActions {
               card.actions.find((action) => action.default) ??
               card.actions[0]);
         if (!picked) continue;
-        const own = (answers ?? []).filter((answer) =>
-          card.body.includes(`name="${escapeCardText(answer.name)}"`),
-        );
         try {
-          this.act(card.id, picked.id, "chrome", { answers: own });
+          this.act(
+            card.id,
+            picked.id,
+            "chrome",
+            { answers: rowOwnAnswers(card.id, answers) },
+            card.offerId
+              ? {
+                  id: randomUUID(),
+                  offerId: card.offerId,
+                  ...(card.lifecycleId ? { lifecycleId: card.lifecycleId } : {}),
+                }
+              : undefined,
+          );
           runs.noteAnswered(card.id, picked.label);
         } catch (caught) {
           console.warn(`[crew] a run card's row ${card.id} was not answered:`, caught);
@@ -990,6 +1003,11 @@ export class CardActions {
           },
         };
       case "host":
+        // A run card answers the rows the clicked offer drew, so it reads that card's body.
+        if (effect.op === "answer-run-card") {
+          this.answerRunCard(card, effect.arg, answers);
+          return {};
+        }
         return this.core.hostOps.runHostOp(effect, answers);
       default:
         break;

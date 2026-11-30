@@ -149,7 +149,7 @@ export class HostOps {
         this.eventScreen?.(effect.arg);
         return {};
       case "answer-run-card":
-        this.core.cardActions.answerRunCard(effect.arg, answers);
+        // Answered in `CardActions`, which holds the clicked card's offer.
         return {};
       case "confirm-required-action": {
         const [id] = (effect.arg ?? "").split(":");

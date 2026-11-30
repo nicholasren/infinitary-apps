@@ -501,6 +501,15 @@ export class ScheduleStore {
     return row ? runOf(row) : undefined;
   }
 
+  /** When a run fired, while its record is kept. */
+  runFiredAt(id: number): number | undefined {
+    // i18n-exempt: a query, read by the database alone
+    const row = this.db.prepare("SELECT fired_at FROM schedule_runs WHERE id = ?").get(id) as
+      | { fired_at: number }
+      | undefined;
+    return row?.fired_at;
+  }
+
   runs(scheduleId: string, limit = 50): RecordedRun[] {
     const rows = this.db
       .prepare("SELECT * FROM schedule_runs WHERE schedule_id = ? ORDER BY id DESC LIMIT ?")

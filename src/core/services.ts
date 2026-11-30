@@ -436,6 +436,7 @@ export async function createServices(
     cards: {
       listOpen: () => (cardStack ? [...cardStack.cards.values()] : cardStore.listOpen()),
       answerNoteForTask: (taskId) => cardStack?.cards.answerNoteForTask(taskId),
+      shownAs: (cardId) => cardStack?.cards.shownAs(cardId) ?? cardId,
       snapshot: () => cardStack?.cards.taskSnapshot() ?? [],
       forTask: (taskId, extraIds) => cardStore.forTask(taskId, extraIds),
     },

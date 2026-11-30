@@ -244,6 +244,11 @@ export class TaskCapture {
       : undefined;
   }
 
+  /** The automation run this task's work came from and when that was saved, in one read. */
+  automationRunKept(id: string): { run: AutomationOrigin; at: number } | undefined {
+    return this.savedRun(id);
+  }
+
   /**
    * The automation run this task's work came from (`RUN_NOTE_KEY`):
    * provenance, never who its answer is for.

@@ -285,18 +285,21 @@ A desktop view whose hello does not list `event-screen-offer` is sent the card w
 ## A run's card
 
 Each rule whose runs led to the crew's own work shows the captain one card while that work asks something (`RunCards`, `src/core/orchestrator/runCards.ts`).
-Its id is `card-run-<rule id>`, its title the rule's name and the time of its earliest run still asking, and the card service keeps it in step with the stack each time it pushes it.
+Its id is `card-run-<rule id>`, its title the rule's name and the time its earliest run still asking fired (`schedule_runs.fired_at`, or when the task kept the run once that record is gone), and the card service keeps it in step with the stack each time it pushes it.
 A card is a row when its task is the crew's own work a run led to (`shape.internal_step` and a run from `TaskCapture.automationRun`) and the captain answers it with one of its buttons and nothing else: a crewmate's decision with a plain body, a question or a kept write, or the app's approval card of a task's held calls, Build rows included.
-A merge card, a plan, a preview, a validation question, a required action, a put-off, a browser, a picture, a script or a field of the card's own keeps its own card, and so does work the captain started or the first mate kept the captain's.
+A merge card, a plan, a preview, a validation question, a required action, a put-off, a browser, a picture, a script or a button of the card's own keeps its own card, and so does work the captain started or the first mate kept the captain's.
 Each row names the task that asks, draws the card's body as written and its buttons as one choice, marked with the crew's pick.
+A question's own fields - choices, ticks, a written-in answer - are drawn in its row, each name and id with the row's own prefix (`runRowOwnFieldOf`), so two rows may ask alike.
 A row keeps its own card on the record, so its thread, its task's captain gate and its evidence stay that card's; the views draw it only on the run card, and only while the run card is up and lists it.
+A shortcut to a row's card - a task's Waiting on you, Show the card - reaches the run card in its place (`CardService.shownAs`).
 A later run of the rule adds its rows to the same card while the captain has not answered it.
-The first eight rows (`RUN_CARD_ROWS`) take an answer; the rest wait in a fold, named, and come up once those are answered, never dropped.
+The first eight rows (`RUN_CARD_ROWS`) take an answer, fewer when one more would carry more fields or longer answers than one click may send (`CARD_MAX_ANSWERS`, `CARD_ANSWERS_MAX_BYTES`); the rest wait in a fold, named, and come up once those are answered, never dropped.
 Rows that left while the card stood are counted in another fold, with how each ended; the count lives in memory and goes with the card.
+A folded row an unsafe data reader's card made carries the reader's mark, as an open one does.
 
 Send my picks and Not now run the host operation `answer-run-card`, checked against the offer the captain was reading, so a card that gained a row since refuses the click and shows its current rows.
-Each row the card took answers for is answered through its own card's click (`CardActions.answerRunCard`), as if the captain had clicked there: Send my picks with the row's pick, the crew's where the captain changed none, and Not now with the card's own way to say no, the app's Decline on a crewmate's question with none.
-A row gets only the answers to its own card's fields, such as an approval card's ticks and Build rows, and words left in the run card's field go to the first mate.
+Each row the clicked offer drew is answered through a click on its own card at the offer drawn there (`CardActions.answerRunCard`), as if the captain had clicked there; a card that joined since, or shows another offer, is left open for the next run card: Send my picks with the row's pick, the crew's where the captain changed none, and Not now with the card's own way to say no, the app's Decline on a crewmate's question with none.
+A row gets only the answers to its own card's fields, under their own names, such as an approval card's ticks and Build rows, and words left in the run card's field go to the first mate.
 A row whose card refuses stays open on the next run card.
 The run card files no operation row of its own, since each row's task already waits on the captain.
 A run card that lists an unsafe data reader's card serves its words to agents marked as that card's are (`readerWroteCard`).

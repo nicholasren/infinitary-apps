@@ -175,15 +175,9 @@ export class CardService {
       shown: (id) => this.shown(id),
       get: (id) => this.cards.get(id),
       task: (id) => host.tasks.get(id),
-      runOf: (taskId) => {
-        const run = host.tasks.capture.automationRun(taskId);
-        const start = host.tasks.capture.automationStart(taskId);
-        return run && start ? { run, at: start.at } : undefined;
-      },
-      validationCard: (taskId, cardId) =>
-        host.tasks
-          .get(taskId)
-          ?.delivery?.liveValidation?.permissions.some((item) => item.decision?.card === cardId) ??
+      runOf: (taskId) => host.tasks.capture.automationRunKept(taskId),
+      validationCard: (task, cardId) =>
+        task.delivery?.liveValidation?.permissions.some((item) => item.decision?.card === cardId) ??
         false,
       put: (card, options) => this.put(card, options),
       takeDown: (id, reason) => this.takeDown(id, reason),
@@ -1408,7 +1402,9 @@ export class CardService {
   }
 
   /** Publish a newly reopened card before asking either the local or paired view to focus it. */
-  showOpenCard(cardId: string): void {
+  showOpenCard(shown: string): void {
+    // A card a run card lists in its place is shown as that run card.
+    const cardId = this.runs.showing(shown) ?? shown;
     this.setMinimized(cardId, false);
     this.broadcastSnapshot();
     this.host.broadcastEvent({ type: "open_card_shown", cardId });
@@ -1716,6 +1712,12 @@ export class CardService {
       this.reconcilingRuns = false;
     }
     return this.runHeld;
+  }
+
+  /** The card the views draw in this one's place: its run card while one lists it, else itself. */
+  shownAs(cardId: string): string {
+    this.runCardRows();
+    return this.runs.showing(cardId) ?? cardId;
   }
 
   private broadcastSnapshot(): void {

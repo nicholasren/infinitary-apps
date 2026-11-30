@@ -282,7 +282,10 @@ export function viewOf(
       ? record.gate.ref
       : null;
   const waitingCard = TaskService.isClosed(record) ? undefined : graph.decisionCards.get(record.id);
-  const waitingCardId = waitingCard?.id ?? null;
+  // A row on a run card is reached through that card, which the views draw in its place.
+  const waitingCardId = waitingCard
+    ? (options.cards.shownAs?.(waitingCard.id) ?? waitingCard.id)
+    : null;
   const answerNote = options.cards.answerNoteForTask?.(record.id);
   // A declaration remains an operational hold, not proof that a ready
   // decision is available to the captain (FI3-702).
