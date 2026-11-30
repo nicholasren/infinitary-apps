@@ -346,6 +346,7 @@ An accepted reply to a crewmate owns copies of its pictures (`src/core/attachmen
 Only a row an older build wrote says its pictures were dropped (`ATTACHMENTS_DROPPED_NOTE`).
 The thread line names what rode along (`[attached 1 picture: name]`).
 Its line names the same kept copies, which a view reads back by that line (`docs/composer.md`, "Pictures you sent").
+The thread draws them small under the captain's words instead of that line, each opening in the picture viewer, and a long paste or a text file as a row with its name and size instead of its preview (`docs/composer.md`, "Files you sent").
 
 `inf:cards:reply` takes the same union converse does (words, or `{ text?, images? }`).
 An image-only reply is stored as `"sent a picture"`.

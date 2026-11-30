@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "sent-pictures-and-files",
+      "kind": "feature",
+      "area": "message-box",
+      "title": "See the pictures and pasted text you sent",
+      "body": "Each picture you send shows small under your words in the conversation, a card's thread, a past card and a task's Crewmate tab, on your Mac and on your iPhone or iPad. Click or tap it to see it larger, and on the Mac reach it with Tab and open it with Enter. A long paste or a text file now shows as a row with its name and size, not its full text or the notes your first mate reads with it.",
+      "picture": {
+        "dark": "sent-pictures-and-files-dark.webp",
+        "light": "sent-pictures-and-files-light.webp",
+        "alt": "A card's thread showing two small pictures under the captain's words, and a pasted log shown as a row named Pasted text, 7 KB"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

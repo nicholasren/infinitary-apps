@@ -1,5 +1,5 @@
 ---
-source: 1cfc8b1c01326a70
+source: b68f88c9d65a0527
 title: Le second
 description: Qui est votre second, ce qu’il fait et ne fait pas, comment lui parler et comment choisir le modèle avec lequel il répond.
 ---
@@ -38,6 +38,11 @@ Quelques astuces aident :
   Appuyez sur ↑ dans une zone de message vide.
 - **Coller beaucoup de texte.**
   Un long collage devient une pastille de fichier dans la zone, et part en entier avec votre message.
+  Une fois envoyé, il apparaît sous vos mots comme **Texte collé** avec sa taille, et non son texte entier.
+- **Voir les images que vous avez envoyées.**
+  Chaque image apparaît en petit sous vos mots, dans la conversation, le fil d’une carte et l’onglet **Équipier** d’une tâche.
+  Cliquez dessus, ou appuyez sur Tab pour l’atteindre puis sur Entrée, pour la voir en plus grand ; les flèches parcourent les autres, et Échap la ferme.
+  Une image dont la copie enregistrée a disparu le dit.
 
 ### Annuler un message {#take-back-a-message}
 

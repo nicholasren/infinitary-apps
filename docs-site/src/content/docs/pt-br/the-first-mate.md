@@ -1,5 +1,5 @@
 ---
-source: 1cfc8b1c01326a70
+source: b68f88c9d65a0527
 title: O imediato
 description: Quem é o seu imediato, o que ele faz e o que não faz, como falar com ele e como escolher o modelo com que ele responde.
 ---
@@ -38,6 +38,11 @@ Algumas coisas ajudam:
   Pressione ↑ com a caixa de mensagem vazia.
 - **Colar bastante texto.**
   Um texto longo colado vira um anexo de arquivo na caixa e vai inteiro com a sua mensagem.
+  Depois de enviado, ele aparece sob as suas palavras como **Texto colado** com o tamanho, não com o texto inteiro.
+- **Ver as imagens que você enviou.**
+  Cada imagem aparece pequena sob as suas palavras, na conversa, no fio de um cartão e na aba **Tripulante** de uma tarefa.
+  Clique nela, ou pressione Tab para chegar até ela e Enter, para vê-la maior; as setas passam pelas outras, e Esc fecha.
+  Uma imagem cuja cópia salva não existe mais avisa isso.
 
 ### Retirar uma mensagem {#take-back-a-message}
 

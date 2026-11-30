@@ -1,5 +1,5 @@
 ---
-source: 1cfc8b1c01326a70
+source: b68f88c9d65a0527
 title: Der erste Offizier
 description: Wer dein erster Offizier ist, was er tut und was nicht, wie du mit ihm sprichst und wie du das Modell wählst, mit dem er antwortet.
 ---
@@ -38,6 +38,11 @@ Ein paar Dinge helfen:
   Drück ↑ in einem leeren Nachrichtenfeld.
 - **Viel Text einfügen.**
   Ein langer eingefügter Text wird im Feld zu einem Datei-Chip und geht vollständig mit deiner Nachricht mit.
+  Nach dem Senden steht er unter deinen Worten als **Eingefügter Text** mit seiner Größe, nicht als ganzer Text.
+- **Die gesendeten Bilder sehen.**
+  Jedes Bild steht klein unter deinen Worten, in der Unterhaltung, im Verlauf einer Karte und im Tab **Crewmitglied** einer Aufgabe.
+  Klick darauf, oder geh mit Tab hin und drück Enter, um es größer zu sehen; die Pfeiltasten gehen durch die übrigen, und Esc schließt es.
+  Ein Bild, dessen gespeicherte Kopie nicht mehr da ist, sagt das.
 
 ### Eine Nachricht zurücknehmen {#take-back-a-message}
 

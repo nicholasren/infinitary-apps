@@ -316,6 +316,21 @@ No view shape names a file; task detail drops a steer event's `pictures` before 
 `inf:pictures:sent` (`window.infinitary.conversation.sentPicture(owner, number)`) reads one picture by its owner (`ask`, `card-message`, `choice` or `steer`, with that record's id) and its number from 1, in the order it was sent.
 The core finds the record, checks the copy against its recorded digest, size and type (`loadImages`) and answers `ready` with the bytes, `gone` when the copy is missing, or `changed` when it no longer matches; a record that sent no such picture is refused.
 
+Every place the captain's words show draws the pictures under them the same way (`SentRows.tsx`): the conversation, a card's thread, a past card's carried choice and the Crewmate tab on the Mac, and the conversation, a card's thread and a past card on the phone (`PhoneSentRows.swift`).
+Each picture is a thumbnail about 60px tall at the small radius, read once its row comes into view; it is a button, so Tab reaches it, and Enter or a press opens it in the picture viewer titled "Pictures you sent", where the arrows page through the line's pictures and Esc closes it and returns to the thumbnail.
+A picture whose copy reads `gone` or `changed`, or that the computer refuses, draws a dashed tile with its name and "Its saved copy is gone", never an error.
+The line's own words show without the line the record keeps to name its pictures (`[attached 2 pictures]`), and a line that sent only pictures shows "A picture" where one line has room.
+A past card whose home kept no link to its pictures (`carried.sent` absent) names them as before.
+
+## Files you sent
+
+A text file the captain sends, pasted or dropped, shows under his words as a row with its name and size, never its text: "Pasted text" for a long paste, the file's own name for a dropped file.
+The first mate and the crewmate still read the preview, the pointer to the kept copy and, for the first mate, the hint to hand the whole file to a crewmate (`withPastedFiles`); none of that is shown to the captain.
+The record that sent it keeps each file by name and size: a message's ask row beside its pictures (`captain_asks.images_json`), a card line's `card_messages.files_json` and a steer's `files`.
+A view reads them as `SentFile` (`src/shared/attachments.ts`: name, size and `pasted`) on `files`, with the captain's typed words apart on `words`: a card thread's captain line, a conversation round and the strip's last turn, and a Crewmate tab line, whose steer's span ends where his words end.
+A round's `you` keeps the words the first mate read, which an older view and the phone's held copy of a message it sent still match.
+A home lists `sent-files` before a view gets `files` and `words` on a thread line; an older view gets the line as it was.
+
 ## Voice
 
 Settings → General has one **Dictation** row: the key button, then the switch.

@@ -37,6 +37,11 @@ A few things help:
   Press ↑ in an empty message box.
 - **Paste a lot of text.**
   A long paste becomes a file chip in the box, and goes with your message whole.
+  Once sent, it shows under your words as **Pasted text** with its size, not its full text.
+- **See the pictures you sent.**
+  Each picture shows small under your words, in the conversation, a card's thread and a task's Crewmate tab.
+  Click it, or press Tab to reach it and Enter, to see it larger; the arrow keys go through the rest, and Esc closes it.
+  A picture whose saved copy is gone says so.
 
 ### Take back a message
 

@@ -1,5 +1,5 @@
 ---
-source: 1cfc8b1c01326a70
+source: b68f88c9d65a0527
 title: El primer oficial
 description: Quién es tu primer oficial, qué hace y qué no hace, cómo hablarle y cómo elegir el modelo con el que responde.
 ---
@@ -38,6 +38,11 @@ Algunas cosas ayudan:
   Presiona ↑ en un cuadro de mensaje vacío.
 - **Pegar mucho texto.**
   Un texto largo pegado se convierte en una ficha de archivo en el cuadro, y va completo con tu mensaje.
+  Una vez enviado, aparece bajo tus palabras como **Texto pegado** con su tamaño, no con su texto completo.
+- **Ver las imágenes que enviaste.**
+  Cada imagen aparece pequeña bajo tus palabras, en la conversación, en el hilo de una tarjeta y en la pestaña **Tripulante** de una tarea.
+  Haz clic en ella, o pulsa Tab para llegar a ella y Enter, para verla más grande; las flechas recorren las demás, y Esc la cierra.
+  Una imagen cuya copia guardada ya no está lo dice.
 
 ### Retirar un mensaje {#take-back-a-message}
 
