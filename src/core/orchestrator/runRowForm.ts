@@ -13,8 +13,12 @@ import { escapeCardText } from "./cardText";
 export type RowField = {
   /** The name the run card gives it. */
   alias: string;
-  /** One pick, a set of picks, typed words, or a value the body holds. */
-  kind: "single" | "multiple" | "text" | "hidden";
+  /**
+   * One pick, a set of picks, typed words, a value the body holds, or a
+   * name shared by controls of different kinds, which the run card cannot
+   * check or size, so its row keeps its own card (`fits`).
+   */
+  kind: "single" | "multiple" | "text" | "hidden" | "mixed";
   /** The values its options may send; for a hidden field, the value it holds. */
   values: string[];
   /**
@@ -113,7 +117,8 @@ export function rowForm(card: Identity & { body: string }): RowForm {
     const alias = aliasOf(name);
     const known = fields.get(alias);
     if (known) {
-      if (kind === "multiple" || known.kind === "multiple") known.kind = "multiple";
+      const picks = (each: RowField["kind"]) => each === "single" || each === "multiple";
+      if (known.kind !== kind) known.kind = picks(known.kind) && picks(kind) ? "multiple" : "mixed";
       return known;
     }
     const made: RowField = { alias, kind, values: [], labels: [], writeIn: false, inputs: 0 };

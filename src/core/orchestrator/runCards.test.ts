@@ -491,7 +491,6 @@ describe("a run's card answering the rows it drew", () => {
     ]);
   });
 
-  // The review of this change (INF-7801): a question's own frame sends a value from each box alike.
   it("sends boxes alike each value their frame sends", async () => {
     const h = await crew(1);
     const one = await h.ask(0, RUN, {
@@ -503,6 +502,16 @@ describe("a run's card answering the rows it drew", () => {
     expect(h.supervisor.cards.resolutionOf(one.cardId)?.answers).toEqual([
       { name: "send", values: ["on", "on"], changed: true },
     ]);
+  });
+
+  it("leaves a question whose name a box and a typed field share on its own card", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN, {
+      ...question(0),
+      body: '<fieldset data-inf-options-only><legend>Which reply goes out?</legend><label><input type="checkbox" name="reply" value="short"> The short reply</label><label>Or write one <input type="text" name="reply"></label></fieldset>',
+    });
+    expect(runCardOf(h.cards())).toBeUndefined();
+    expect(h.cards().map((card) => card.id)).toContain(one.cardId);
   });
 
   it("points a task waiting on a row at the run card that shows it", async () => {

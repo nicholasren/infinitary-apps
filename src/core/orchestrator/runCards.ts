@@ -85,6 +85,7 @@ export function rowOwnAnswers(
  * row. A held pick says yes or no to held work: one value, each once.
  */
 export function validAnswer(field: RowField, answer: CardAnswer, held: boolean): boolean {
+  if (field.kind === "mixed") return false;
   if (answer.written !== undefined && !field.writeIn) return false;
   if (field.kind === "text") return answer.values.length <= (held ? 1 : field.inputs);
   const offered = (values: readonly string[], value: string) =>
@@ -574,14 +575,15 @@ function listedRow(row: RunRow): ListedRow {
 }
 
 /**
- * Whether a composed run card stays within what the window's card frame
- * opens (`cardWindowLength`, `FRAME_TEMPLATE_MAX_BYTES`) and its click may
- * send: every answer it can carry - each row's choice and own fields at
+ * Whether a composed run card asks only fields it can check (no `mixed`
+ * one), and stays within what the window's card frame opens
+ * (`cardWindowLength`, `FRAME_TEMPLATE_MAX_BYTES`) and its click may send: every answer it can carry - each row's choice and own fields at
  * their longest, their labels, written-in words, and the card's own field -
  * within `CARD_MAX_ANSWERS` and `CARD_ANSWERS_MAX_BYTES`, so no drawn
  * choice is ever unsendable.
  */
 function fits(card: Card, drawn: readonly DrawnRow[], rows: readonly RunRow[]): boolean {
+  if (drawn.some((row) => row.fields.some((field) => field.kind === "mixed"))) return false;
   if (cardWindowLength(card.body) > FRAME_TEMPLATE_MAX_BYTES) return false;
   // The card's own field: its name and the longest words it takes.
   let fields = 1;
