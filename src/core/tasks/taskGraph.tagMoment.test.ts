@@ -25,7 +25,9 @@ function setup() {
     tasks.create({ id, title: id.toUpperCase(), prompt: "p", repoId: null, ...extra });
   // The tag watcher's look found a tag holding exactly these merges for the task (`TagWaits.look`).
   const tagHolds = (task: string, merged: readonly { id: string }[]) =>
-    tasks.graph.holdTagged(new Map([[task, TaskGraph.tagInputs(undefined, merged)]]));
+    tasks.graph.holdTagged(
+      new Map([[task, { inputs: TaskGraph.tagInputs(undefined, merged), tag: "v1.4.0" }]]),
+    );
   return { tasks, work, tagHolds };
 }
 

@@ -205,7 +205,7 @@ export class TagWaits {
             );
             return undefined;
           });
-          return holding ? ([record.id, inputs] as const) : undefined;
+          return holding ? ([record.id, { inputs, tag: holding.tag }] as const) : undefined;
         }),
       );
       const tagged = new Map(answers.filter((answer) => answer !== undefined));

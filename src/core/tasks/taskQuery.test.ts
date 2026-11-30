@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { pngImage } from "../../../tests/helpers/images";
 import { tableRowsRead } from "../../../tests/helpers/tableRowsRead";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -388,5 +389,30 @@ describe("the tasks query's page", () => {
     const read = rows.map((row) => row.task_id);
     expect(read).not.toContain("merged");
     expect(read).toHaveLength(new Set(read).size);
+  });
+});
+
+// INF-1607: a reader that collects done tasks page by page sees each one once,
+// past the first page (moved here when the release check that relied on it retired).
+describe("task query pages (INF-1607)", () => {
+  it("lets a release verifier collect every merged task beyond one query page before recording", () => {
+    const db = freshDatabase();
+    const tasks = new TaskService({ db });
+    tasks.projects.ensureForRepo({ id: "project", name: "Infinitary" });
+    try {
+      for (let index = 0; index < 105; index += 1) {
+        const id = `fix-${index}`;
+        seedTask(tasks, { id, title: id, repoId: "project", status: "idle" });
+        tasks.close(id, { status: "done", reason: "merged", actor: "captain" });
+      }
+      const first = queryTasks(tasks, { status: "done", limit: 100 });
+      const next = queryTasks(tasks, { status: "done", limit: 100, skip: first.rows.length });
+      const ids = [...first.rows, ...next.rows].map((row) => row.task_id);
+      expect(ids).toHaveLength(first.total);
+      expect(new Set(ids).size).toBe(first.total);
+      expect(ids).toContain("fix-104");
+    } finally {
+      db.close();
+    }
   });
 });

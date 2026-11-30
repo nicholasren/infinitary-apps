@@ -4,6 +4,7 @@ import { tmpUserData } from "../../../tests/helpers/migrations";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { CardStore } from "./cardStore";
 import { openDatabase, RELEASE_WAITS_TO_TAGS_VERSION } from "./db";
 import { type ScheduleRecord, ScheduleStore } from "./scheduleStore";
 import type { TaskDelivery } from "./taskRecords";
@@ -14,11 +15,14 @@ import type { TaskDelivery } from "./taskRecords";
  * tasks with moment release move to tag, and old first releases stay saved
  * untouched. The rows are what the release before this step saved: a hold the
  * first mate put on a side-effect task, a release moment, an open release
- * check with the in_place facts its filing wrote, and a merged task's
- * recorded first release.
+ * check with the in_place facts its filing wrote and a card it showed, a
+ * merged task's recorded first release, and a release watch that already
+ * delivered its release. The review of this step (INF-7806) asked that the
+ * delivered watch stay quiet, a pending one stay due, and the dropped
+ * check's cards come down.
  */
 describe("moving release waits to tags (INF-7716 Part 3)", () => {
-  it("moves each release rule, hold and moment to tags, drops an open release check, and keeps first releases saved", () => {
+  it("moves each release rule, hold and moment to tags, completes a delivered watch, drops an open release check with its cards, and keeps first releases saved", () => {
     const dir = tmpUserData();
     const older = openDatabase(dir, RELEASE_WAITS_TO_TAGS_VERSION - 1);
     const tasks = new TaskService({ db: older, now: () => 1_000 });
@@ -81,6 +85,41 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     rule("hold-release", "task_released", { task: "tell-item" });
     rule("rule-release", "task_released");
     rule("rule-closed", "task_closed");
+    rule("rule-delivered", "task_released");
+    // The old build delivered this watch's release and left it enabled.
+    schedules.recordFire(
+      {
+        scheduleId: "rule-delivered",
+        revision: 1,
+        plannedAt: 2_000,
+        firedAt: 2_000,
+        catchUp: false,
+        missed: 0,
+        prompt: "Tell the issue the fix shipped.",
+        events: [{ id: `released:fix:${firstRelease.version}`, summary: "Fix released" }],
+      },
+      { nextFire: 2_000, state: "enabled" },
+      2_000,
+      () => null,
+    );
+    const cards = new CardStore(older);
+    for (const [id, taskId] of [
+      ["check-answer", "check"],
+      ["old-check-answer", "old-check"],
+    ] as const)
+      cards.upsert({
+        id,
+        taskId,
+        title: "First release of merged work",
+        author: "crewmate",
+        meta: "crewmate",
+        priority: 30,
+        createdAt: 1_000,
+        status: "ready",
+        body: "<p>The fix is in 1.4.0-alpha.2.</p>",
+        actions: [],
+      });
+    cards.resolve("old-check-answer", "got-it");
     const saved = (table: string, id: string) =>
       (
         older.prepare(`SELECT value_json FROM ${table} WHERE task_id = ?`).get(id) as {
@@ -109,6 +148,9 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       event: "task_tagged",
       filter: { tasks: fixKey },
     });
+    expect(after.get("rule-release")?.state).toBe("enabled");
+    expect(after.get("rule-delivered")?.state).toBe("completed");
+    expect(after.runs("rule-delivered", 10)).toHaveLength(1);
     expect(after.get("rule-closed")?.spec).toEqual({
       kind: "event",
       integration: "tasks",
@@ -126,8 +168,11 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     expect(read.get("old-check")).toMatchObject({ status: "done", closedReason: "answered" });
     expect(read.get("old-check")?.shape?.in_place).toBeUndefined();
     expect(read.get("fix")?.delivery).toMatchObject({ firstRelease });
+    const readCards = new CardStore(db);
+    expect(readCards.chosenAction("check-answer")).toBe("obsolete");
+    expect(readCards.chosenAction("old-check-answer")).toBe("got-it");
 
-    // The backfill keeps each value as it was saved, so the step can be undone.
+    // The backfill keeps each rule, moment and fact as it was saved.
     const backfill = db
       .prepare("SELECT kind, row_id, saved FROM release_wait_backfill ORDER BY kind, row_id")
       .all() as { kind: string; row_id: string; saved: string }[];
@@ -136,13 +181,15 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       "check:old-check",
       "moment:tell-item",
       "rule:hold-release",
+      "rule:rule-delivered",
       "rule:rule-release",
     ]);
     expect(backfill.find((row) => row.row_id === "tell-item")?.saved).toBe(before.tell);
     expect(backfill.find((row) => row.row_id === "check")?.saved).toBe(before.check);
-    expect(JSON.parse(backfill.find((row) => row.row_id === "hold-release")?.saved ?? "")).toEqual(
-      before.filter?.kind === "event" ? before.filter.filter : undefined,
-    );
+    expect(JSON.parse(backfill.find((row) => row.row_id === "hold-release")?.saved ?? "")).toEqual({
+      filter: JSON.stringify(before.filter?.kind === "event" ? before.filter.filter : undefined),
+      state: "enabled",
+    });
     db.close();
   });
 });

@@ -83,14 +83,16 @@ export function buildRowShape(row: Pick<BuildRowAsk, "start" | "issue" | "issueU
  * The section an unsafe data reader's brief gains from the task record
  * (docs/agents-reach.md, "A reader's Build rows"): each issue of its project
  * linked to a task, with every linked task's kind, state, closing reason,
- * merge commit and typed result, and nothing else, so a reader files no
+ * merge commit, the first tag of the project folder holding it (`firstTag`,
+ * passed in by the brief), and typed result, and nothing else, so a reader files no
  * row for an issue a task already answers and knows how each one ended. A
  * title is left out: a reader's own follow-up's title is a stranger's words.
  */
-export function linkedIssuesSection(
+export async function linkedIssuesSection(
   tasks: Pick<TaskService, "listIssueLinked" | "latestResult">,
   reader: { id: string; repoId: string | null },
-): string | undefined {
+  tagOf?: (commit: string) => Promise<string | null>,
+): Promise<string | undefined> {
   if (!reader.repoId) return undefined;
   const linked = tasks
     .listIssueLinked(reader.repoId)
@@ -103,20 +105,21 @@ export function linkedIssuesSection(
     const number = task.shape?.issue?.number ?? 0;
     const result = tasks.latestResult(task.id)?.value;
     const merged = task.delivery?.mergedSha;
+    const tag = merged && tagOf ? await tagOf(merged) : null;
     // i18n-exempt: served to the crewmate's model, never shown to a person
     const line = [
       `- ${task.key || task.id}`,
       task.shape?.kind ?? task.kind,
       task.status,
       ...(task.closedReason ? [`closed ${task.closedReason}`] : []),
-      ...(merged ? [`merged at commit ${merged}`] : []),
+      ...(merged ? [`merged at commit ${merged}`, tag ? `first tag ${tag}` : "in no tag yet"] : []),
       ...(result ? [`result ${JSON.stringify(result)}`] : []),
     ].join(", ");
     byIssue.set(number, [...(byIssue.get(number) ?? []), line]);
   }
   // i18n-exempt: served to the crewmate's model, never shown to a person
   return [
-    "Issues of this project already linked to a task, from the task record, each with its tasks newest first: key, kind, state, how it closed, its merge commit once its change merged, and its typed result. File no Build row for an issue listed here unless its report asks for something these tasks do not cover:",
+    "Issues of this project already linked to a task, from the task record, each with its tasks newest first: key, kind, state, how it closed, its merge commit once its change merged with the first of the project's tags holding it, and its typed result. File no Build row for an issue listed here unless its report asks for something these tasks do not cover:",
     ...[...byIssue].flatMap(([number, lines]) => [`#${number}:`, ...lines]),
   ].join("\n");
 }

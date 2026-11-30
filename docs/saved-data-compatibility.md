@@ -686,3 +686,18 @@ The `decisions` settings row saves a provider's decision model as `{ kind: "prov
 A row saved as `{ kind: "openrouter", model }` reads as the provider `openrouter` with that model, and the next save writes the new shape; nothing asks the person for a step.
 An older build reads a provider pick as a row it cannot parse and answers with its default, the adapted model, leaving the row as it is until it saves the Decisions row itself.
 A view from before the change reads a Go pick as Auto and an OpenRouter pick in its old shape; a newer view on an older home writes the old shape.
+
+## Release waits moved to tags
+
+A migration (`releaseWaitMigration.ts`) moves what the retired release check saved onto tag waits (`docs/task-graph.md`, `docs/automation.md`).
+Each rule or hold on `tasks/task_released` waits on `tasks/task_tagged`, its `{task}` filter becoming `{tasks}` with no tag expression, so the first tag of any kind holding that task's merged work ends it.
+A rule whose runs already carried a `released:` event is completed, because a tag event's id is new to it and would run its prompt a second time; its run history stays.
+A side-effect task whose saved moment was `release` gets moment `tag`, and a release check's `in_place` facts are removed from its workspace facts.
+A release check still open or active is dropped with reason `superseded` and a status line, and its open cards are resolved as `obsolete`, as a drop resolves them; a closed check keeps its status.
+A `delivery.firstRelease` already saved stays where it is, and nothing reads it.
+
+`release_wait_backfill` keeps, keyed by kind and row id with the migration time, each rule's filter and state (`rule`), each task's placement request (`moment`) and each check's workspace facts (`check`) as they were saved.
+To undo before any later writes, restore each rule's `event_name` to `task_released` with its saved filter and state, each placement request and each workspace facts row from that table, drop the table and remove the migration's history row.
+The backfill does not reverse a dropped check: its status, close reason, timestamps, status line and resolved cards stay, and the check stays dropped.
+An older build refuses the upgraded profile until that database migration is undone ("Before services start").
+`releaseWaitMigration.test.ts` covers the moved rules, hold and moment, the completed delivered watch, the dropped check and its resolved card, the unchanged first release and the backfill rows.

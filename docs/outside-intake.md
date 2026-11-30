@@ -142,7 +142,7 @@ An issue a pull request says it closes gets no reply of its own; the pull reques
 The round's brief carries two lists, and nothing else from the task record:
 
 - **Issues that already have a waiting task**, from the first mate ("The rules"): the address of each issue of this project that an open side-effect task's goal names, the task that keeps the issue's waits until its work ends (`docs/task-graph.md`, "A side-effect task").
-- **Issues linked to a task**, from the app: each issue of this project that a task is linked to, with each linked task's kind, state, closing reason (such as `merged`, `superseded` or `answered`), merge commit once its change merged, and typed result (`docs/agents-reach.md`, "A reader's Build rows").
+- **Issues linked to a task**, from the app: each issue of this project that a task is linked to, with each linked task's kind, state, closing reason (such as `merged`, `superseded` or `answered`), merge commit once its change merged with the first of the project's tags holding it, and typed result (`docs/agents-reach.md`, "A reader's Build rows").
 
 A round reads no other part of the record; these lists are how it knows what an issue is owed.
 An issue on either list gets no Build row unless its report asks for something its tasks do not cover.
@@ -211,9 +211,9 @@ A step that did not reproduce reports its result's `next`: `ask` under the maint
 While the step has no result, or the maintainer kept it for later, the round sends nothing more.
 
 A reply says only what the step's typed result says: the version from its version, and where or how the step ran only in the result's own words, never a platform, computer or install the result does not name.
-Before drafting a reproduced bug's reply, the round reads where its fix stands on the same list: the fix built on the step carries the issue's link, with its state, closing reason and merge commit.
+Before drafting a reproduced bug's reply, the round reads where its fix stands on the same list: the fix built on the step carries the issue's link, with its state, closing reason, merge commit and first tag holding it.
 Once a published release holds a linked fix's merge commit, the round drafts no reply for the step, and the thank-you send task thanks the reporter for a bug the crew both reproduced and fixed ("When the work ends").
-The record keeps no release (`docs/task-record.md`, "First tag of merged work"), so the round reads the project's tags for one holding the merge commit, and the send task checks the reply against the project's published releases ("The send task").
+The record keeps no release (`docs/task-record.md`, "First tag of merged work"), so the round reads the first tag holding the merge commit from that line, and the send task checks the reply against the project's published releases ("The send task").
 The reply's entry names the step and each linked fix by key.
 On reproduced, the first mate starts the fix built on the reproduction and adds it to the issue's waiting task's waits, and once a published release holds the fix the thank-you send task thanks the reporter and closes the issue ("When the work ends").
 

@@ -141,8 +141,8 @@ export type ApprovedBase = {
 };
 
 export class TaskGraph {
-  /** The tag watcher's latest look (`holdTagged`): each task's `tagInputs` a tag held. */
-  private tagged = new Map<string, string>();
+  /** The tag watcher's latest look (`holdTagged`): each task's `tagInputs` a tag held, and that tag. */
+  private tagged = new Map<string, { inputs: string; tag: string }>();
 
   constructor(
     private readonly writer: TaskWriter,
@@ -588,10 +588,7 @@ export class TaskGraph {
     // reaches the approval path too, since its waiter can wait on both.
     const ready = this.writer.store
       .listReady()
-      .filter(
-        (record) =>
-          !this.awaitsFirstmateGo(record) && this.tagStartable(record),
-      );
+      .filter((record) => !this.awaitsFirstmateGo(record) && this.tagStartable(record));
     const approved = this.approvedCandidates().filter(
       (record) => this.awaitingPlanParts(record).length === 0,
     );
@@ -1136,18 +1133,30 @@ export class TaskGraph {
   ): boolean {
     return (
       merged.length > 0 &&
-      this.tagged.get(record.id) === TaskGraph.tagInputs(record.shape?.side_effect_tag, merged)
+      this.tagged.get(record.id)?.inputs ===
+        TaskGraph.tagInputs(record.shape?.side_effect_tag, merged)
     );
   }
 
   /**
+   * The tag the watcher found holding a tag-moment task's merged waits, while
+   * that answer still stands; undefined otherwise, such as after a restart
+   * before the next look.
+   */
+  heldTag(record: Pick<TaskRecord, "id" | "shape">): string | undefined {
+    return this.tagHeld(record, this.mergedWaits(record))
+      ? this.tagged.get(record.id)?.tag
+      : undefined;
+  }
+
+  /**
    * The tag watcher's latest look: for each tag-moment task one tag holds,
-   * the `tagInputs` it read before its git reads. A task whose expression or
+   * the `tagInputs` it read before its git reads and the tag it found. A task whose expression or
    * merged waits changed since then no longer matches, so a slow look never
    * clears a wait it did not read. It replaces the last look's and lives
    * only in memory, so a restart waits for the next look.
    */
-  holdTagged(tagged: ReadonlyMap<string, string>): void {
+  holdTagged(tagged: ReadonlyMap<string, { inputs: string; tag: string }>): void {
     this.tagged = new Map(tagged);
   }
 

@@ -412,9 +412,10 @@ describe("a tag-moment side-effect task (INF-7716 Part 1)", () => {
     clock += 60_000;
     ticker.tick();
     await vi.waitFor(() => expect(status()).toBe("active"));
+    // INF-7716 Part 3: the reply cites "the first tag holding all of the work", so the brief names the tag found.
     await vi.waitFor(() =>
       expect(h.crewmate.promptCalls.join("\n")).toContain(
-        "Its moment is a tag: Infinitary started this task once one of the project's tags whose name matches the regular expression ^v[0-9] held every merged wait",
+        "Its moment is a tag: Infinitary started this task once the tag v0.8.15-alpha.1, one of the project's tags whose name matches the regular expression ^v[0-9], held every merged wait",
       ),
     );
   });

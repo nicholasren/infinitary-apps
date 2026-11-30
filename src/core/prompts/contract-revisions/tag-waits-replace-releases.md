@@ -17,8 +17,8 @@ What the first mate is now told:
 What a crewmate is now told:
 
 - `report` takes no `first_release`.
-- A side-effect task's brief names each merged wait's merge commit rather than its first release, and its merge-moment line says to report when the words name a release or a tag and no tag holds the work yet, so the first mate holds it until the work reaches a tag.
-- An unsafe data reader's linked-issue section names each linked task's merge commit rather than its first release.
+- A side-effect task's brief names each merged wait's merge commit rather than its first release, a tag-moment task's brief names the tag that started it, and its merge-moment line says to report when the words name a release or a tag and no tag holds the work yet, so the first mate holds it until the work reaches a tag.
+- An unsafe data reader's linked-issue section names each linked task's merge commit and the first of the project's tags holding it, or that no tag holds it yet, rather than its first release.
 - The Outside work items runbook's guide picks moment `tag` where the project tags what it ships, and its crew section replies with the tag that started the task.
 
 Each rule this revision adds names its one home:

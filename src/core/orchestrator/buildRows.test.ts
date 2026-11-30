@@ -224,9 +224,12 @@ describe("a reader's Build rows", () => {
 });
 
 describe("a reader's linked-issue section", () => {
-  it("groups the project's linked tasks by issue with how each closed and its merge commit, and nothing else", async () => {
+  // INF-7716 Part 3: "Outside intake's issue lines in buildRows.ts give the first tag instead of the first release."
+  it("groups the project's linked tasks by issue with how each closed, its merge commit and first tag, and nothing else", async () => {
     const f = fixture();
-    const mergedSha = "3f9c2a7d1e4b8f06c5a2d9e7b1f4c8a0d3e6b9f2";
+    const mergedSha = "8b1d4e7a2c5f9e0b3d6a1c4f7e2b5d8a0c3f6e9b";
+    // The project's tags, as `firstTag` reads them: the merge sits in this one.
+    const tagOf = async (commit: string) => (commit === mergedSha ? "v0.8.10-alpha.3" : null);
     const linked = (id: string, number: number, kind: WorkShape["kind"], createdAt: number) =>
       seedTask(f.tasks, {
         id,
@@ -260,17 +263,18 @@ describe("a reader's linked-issue section", () => {
     });
 
     const key = (id: string) => f.tasks.get(id)?.key;
-    const section = linkedIssuesSection(f.tasks, { id: "reader", repoId: "repo-1" }) ?? "";
+    const section =
+      (await linkedIssuesSection(f.tasks, { id: "reader", repoId: "repo-1" }, tagOf)) ?? "";
     expect(section.split("\n").slice(1)).toEqual([
       "#9:",
       `- ${key("plan-9b")}, plan, active`,
       `- ${key("plan-9")}, plan, dropped, closed superseded`,
       "#7:",
-      `- ${key("fix-7")}, implement, done, closed merged, merged at commit 3f9c2a7d1e4b8f06c5a2d9e7b1f4c8a0d3e6b9f2`,
+      `- ${key("fix-7")}, implement, done, closed merged, merged at commit ${mergedSha}, first tag v0.8.10-alpha.3`,
       `- ${key("step-7")}, reproduce, done, closed answered, result {"reproduced":true,"version":"0.8.9"}`,
     ]);
     expect(section).not.toContain("Stranger's words");
-    expect(linkedIssuesSection(f.tasks, { id: "reader", repoId: "repo-2" })).toBeUndefined();
+    expect(await linkedIssuesSection(f.tasks, { id: "reader", repoId: "repo-2" })).toBeUndefined();
   });
 });
 

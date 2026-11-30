@@ -7,18 +7,22 @@ import type { AppDatabase } from "./db";
  *
  * - each rule and hold on `tasks/task_released` waits on `tasks/task_tagged`
  *   instead, naming the same task in the `tasks` filter and no tag
- *   expression, so the first tag of any kind ends it;
+ *   expression, so the first tag of any kind ends it; a rule whose runs
+ *   already carried the release completes, since a tag event's id is new to
+ *   it and would run its prompt again, and its run history stays;
  * - each side-effect task whose moment was `release` gets moment `tag`;
  * - the host's release checks lose the `in_place` facts only they carried,
- *   and one still open is dropped, since nothing files or closes them now.
+ *   and one still open is dropped with its open cards retired as a drop
+ *   retires them, since nothing files or closes checks now.
  *
- * Every row it changes is listed in `release_wait_backfill` with the saved
- * value before it (a rule's filter, or a task's placement request or
- * workspace facts), so the step can be undone; a dropped check keeps its
- * status event. `ScheduleStore` writes the rules and `TaskService` the
- * tasks after this; no published view reads the
- * values it changes. A `delivery.firstRelease` already saved stays where it
- * is, and nothing reads it.
+ * Every rule, moment and check it changes is listed in
+ * `release_wait_backfill` with the saved value before it (a rule's filter
+ * and state, a task's placement request or workspace facts); a dropped
+ * check's close and its retired cards are not, and stay
+ * (docs/saved-data-compatibility.md, "Release waits moved to tags").
+ * `ScheduleStore` writes the rules and `TaskService` the tasks after this;
+ * no published view reads the values it changes. A `delivery.firstRelease`
+ * already saved stays where it is, and nothing reads it.
  */
 export function moveReleaseWaitsToTags(db: AppDatabase): void {
   // i18n-exempt: SQL, never shown
@@ -40,18 +44,38 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
   // i18n-exempt: SQL, never shown
   const rules = db
     .prepare(
-      `SELECT id, event_filter FROM schedules
+      `SELECT id, event_filter, state FROM schedules
        WHERE event_integration = 'tasks' AND event_name = 'task_released'`,
     )
-    .all() as { id: string; event_filter: string | null }[];
+    .all() as { id: string; event_filter: string | null; state: string }[];
+  // i18n-exempt: SQL, never shown
+  const runs = db.prepare(
+    "SELECT events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL",
+  );
+  // A run's events are a JSON list of items with an `id`; one not in that shape carried nothing.
+  const delivered = (id: string): boolean =>
+    (runs.all(id) as { events: string }[]).some((run) => {
+      try {
+        const items = JSON.parse(run.events) as unknown;
+        return (
+          Array.isArray(items) &&
+          items.some((item) => typeof item?.id === "string" && item.id.startsWith("released:"))
+        );
+      } catch {
+        return false;
+      }
+    });
+  // i18n-exempt: SQL, never shown
+  const complete = db.prepare("UPDATE schedules SET state = 'completed' WHERE id = ?");
   // i18n-exempt: SQL, never shown
   const retarget = db.prepare(
     "UPDATE schedules SET event_name = 'task_tagged', event_filter = ? WHERE id = ?",
   );
   for (const rule of rules) {
     const task = savedFilterTask(rule.event_filter);
-    log.run("rule", rule.id, rule.event_filter, now);
+    log.run("rule", rule.id, JSON.stringify({ filter: rule.event_filter, state: rule.state }), now);
     retarget.run(JSON.stringify(task === undefined ? {} : { tasks: task }), rule.id);
+    if (rule.state !== "completed" && delivered(rule.id)) complete.run(rule.id);
   }
 
   // A task's moment is saved in its placement request, a release check's
@@ -100,6 +124,11 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
     `INSERT INTO task_events (task_id, at, actor, kind, text, data_json, feed)
      VALUES (?, ?, 'host', 'status', 'release checks are retired; a tag wait reads the project''s tags instead', ?, 0)`,
   );
+  // The cards a drop retires (`CardService.retireTaskCards`, reason `obsolete`).
+  // i18n-exempt: SQL, never shown
+  const retire = db.prepare(
+    "UPDATE cards SET resolved_at = ?, chosen_action = 'obsolete' WHERE task_id = ? AND resolved_at IS NULL",
+  );
   for (const row of checks) {
     log.run("check", row.task_id, row.value_json, now);
     forget.run(row.task_id);
@@ -107,6 +136,7 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
     if (row.status === "open" || row.status === "active") {
       drop.run(now, now, row.task_id);
       event.run(row.task_id, now, JSON.stringify({ status: "dropped", reason: "superseded" }));
+      retire.run(now, row.task_id);
     }
   }
 }

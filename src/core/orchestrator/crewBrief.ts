@@ -17,6 +17,7 @@ import { LOCAL_MACHINE_ID } from "../session/session";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed, inheritedOverride } from "../tasks/alreadyAllowed";
+import { firstTag } from "../tasks/firstTag";
 import { sha256OfFile } from "../tasks/handoverFiles";
 import { TaskGraph } from "../tasks/taskGraph";
 import type { TaskService } from "../tasks/taskService";
@@ -280,7 +281,12 @@ export class CrewBrief {
     }
     if (record?.shape?.unsafe_data_reader) {
       sections.push([UNSAFE_DATA_READER_WORDS]);
-      const linked = linkedIssuesSection(this.options.tasks, record);
+      const folder = record.repoId ? this.options.repos.get(record.repoId)?.path : undefined;
+      const linked = await linkedIssuesSection(
+        this.options.tasks,
+        record,
+        folder ? (commit) => firstTag(folder, commit) : undefined,
+      );
       if (linked) sections.push([linked]);
     }
     if (deliverable === "operation") sections.push([renderOperationShapeSection()]);
@@ -301,6 +307,7 @@ export class CrewBrief {
           }),
           record.shape.side_effect_moment,
           record.shape.side_effect_tag,
+          this.options.tasks.graph.heldTag(record),
         ),
       ]);
     // A typed hand-off (INF-799): the result shape the report must fit, and
