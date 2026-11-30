@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: e1d71acd524c5d56
 title: Automatisierung
 description: Gib deinem ersten Offizier eine Nachricht, die nach Zeitplan oder bei einem Ereignis läuft, und pausiere, ändere oder lies jede davon in den Einstellungen nach.
 ---
@@ -110,6 +110,12 @@ Das gilt für die Aufgaben, die dein erster Offizier für einen Lauf startet, un
 Sie zeigen keine Karte, nur um dir zu sagen, dass sie fertig sind, und keine wartet auf dein **Fertig**.
 Eine Karte von einer von ihnen fragt nur nach dem, was nur du geben kannst, etwa ein Ja oder eine Wahl, oder sagt dir etwas, das du sehen solltest.
 Karten zum Zusammenführen kommen weiter zu dir.
+
+Eine Automatisierung zeigt die Fragen ihrer Aufgaben auf einer Karte, benannt nach der Automatisierung und der Zeit ihres Laufs.
+Jede Zeile nennt die Aufgabe, die fragt, und die Wahl deiner Crew ist schon markiert.
+Ändere, was du willst, und wähle dann **Meine Wahl senden**, oder **Nicht jetzt**, um zu jeder Zeile Nein zu sagen.
+Ein späterer Lauf fügt seine Zeilen derselben Karte hinzu, solange du sie nicht beantwortet hast.
+Die Karte nimmt bis zu acht Antworten auf einmal, weniger bei langen Fragen; der Rest wartet eingeklappt und kommt als Nächstes.
 
 Wenn du das Ergebnis einer Aufgabe als Karte willst, etwa eine Morgenübersicht, sag es im Prompt der Automatisierung.
 Wenn du eine dieser Aufgaben selbst startest, kommt ihr Ergebnis zu dir zurück.

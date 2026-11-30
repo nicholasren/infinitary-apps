@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: e1d71acd524c5d56
 title: Automação
 description: Dê ao seu imediato um pedido que roda em um horário marcado ou quando algo acontece, e pause, mude ou releia qualquer um deles em Ajustes.
 ---
@@ -110,6 +110,12 @@ Isso vale para as tarefas que o seu imediato inicia para uma execução e para a
 Elas não mostram nenhum cartão só para dizer que terminaram, e nenhuma espera o seu **Concluído**.
 Um cartão de uma delas só pede o que só você pode dar, como um sim ou uma escolha, ou conta algo que você deveria ver.
 Os cartões de mesclagem continuam chegando para você.
+
+Uma automação mostra as perguntas das tarefas dela em um único cartão, com o nome da automação e o horário da execução.
+Cada linha nomeia a tarefa que pergunta, com a escolha da sua tripulação já marcada.
+Mude o que quiser e escolha **Enviar minhas escolhas**, ou **Agora não** para responder não a cada linha.
+Uma execução seguinte adiciona as linhas dela ao mesmo cartão enquanto você não o responder.
+O cartão aceita até oito respostas por vez, menos quando as perguntas são longas; o resto espera recolhido e aparece em seguida.
 
 Se quiser o resultado de uma tarefa como cartão, como um resumo da manhã, diga isso no prompt da automação.
 Se você mesmo iniciar uma dessas tarefas, o resultado volta para você.

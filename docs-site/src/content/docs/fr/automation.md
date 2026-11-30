@@ -1,5 +1,5 @@
 ---
-source: 5aea25836359b683
+source: e1d71acd524c5d56
 title: Automatisation
 description: Donnez à votre second une consigne qui s’exécute selon un horaire ou quand quelque chose se produit, et mettez en pause, modifiez ou relisez chacune dans les Réglages.
 ---
@@ -110,6 +110,12 @@ Cela couvre les tâches que votre second lance pour une exécution, et celles qu
 Elles n’affichent aucune carte juste pour vous dire qu’elles ont fini, et aucune n’attend votre **Terminé**.
 Une carte de l’une d’elles ne demande que ce que vous seul pouvez donner, comme un oui ou un choix, ou vous apprend quelque chose que vous devriez voir.
 Les cartes de fusion vous arrivent toujours.
+
+Une automatisation montre les questions de ses tâches sur une seule carte, nommée d’après l’automatisation et l’heure de son exécution.
+Chaque ligne nomme la tâche qui demande, avec le choix de votre équipage déjà marqué.
+Modifiez ce que vous voulez, puis choisissez **Envoyer mes choix**, ou **Pas maintenant** pour répondre non à chaque ligne.
+Une exécution suivante ajoute ses lignes à la même carte tant que vous n’y avez pas répondu.
+La carte prend jusqu'à huit réponses à la fois, moins quand les questions sont longues ; les autres attendent repliées et viennent ensuite.
 
 Si vous voulez le résultat d’une tâche sous forme de carte, comme un point du matin, dites-le dans le prompt de l’automatisation.
 Si vous lancez vous-même l’une de ces tâches, son résultat vous revient.
