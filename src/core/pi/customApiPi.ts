@@ -24,7 +24,12 @@ import {
   customToolName,
 } from "./customApiProtocol";
 import type { CustomApiTransport } from "./customApiTransport";
-import { observeUsagePresence, type UsageCount } from "./usagePresence";
+import {
+  readReportedCounts,
+  rememberReportedCounts,
+  reportedCounts,
+  type UsageCount,
+} from "./usagePresence";
 
 const AVAILABILITY_KEY = "firstmate-custom-availability-only";
 const FRAME_ALLOWANCE = 16_384;
@@ -54,7 +59,7 @@ export async function readCustomApiWithPi(
     if (!refusal && error instanceof CustomApiError) refusal = error;
     return error;
   };
-  const presence = new Set<UsageCount>();
+  const counts = reportedCounts();
   const model = customPiModel(input);
   if (
     input.capabilities?.reasoning &&
@@ -82,7 +87,7 @@ export async function readCustomApiWithPi(
       if (field) sentMax = body[field] as number;
       return body;
     },
-    onProviderStreamEvent: (event) => observeUsagePresence(event, presence),
+    onProviderStreamEvent: (event) => readReportedCounts(input.protocol, event, counts),
     fetch: async (request, init) => {
       try {
         const response = await transport.request(
@@ -132,7 +137,9 @@ export async function readCustomApiWithPi(
   validateReply(message, input);
   // Signatures, thinking, tool arguments and all other retained fields are checked too.
   transport.assertSafeOutput([message]);
-  restoreUnknownUsage(message.usage, model, presence, message.stopReason === "length");
+  restoreUnknownUsage(message.usage, model, counts.present, message.stopReason === "length");
+  // The session's ledger reads these facts, never the raw reply.
+  rememberReportedCounts(message, counts);
   for (const event of events) onEvent?.(event);
   return message;
 }

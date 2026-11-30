@@ -13,6 +13,7 @@ import {
 import { collapseSystemMessages, normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import { estimateTokens } from "@earendil-works/pi-coding-agent";
 import type { LocalEndpoint, OllamaProfile } from "./ollamaProfile";
+import { rememberReportedCounts, reportedCounts } from "./usagePresence";
 
 export const LOCAL_OUTPUT_TOKENS = 8192;
 export const LOCAL_CONTEXT_RESERVE = LOCAL_OUTPUT_TOKENS + 4096;
@@ -142,11 +143,11 @@ export function ollamaStream(
             partial: message,
           });
         };
-        const consume = (line: string) => {
+        const consume = async (line: string) => {
           if (!line.trim()) return;
           if (done) throw new Error("The local model sent data after ending its response.");
           const chunk = JSON.parse(line) as NativeChunk;
-          void options?.onProviderStreamEvent?.(chunk, model);
+          await options?.onProviderStreamEvent?.(chunk, model);
           if (chunk.error) throw new Error(chunk.error);
           append("thinking", chunk.message?.thinking);
           append("text", chunk.message?.content);
@@ -176,6 +177,11 @@ export function ollamaStream(
               throw new Error("The local model did not finish its response.");
             message.usage.input = chunk.prompt_eval_count ?? 0;
             message.usage.output = chunk.eval_count ?? 0;
+            // Native chat reports no cache counter, so a cache read is never measured.
+            const counts = reportedCounts();
+            if (typeof chunk.prompt_eval_count === "number") counts.present.add("input");
+            if (typeof chunk.eval_count === "number") counts.present.add("output");
+            rememberReportedCounts(message, counts);
             message.usage.totalTokens = message.usage.input + message.usage.output;
             message.stopReason =
               chunk.done_reason === "length"
@@ -190,10 +196,10 @@ export function ollamaStream(
           pending += decoder.decode(chunk.value, { stream: !chunk.done });
           const lines = pending.split("\n");
           pending = lines.pop() ?? "";
-          for (const line of lines) consume(line);
+          for (const line of lines) await consume(line);
           if (chunk.done) break;
         }
-        consume(pending);
+        await consume(pending);
         if (!done)
           throw new Error(
             "The local model connection ended before its answer was complete. Try again.",

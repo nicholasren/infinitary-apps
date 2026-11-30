@@ -1116,7 +1116,8 @@ describe("UsageStore, what each request was", () => {
   });
 
   it("records each call of a summary Pi made in several calls, never their sum", () => {
-    const store = new UsageStore(openInMemoryDatabase());
+    const db = openInMemoryDatabase();
+    const store = new UsageStore(db);
     const at = new Date(2026, 10, 29, 18, 0).getTime();
     const model = { provider: "openai-codex", id: "gpt-5.5" };
     const history = { input: 90_000, output: 3_000, cacheRead: 0, cacheWrite: 0 };
@@ -1134,6 +1135,12 @@ describe("UsageStore, what each request was", () => {
         request: { kind: "summary" },
       },
     });
+    expect(
+      db.prepare("SELECT input, output, request_kind AS kind FROM usage_events ORDER BY id").all(),
+    ).toEqual([
+      { input: 90_000, output: 3_000, kind: "summary" },
+      { input: 12_000, output: 800, kind: "summary" },
+    ]);
     const kinds = store.requestsOf("long-task", store.byTask("long-task")[0]?.records)?.kinds;
     expect(kinds).toMatchObject([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
   });

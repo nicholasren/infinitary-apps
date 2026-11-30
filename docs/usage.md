@@ -57,10 +57,13 @@ Usage subscribers refresh on these completions as well as ordinary replies.
 
 Each Pi request's usage says what the request was (`FmUsage.request`), and the ledger keeps it in `usage_events.request_kind`, `pause_ms`, `reread`, `assumed_lifetime` and `woken_by`.
 The Pi session marks it as its events arrive (`piSessionEvents`, `src/core/pi/piEvents.ts`); every fact is typed, and nothing reads a message's words.
-Every request the session's runtime sends passes `observeRequests` (`src/core/pi/requestObserver.ts`), which keeps the retention it sent, which counts the provider's raw stream named (`usagePresence.ts`) and its usage once it ends.
+Every request the session's runtime sends passes `observeRequests` (`src/core/pi/requestObserver.ts`), which keeps the retention it sent, when it ended and its usage.
+Pi writes zero for a count the provider left out, so which counts the provider actually reported come from its raw stream, read per protocol by exactly the fields Pi's adapter for that protocol reads (`usagePresence.ts`); a custom connection and a local model state their own counts without passing their raw replies on.
+Every record of a request (a turn, a dropped attempt, a summary call) keeps a count the provider left out unreported and a reported zero as zero, priced or not; a protocol whose counts are not read keeps Pi's usage as reported.
 
 - **Kind.**
   `turn` is a conversation request, from `turn_end`; `summary` is a context-shortening call, from the progress tool's `tool_end`.
+  A summary call is known by the request itself: Pi sends every summary call with retention `none`, which no turn or cache warm sends, so a warm running beside the summary is never one of its calls.
   A summary Pi makes in several calls (a split turn's history and turn prefix, or a retried call) records a row for each call that reported usage (`FmUsage.requests`), never their combined total, and a call that went through before a later one failed still counts.
   `warm` names a request that only keeps the provider's prompt cache alive; Pi's warm requests reach the ledger only once they are recorded at all.
   A record with no request kind (Claude's, a native decision call's, or Pi's from before the columns) keeps a null kind, which Observe shows as not recorded.
@@ -69,10 +72,10 @@ Every request the session's runtime sends passes `observeRequests` (`src/core/pi
   A reopened conversation's first turn measures from its newest saved request; a failed or cut attempt is never the previous request.
 - **Re-read after a pause.**
   `reread` is 1 when the pause was longer than the model's cache lifetime and the cache read covered under half the request's prompt (input, cache read and cache write together), and 0 when either fails.
-  A pause no longer than the lifetime is 0 whatever the counts; past it, the known counts decide when they can (a cache read smaller than the reported rest of the prompt is under half), and `reread` stays null when a count the provider left out could change the answer, or when the request asks for no cache.
-  Pi writes zero for a count the provider left out, so a count the raw stream did not name is unreported for this verdict.
+  A pause no longer than the lifetime is 0 whatever the counts; past it, the known counts decide when they can, and `reread` stays null when a count the provider left out could change the answer, or when the request asks for no cache.
+  Where the protocol reports a prompt total with its cache reads and writes inside it (OpenAI's `prompt_tokens` and `input_tokens`, Mistral's `prompt_tokens`, Google's `promptTokenCount`), the read is judged against that total, with no separate write count needed; otherwise a cache read smaller than the reported rest of the prompt is under half.
   The lifetime is the model's listed lifetime for the retention the request sent (a custom connection's own setting, else the request's own tier, else long when `PI_CACHE_RETENTION=long`, else short); a model that lists none, such as the ChatGPT sign-in's, is measured against five minutes (`UNLISTED_CACHE_LIFETIME_MS`), and `assumed_lifetime` is 1 on that verdict: a re-read judged so is only a possible re-read, which Observe counts apart from re-reads judged against a listed lifetime.
-  A completed summary and a saved cache warm are requests too: the next turn's pause runs from their end.
+  A summary and a saved cache warm are requests too: the next turn's pause runs from the end of the summary's newest call that went through, even when a later call failed, or from the warm's end.
   A retried attempt, whose usage arrives without its message, is a `dropped` turn with no pause.
 - **What woke it.**
   The first turn request of a run that went through records the kind of inbox message that started the run in `woken_by` (`wakeKindOf`, `src/core/orchestrator/wakes.ts`): the oldest row's typed wake kind under any carrier that only brings pictures, a kept merge or a response request along, else the origin its emitter stamped, else the sender of the steer that rode the row (`firstmate`, `captain` or `supervisor`, from its `steered` event), else `guidance`; the captain's live words are `captain-turn`.

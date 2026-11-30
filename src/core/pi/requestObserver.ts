@@ -4,7 +4,13 @@ import { isCustomApiProvider } from "@shared/customApi";
 import { customCacheRetention } from "./customCompaction";
 import type { ObservedRequest } from "./piEvents";
 import type { ModelRuntime } from "./types";
-import { observeUsagePresence, type UsageCount } from "./usagePresence";
+import {
+  readReportedCounts,
+  readsCounts,
+  rememberReportedCounts,
+  reportedCounts,
+  reportedCountsOf,
+} from "./usagePresence";
 
 /**
  * The retention a request sends, resolved as Pi's adapters resolve it: the
@@ -48,11 +54,15 @@ export function observeRequests(runtime: ModelRuntime): {
   const requests: ObservedRequest[] = [];
   let sent = 0;
   const stream: ModelRuntime["streamSimple"] = (model, context, options) => {
-    const present = new Set<UsageCount>();
+    const counts = readsCounts(model.api) ? reportedCounts() : undefined;
     let forwarded = false;
     const request: ObservedRequest = {
       seq: sent++,
       lifetimeMs: retentionLifetimeMs(model, sentRetention(model, options)),
+      // Pi's completeSummarization, the one path every summary call takes, is
+      // the only sender of retention "none"; a turn or a cache warm (a copy
+      // of a turn's options) never names it.
+      ...(options?.cacheRetention === "none" ? { summary: true } : {}),
     };
     requests.push(request);
     // Only the newest requests are read: the turn that just ended, or the calls of the summary running.
@@ -61,7 +71,7 @@ export function observeRequests(runtime: ModelRuntime): {
       ...options,
       onProviderStreamEvent: async (data, served) => {
         forwarded = true;
-        observeUsagePresence(data, present);
+        if (counts) readReportedCounts(model.api, data, counts);
         await options?.onProviderStreamEvent?.(data, served);
       },
     });
@@ -69,8 +79,13 @@ export function observeRequests(runtime: ModelRuntime): {
     // Pi's own continuation (a turn's end, a summary's next call) runs.
     void source.result().then(
       (message) => {
+        request.endedAt = Date.now();
+        // A stream the app owns (a custom connection, a local model) states its
+        // own counts; a provider that forwards no raw events leaves Pi's usage as reported.
+        const reported = reportedCountsOf(message) ?? (forwarded ? counts : undefined);
+        if (reported) rememberReportedCounts(message, reported);
         // Only what the ledger reads, never the reply's content.
-        request.message = {
+        const kept = {
           role: message.role,
           provider: message.provider,
           timestamp: message.timestamp,
@@ -78,8 +93,8 @@ export function observeRequests(runtime: ModelRuntime): {
           usage: message.usage,
           ...(message.diagnostics ? { diagnostics: message.diagnostics } : {}),
         };
-        // A provider that forwards no raw events leaves its counts as reported.
-        if (forwarded) request.present = present;
+        if (reported) rememberReportedCounts(kept, reported);
+        request.message = kept;
       },
       () => {},
     );

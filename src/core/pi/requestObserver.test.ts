@@ -9,6 +9,8 @@ import { streamSimple as streamCompletions } from "@earendil-works/pi-ai/api/ope
 import { describe, expect, it } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { UsageStore } from "../storage/usageStore";
+import { customApiStream } from "./customApiStream";
+import type { CustomApiTransport } from "./customApiTransport";
 import { piSessionEvents } from "./piEvents";
 import { observeRequests } from "./requestObserver";
 import type { ModelRuntime } from "./types";
@@ -62,12 +64,25 @@ describe("the requests a session's runtime sent", () => {
    * A turn that went through 12 minutes before the reply `runtime` sends,
    * on a session whose clock lists the short five-minute tier; the reply's mark.
    */
-  async function afterTwelveMinutes(runtime: ModelRuntime, env?: Record<string, string>) {
+  async function afterTwelveMinutes(
+    runtime: ModelRuntime,
+    env?: Record<string, string>,
+    served: Model<"openai-completions"> = model,
+  ) {
+    return (await turnAfterTwelveMinutes(runtime, env, served)).request;
+  }
+
+  /** As `afterTwelveMinutes`, with the turn's usage and the ledger row it leaves. */
+  async function turnAfterTwelveMinutes(
+    runtime: ModelRuntime,
+    env?: Record<string, string>,
+    served: Model<"openai-completions"> = model,
+  ) {
     const observed = observeRequests(runtime);
     const message = await observed.runtime
-      .streamSimple(model, context, env ? { env } : {})
+      .streamSimple(served, context, env ? { env } : {})
       .result();
-    const translate = piSessionEvents("task", () => model.provider, {
+    const translate = piSessionEvents("task", () => served.provider, {
       cacheLifetimeMs: () => 5 * MINUTE,
       entries: () => [],
       now: () => message.timestamp,
@@ -86,7 +101,14 @@ describe("the requests a session's runtime sent", () => {
     translate({ type: "message_start", message });
     translate({ type: "message_end", message });
     const ended = translate({ type: "turn_end", message, toolResults: [] });
-    return ended.find((event) => event.type === "turn_end")?.usage?.request;
+    const usage = ended.find((event) => event.type === "turn_end")?.usage;
+    const db = openInMemoryDatabase();
+    const store = new UsageStore(db);
+    if (usage) store.record({ taskId: "long-task", model: served, at: Date.now(), usage });
+    const row = db
+      .prepare("SELECT input, cache_read AS cacheRead, cost FROM usage_events")
+      .get() as { input: number | null; cacheRead: number | null; cost: number | null };
+    return { request: usage?.request, row };
   }
 
   it("leaves a re-read open when the provider omitted its cache count, and calls it one when it reported zero", async () => {
@@ -119,6 +141,101 @@ describe("the requests a session's runtime sent", () => {
     });
   });
 
+  it("records an omitted cache count as unreported and a reported zero as measured", async () => {
+    const omitted = await turnAfterTwelveMinutes(
+      server({ prompt_tokens: 150_000, completion_tokens: 600 }),
+    );
+    expect(omitted.row).toMatchObject({ input: 150_000, cacheRead: null });
+    const zero = await turnAfterTwelveMinutes(
+      server({
+        prompt_tokens: 150_000,
+        completion_tokens: 600,
+        prompt_tokens_details: { cached_tokens: 0 },
+      }),
+    );
+    expect(zero.row).toMatchObject({ input: 150_000, cacheRead: 0 });
+  });
+
+  it("judges the read against the prompt total the protocol reports, cache writes inside it", async () => {
+    const cached = (read: number) =>
+      afterTwelveMinutes(
+        server({
+          prompt_tokens: 150_000,
+          completion_tokens: 600,
+          prompt_tokens_details: { cached_tokens: read },
+        }),
+      );
+    // OpenAI's prompt_tokens holds the reads and any writes, so no write count is needed.
+    expect(await cached(100_000)).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: false });
+    expect(await cached(75_000)).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: false });
+    expect(await cached(74_999)).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: true });
+  });
+
+  it("counts only the cache field the protocol's adapter reads", async () => {
+    // Mistral names its cache read num_cached_tokens; Pi's Chat Completions adapter ignores it.
+    const other = await turnAfterTwelveMinutes(
+      server({ prompt_tokens: 150_000, completion_tokens: 600, num_cached_tokens: 0 }),
+    );
+    expect(other.request).toEqual({ kind: "turn", pauseMs: 12 * MINUTE });
+    expect(other.row).toMatchObject({ cacheRead: null });
+  });
+
+  it("keeps a custom connection's reported zero cache read with no listed price, as a possible re-read", async () => {
+    const custom: Model<"openai-completions"> = {
+      ...model,
+      provider: "fm-custom-0123456789abcdef",
+      cost: {
+        input: Number.NaN,
+        output: Number.NaN,
+        cacheRead: Number.NaN,
+        cacheWrite: Number.NaN,
+      },
+      promptCache: undefined,
+    };
+    const frames = [
+      { choices: [{ index: 0, delta: { role: "assistant", content: "Done." } }] },
+      { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+      {
+        choices: [],
+        usage: {
+          prompt_tokens: 150_000,
+          completion_tokens: 600,
+          prompt_tokens_details: { cached_tokens: 0 },
+        },
+      },
+    ]
+      .map((chunk) => `data: ${JSON.stringify({ id: "r", model: custom.id, ...chunk })}\n\n`)
+      .join("");
+    const transport: CustomApiTransport = {
+      request: async () =>
+        new Response(`${frames}data: [DONE]\n\n`, {
+          headers: { "Content-Type": "text/event-stream" },
+        }),
+      assertSafeOutput: () => undefined,
+      close: () => undefined,
+    };
+    const runtime = {
+      streamSimple: customApiStream(async () => ({
+        transport,
+        release: () => undefined,
+        generation: {
+          protocol: "openai-completions",
+          model: custom.id,
+          limits: { context: 200_000, output: 4_000 },
+          storage: { kind: "no-store" },
+        },
+      })),
+    } as unknown as ModelRuntime;
+    const turn = await turnAfterTwelveMinutes(runtime, undefined, custom);
+    expect(turn.request).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
+      reread: true,
+      assumedLifetime: true,
+    });
+    expect(turn.row).toEqual({ input: 150_000, cacheRead: 0, cost: null });
+  });
+
   describe("a summary Pi made in two calls", () => {
     const usage = (input: number, output: number) => ({
       input,
@@ -149,14 +266,22 @@ describe("the requests a session's runtime sent", () => {
         timestamp: Date.now(),
       }) as AssistantMessage;
 
-    /** A stand-in runtime that answers each call with the next reply, as Pi's compaction awaits them. */
-    async function summarize(replies: AssistantMessage[], failed: boolean) {
-      const queue = [...replies];
+    type Call = { reply: AssistantMessage; warm?: "finished" | "running" };
+
+    /**
+     * A stand-in runtime answering each call in turn, as Pi's compaction awaits
+     * its calls with Pi's summary options (retention "none"). A cache warm
+     * (a turn's options with one output token) can run beside them, finished
+     * before the next call or still running when the summary ends. Returns the
+     * ledger's rows for the summary and the pause of the turn after it.
+     */
+    async function summarize(calls: Call[], failed: boolean) {
+      const queue = [...calls];
       const observed = observeRequests({
         streamSimple: () => {
           const stream = createAssistantMessageEventStream();
-          const message = queue.shift() as AssistantMessage;
-          queueMicrotask(() => stream.end(message));
+          const call = queue.shift() as Call;
+          if (call.warm !== "running") queueMicrotask(() => stream.end(call.reply));
           return stream;
         },
       } as unknown as ModelRuntime);
@@ -166,10 +291,24 @@ describe("the requests a session's runtime sent", () => {
         now: Date.now,
         requests: () => observed.requests,
       });
+      const before = {
+        role: "assistant",
+        timestamp: Date.now() - 20 * MINUTE,
+        durationMs: 1_000,
+        stopReason: "stop",
+      };
+      translate({ type: "message_end", message: before });
       translate({ type: "compaction_start", reason: "threshold" });
-      const results = [];
-      for (let call = 0; call < replies.length; call++)
-        results.push(await observed.runtime.streamSimple(model, context, {}).result());
+      for (const call of calls) {
+        const sent = observed.runtime.streamSimple(
+          model,
+          context,
+          call.warm ? { maxTokens: 1, maxRetries: 0 } : { cacheRetention: "none" },
+        );
+        if (call.warm === "running") continue;
+        await sent.result();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
       const ended = translate(
         failed
           ? { type: "compaction_end", reason: "threshold", aborted: false, errorMessage: "failed" }
@@ -181,27 +320,81 @@ describe("the requests a session's runtime sent", () => {
               result: { usage: usage(102_000, 3_800) },
             },
       );
+      await new Promise((resolve) => setTimeout(resolve, 5));
       const toolEnd = ended.find((event) => event.type === "tool_end");
-      const store = new UsageStore(openInMemoryDatabase());
+      const db = openInMemoryDatabase();
+      const store = new UsageStore(db);
       if (toolEnd?.type === "tool_end" && toolEnd.usage)
         store.record({ taskId: "long-task", model, at: Date.now(), usage: toolEnd.usage });
-      return store.requestsOf("long-task", store.byTask("long-task")[0]?.records)?.kinds;
+      const rows = db
+        .prepare("SELECT input, output, request_kind AS kind FROM usage_events ORDER BY id")
+        .all();
+      const next = {
+        role: "assistant",
+        timestamp: Date.now(),
+        stopReason: "stop",
+        usage: reply(usage(1_000, 10), "stop").usage,
+      };
+      translate({ type: "message_start", message: next });
+      const turn = translate({ type: "turn_end", message: next, toolResults: [] });
+      const request = turn.find((event) => event.type === "turn_end")?.usage?.request;
+      return { rows, request };
     }
 
     it("records each call once, never the combined total as well", async () => {
-      const kinds = await summarize(
-        [reply(usage(90_000, 3_000), "stop"), reply(usage(12_000, 800), "stop")],
+      const { rows } = await summarize(
+        [
+          { reply: reply(usage(90_000, 3_000), "stop") },
+          { reply: reply(usage(12_000, 800), "stop") },
+        ],
         false,
       );
-      expect(kinds).toMatchObject([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
+      expect(rows).toEqual([
+        { input: 90_000, output: 3_000, kind: "summary" },
+        { input: 12_000, output: 800, kind: "summary" },
+      ]);
     });
 
-    it("keeps the first call when the second fails", async () => {
-      const kinds = await summarize(
-        [reply(usage(90_000, 3_000), "stop"), reply(usage(0, 0), "error")],
+    it("keeps the first call when the second fails, and measures the next pause from its end", async () => {
+      const { rows, request } = await summarize(
+        [{ reply: reply(usage(90_000, 3_000), "stop") }, { reply: reply(usage(0, 0), "error") }],
         true,
       );
-      expect(kinds).toMatchObject([{ kind: "summary", records: 1, input: 90_000, output: 3_000 }]);
+      expect(rows).toEqual([{ input: 90_000, output: 3_000, kind: "summary" }]);
+      // The turn before the summary ended 20 minutes earlier; the first call ended just now.
+      const pauseMs = (request as { pauseMs?: number } | undefined)?.pauseMs;
+      expect(pauseMs).toBeGreaterThanOrEqual(0);
+      expect(pauseMs).toBeLessThan(MINUTE);
+    });
+
+    it("leaves out a cache warm that finished between the summary's calls", async () => {
+      const { rows } = await summarize(
+        [
+          { reply: reply(usage(90_000, 3_000), "stop") },
+          { reply: reply(usage(150_000, 1), "stop"), warm: "finished" },
+          { reply: reply(usage(12_000, 800), "stop") },
+        ],
+        false,
+      );
+      expect(rows).toEqual([
+        { input: 90_000, output: 3_000, kind: "summary" },
+        { input: 12_000, output: 800, kind: "summary" },
+      ]);
+    });
+
+    it("ends the summary while a cache warm is still running", async () => {
+      const { rows } = await summarize(
+        [
+          { reply: reply(usage(90_000, 3_000), "stop") },
+          { reply: reply(usage(150_000, 1), "stop"), warm: "running" },
+          { reply: reply(usage(12_000, 800), "stop") },
+        ],
+        false,
+      );
+      expect(rows).toEqual([
+        { input: 90_000, output: 3_000, kind: "summary" },
+        { input: 12_000, output: 800, kind: "summary" },
+      ]);
     });
   });
 });

@@ -1,8 +1,8 @@
 /**
- * Which token counts a provider's raw stream actually named. Pi's adapters
- * write zero for a count the provider left out (`cached_tokens || 0`), so the
- * normalized usage cannot tell an omitted cache read from a measured miss;
- * the raw events can.
+ * Which token counts a provider actually reported for one request. Pi's
+ * adapters write zero for a count the provider left out (`cached_tokens || 0`),
+ * so the normalized usage cannot tell an omitted cache read from a measured
+ * miss; the raw events can.
  */
 export type UsageCount =
   | "input"
@@ -12,74 +12,180 @@ export type UsageCount =
   | "reasoning"
   | "totalTokens";
 
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+export type ReportedCounts = {
+  present: Set<UsageCount>;
+  /**
+   * The prompt total the provider reported with cache reads and writes
+   * inside it, where its protocol reports one (OpenAI's `prompt_tokens` and
+   * `input_tokens`, Mistral's `prompt_tokens`, Google's `promptTokenCount`).
+   */
+  promptTotal?: number;
+};
+
+type Raw = Record<string, unknown>;
+type Read = Partial<Record<UsageCount | "promptTotal", unknown>>;
+
+function record(value: unknown): Raw | undefined {
+  return value && typeof value === "object" ? (value as Raw) : undefined;
 }
 
-/** Presence only. Pi owns normalization, cache subtraction and pricing. */
-export function observeUsagePresence(event: unknown, present: Set<UsageCount>): void {
+function count(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+/**
+ * Each protocol's reader names exactly the raw fields Pi's adapter for it
+ * normalizes (pi-ai's api/*.js), so a field another protocol uses never
+ * makes Pi's default zero look measured.
+ */
+const READERS: Record<string, (raw: Raw) => Read | undefined> = {
+  "openai-completions": (raw) => {
+    const choice = record(Array.isArray(raw.choices) ? raw.choices[0] : undefined);
+    const usage = record(raw.usage) ?? record(choice?.usage);
+    if (!usage) return undefined;
+    const details = record(usage.prompt_tokens_details);
+    return {
+      input: usage.prompt_tokens,
+      promptTotal: usage.prompt_tokens,
+      output: usage.completion_tokens,
+      // Pi reads the first of these that is not null or undefined.
+      cacheRead: details?.cached_tokens ?? usage.prompt_cache_hit_tokens ?? usage.cached_tokens,
+      cacheWrite: details?.cache_write_tokens,
+      reasoning: record(usage.completion_tokens_details)?.reasoning_tokens,
+      totalTokens: usage.total_tokens,
+    };
+  },
+  "openai-responses": (raw) => {
+    const usage = record(record(raw.response)?.usage);
+    if (!usage) return undefined;
+    const details = record(usage.input_tokens_details);
+    return {
+      input: usage.input_tokens,
+      promptTotal: usage.input_tokens,
+      output: usage.output_tokens,
+      cacheRead: details?.cached_tokens,
+      cacheWrite: details?.cache_write_tokens,
+      reasoning: record(usage.output_tokens_details)?.reasoning_tokens,
+      totalTokens: usage.total_tokens,
+    };
+  },
+  "anthropic-messages": (raw) => {
+    const usage =
+      raw.type === "message_start"
+        ? record(record(raw.message)?.usage)
+        : raw.type === "message_delta"
+          ? record(raw.usage)
+          : undefined;
+    if (!usage) return undefined;
+    return {
+      input: usage.input_tokens,
+      output: usage.output_tokens,
+      cacheRead: usage.cache_read_input_tokens,
+      cacheWrite: usage.cache_creation_input_tokens,
+    };
+  },
+  "bedrock-converse-stream": (raw) => {
+    const usage = record(record(raw.metadata)?.usage);
+    if (!usage) return undefined;
+    return {
+      input: usage.inputTokens,
+      output: usage.outputTokens,
+      cacheRead: usage.cacheReadInputTokens,
+      cacheWrite: usage.cacheWriteInputTokens,
+      totalTokens: usage.totalTokens,
+    };
+  },
+  "mistral-conversations": (raw) => {
+    const usage = record(raw.usage);
+    if (!usage) return undefined;
+    return {
+      input: usage.prompt_tokens,
+      promptTotal: usage.prompt_tokens,
+      output: usage.completion_tokens,
+      cacheRead:
+        record(usage.promptTokensDetails)?.cachedTokens ??
+        record(usage.prompt_tokens_details)?.cached_tokens ??
+        record(usage.promptTokenDetails)?.cachedTokens ??
+        record(usage.prompt_token_details)?.cached_tokens ??
+        usage.numCachedTokens ??
+        usage.num_cached_tokens,
+      totalTokens: usage.total_tokens,
+    };
+  },
+  "google-generative-ai": (raw) => {
+    const usage = record(raw.usageMetadata);
+    if (!usage) return undefined;
+    return {
+      input: usage.promptTokenCount,
+      promptTotal: usage.promptTokenCount,
+      output: usage.candidatesTokenCount,
+      cacheRead: usage.cachedContentTokenCount,
+      reasoning: usage.thoughtsTokenCount,
+      totalTokens: usage.totalTokenCount,
+    };
+  },
+  "pi-messages": (raw) => {
+    const usage = raw.type === "done" || raw.type === "error" ? record(raw.usage) : undefined;
+    if (!usage) return undefined;
+    return {
+      input: usage.input,
+      output: usage.output,
+      cacheRead: usage.cacheRead,
+      cacheWrite: usage.cacheWrite,
+      reasoning: usage.reasoning,
+      totalTokens: usage.totalTokens,
+    };
+  },
+};
+for (const [alias, protocol] of [
+  ["azure-openai-responses", "openai-responses"],
+  ["openai-codex-responses", "openai-responses"],
+  ["google-vertex", "google-generative-ai"],
+] as const) {
+  const reader = READERS[protocol];
+  if (reader) READERS[alias] = reader;
+}
+
+/** Whether the counts of a protocol's raw events can be read; otherwise Pi's usage stands as reported. */
+export function readsCounts(api: string): boolean {
+  return api in READERS;
+}
+
+/** Notes what one raw event of `api` reported. Presence only: Pi owns normalization and pricing. */
+export function readReportedCounts(api: string, event: unknown, counts: ReportedCounts): void {
   const raw = record(event);
-  // Anthropic's start event nests the counts under `message`; its delta carries them on the event.
-  // Bedrock's sit under `metadata`, Google's under `usageMetadata`; Ollama's on the final chunk.
-  const usage = record(
-    raw.usage ??
-      record(raw.response).usage ??
-      record(raw.message).usage ??
-      record(raw.metadata).usage,
-  );
-  const google = record(raw.usageMetadata);
-  const prompt = record(
-    usage.prompt_tokens_details ??
-      usage.input_tokens_details ??
-      usage.promptTokensDetails ??
-      usage.prompt_token_details ??
-      usage.promptTokenDetails,
-  );
-  const output = record(usage.completion_tokens_details ?? usage.output_tokens_details);
-  const values: Record<UsageCount, unknown[]> = {
-    input: [
-      usage.prompt_tokens,
-      usage.input_tokens,
-      usage.inputTokens,
-      google.promptTokenCount,
-      raw.prompt_eval_count,
-      // Pi's own message protocol sends its normalized counts.
-      usage.input,
-    ],
-    output: [
-      usage.completion_tokens,
-      usage.output_tokens,
-      usage.outputTokens,
-      google.candidatesTokenCount,
-      raw.eval_count,
-      usage.output,
-    ],
-    cacheRead: [
-      prompt.cached_tokens,
-      prompt.cachedTokens,
-      usage.prompt_cache_hit_tokens,
-      usage.cached_tokens,
-      usage.cache_read_input_tokens,
-      usage.cacheReadInputTokens,
-      usage.num_cached_tokens,
-      usage.numCachedTokens,
-      google.cachedContentTokenCount,
-      usage.cacheRead,
-    ],
-    cacheWrite: [
-      prompt.cache_write_tokens,
-      usage.cache_creation_input_tokens,
-      usage.cacheWriteInputTokens,
-      usage.cacheWrite,
-    ],
-    reasoning: [output.reasoning_tokens],
-    totalTokens: [usage.total_tokens],
-  };
-  for (const [key, candidates] of Object.entries(values))
-    if (
-      candidates.some(
-        (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0,
-      )
-    )
-      present.add(key as UsageCount);
+  const read = raw ? READERS[api]?.(raw) : undefined;
+  if (!read) return;
+  for (const key of [
+    "input",
+    "output",
+    "cacheRead",
+    "cacheWrite",
+    "reasoning",
+    "totalTokens",
+  ] as const)
+    if (count(read[key]) !== undefined) counts.present.add(key);
+  const total = count(read.promptTotal);
+  if (total !== undefined) counts.promptTotal = total;
+}
+
+/** A fresh, empty account of what a request reported. */
+export function reportedCounts(): ReportedCounts {
+  return { present: new Set() };
+}
+
+const reported = new WeakMap<object, ReportedCounts>();
+
+/**
+ * Ties a request's final message to what its provider reported, so every
+ * reader of the message's usage (a turn, a dropped attempt, a summary call)
+ * keeps a missing count missing and a reported zero measured.
+ */
+export function rememberReportedCounts(message: object, counts: ReportedCounts): void {
+  reported.set(message, counts);
+}
+
+/** What the provider reported for this message's request; undefined when nothing read its counts. */
+export function reportedCountsOf(message: unknown): ReportedCounts | undefined {
+  return message && typeof message === "object" ? reported.get(message) : undefined;
 }
