@@ -516,6 +516,19 @@ describe("an adapted question's requests in the usage ledger", () => {
     ]);
   });
 
+  it("keeps a replaced measured attempt as a request Observe counts, and Settings the last record", async () => {
+    const turn = { kind: "turn", measured: ["input", "output"] };
+    const { db, store } = await ask([
+      { usage: { input: 1_200, output: 3, cost: 0.0024, request: turn } },
+      { usage: { input: 0, output: 0, cost: 0 } },
+      { usage: { input: 1_300, output: 5, cost: 0.003, request: turn } },
+    ]);
+    expect(accounted(db)).toEqual([{ input: 1_300, output: 5, cost: 0.003 }]);
+    expect(store.requestsOf("task-9", 1)?.kinds).toMatchObject([
+      { kind: "turn", records: 2, input: 2_500, output: 8, cost: 0.0054 },
+    ]);
+  });
+
   it("answers and keeps the accounting record when Observe's request cannot be saved", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {

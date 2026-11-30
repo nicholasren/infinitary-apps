@@ -206,7 +206,12 @@ export class QuestionTurns {
         }
         if (event.type !== "turn_end") return;
         const by = { ...(binding.accountId ? { accountId: binding.accountId } : {}), model };
-        if (event.usage) burned = { ...by, usage: event.usage };
+        if (event.usage) {
+          // Settings keeps only the last record, as before request marks; a
+          // marked attempt it replaces is still a request Observe counts.
+          if (burned?.usage.request) observed.push({ ...burned, observed: true });
+          burned = { ...by, usage: event.usage };
+        }
         if (event.observed) observed.push({ ...by, usage: event.observed, observed: true });
       });
       const prompting = session.prompt(input.text);

@@ -1243,4 +1243,19 @@ describe("UsageStore, what each request was", () => {
       { kind: "turn", records: 2, input: 1_000 },
     ]);
   });
+
+  it("saves an Observe-only request without touching accounting, whose own failures still surface", () => {
+    const db = openInMemoryDatabase();
+    const store = new UsageStore(db);
+    db.exec("DROP VIEW IF EXISTS v_usage_v1");
+    db.exec("ALTER TABLE usage_events RENAME TO usage_events_gone");
+    const turn = { request: { kind: "turn" as const } };
+    expect(store.record({ taskId: "task-9", at: 1, observed: true, usage: turn })).toEqual([]);
+    expect(db.prepare("SELECT request_kind AS kind FROM usage_requests").all()).toEqual([
+      { kind: "turn" },
+    ]);
+    expect(() => store.record({ taskId: "task-9", at: 2, usage: { input: 10, ...turn } })).toThrow(
+      /no such table: usage_events/,
+    );
+  });
 });

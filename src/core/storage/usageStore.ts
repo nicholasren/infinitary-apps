@@ -261,14 +261,17 @@ export class UsageStore {
   /** Writes one response's usage and answers the rows it wrote, one per served model. */
   record(input: UsageInput): UsageRow[] {
     const written: UsageRow[] = [];
-    const insert = this.db.prepare(
-      `INSERT INTO usage_events (task_id, account_id, provider, model, model_source,
+    // Prepared on first use: an Observe-only request touches no accounting statement.
+    let prepared: ReturnType<AppDatabase["prepare"]> | undefined;
+    const insert = () =>
+      (prepared ??= this.db.prepare(
+        `INSERT INTO usage_events (task_id, account_id, provider, model, model_source,
          input, output, cache_read, cache_write, cost, cost_source,
          cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
          request_kind, pause_ms, reread, assumed_lifetime, woken_by, measured_counts,
          request_calls, at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
+      ));
     const request = input.usage.request;
     const turn = request?.kind === "turn" ? request : undefined;
     const row = (
@@ -291,7 +294,7 @@ export class UsageStore {
         cost: counts.cost ?? null,
         at: input.at,
       });
-      insert.run(
+      insert().run(
         input.taskId,
         input.accountId ?? null,
         model?.provider ?? null,
@@ -338,7 +341,9 @@ export class UsageStore {
       // A failed write loses only Observe's reading: every caller records
       // before it delivers an answer or the next event, which must still go.
       try {
-        const each = requests.length ? requests : [{ measured: request?.measured }];
+        const each = requests.length
+          ? requests
+          : [{ ...input.usage, measured: request?.measured ?? input.usage.measured }];
         this.db
           .prepare(
             // i18n-exempt: SQL, never shown to a person
