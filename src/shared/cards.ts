@@ -1,11 +1,6 @@
 import { z } from "zod";
 import { afterMergeShownListSchema } from "./afterMerge.ts";
-import {
-  attachmentRefSchema,
-  sentFilesSchema,
-  sentLineFields,
-  sentPicturesSchema,
-} from "./attachments.ts";
+import { attachmentRefSchema, sentLineFields, sentPicturesSchema } from "./attachments.ts";
 import {
   cardEffectSchema,
   forgeSignInOnSchema,
@@ -24,6 +19,7 @@ import { deviceMakeSchema } from "./deviceArrival.ts";
 import { cardEndedSchema } from "./endedCard.ts";
 import { servedNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { pastCarriedSchema } from "./pastCarried.ts";
 import { putOffUntilSchema } from "./putOff.ts";
 import { requiredActionsSchema } from "./requiredActions.ts";
 import { rigorSchema } from "./rigor.ts";
@@ -1262,21 +1258,8 @@ export const pastCardSchema = z.strictObject({
     by: z.enum(["captain", "firstmate", "crewmate", "host", "frame"]).optional(),
   }),
   answers: cardAnswersSchema,
-  /**
-   * What the card's field sent with the closing choice besides its words
-   * (`choice-attachments`): the notes as a sent reply draws them, and the
-   * pictures by name. Absent when it sent nothing else.
-   */
-  carried: z
-    .strictObject({
-      notes: cardNotesSchema.optional(),
-      pictures: z.array(z.string().max(120)).optional(),
-      /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
-      sent: sentPicturesSchema.optional(),
-      /** The text files it sent, by name and size, never their previews (docs/composer.md, "Files you sent"). */
-      files: sentFilesSchema.optional(),
-    })
-    .optional(),
+  /** What went with the closing choice besides its words; absent when it sent nothing else. */
+  carried: pastCarriedSchema.optional(),
   messages: z.array(cardMessageSchema),
 });
 export type PastCard = z.infer<typeof pastCardSchema>;
@@ -1673,12 +1656,8 @@ export const choiceCarriedRecordSchema = z.strictObject({
     .max(64 * 1024)
     .optional(),
   pictures: z.array(attachmentRefSchema).max(TURN_IMAGES_MAX).optional(),
-  /**
-   * The text files in `files`, by name and size alone (docs/composer.md,
-   * "Files you sent"), which the past card and the conversation draw as
-   * rows; absent from a choice saved before.
-   */
-  sentFiles: sentFilesSchema.optional(),
+  /** The text files in `files` by name and size alone, drawn as rows; absent from a choice saved before. */
+  sentFiles: sentLineFields.files,
 });
 export type ChoiceCarriedRecord = z.infer<typeof choiceCarriedRecordSchema>;
 
