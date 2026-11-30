@@ -309,7 +309,10 @@ function addAskFileReceipts(db: AppDatabase): void {
     delivery_facts: string | null;
     typed: string | null;
   }[];
-  const keep = db.prepare("UPDATE captain_asks SET delivery_facts = ? WHERE id = ?");
+  const keep = db.prepare(
+    // i18n-exempt: SQL, never shown to a person
+    "UPDATE captain_asks SET delivery_facts = ? WHERE id = ?",
+  );
   for (const row of rows) {
     if (!askFiles(row.images_json).length) continue;
     const facts = savedFacts(row.delivery_facts);
