@@ -454,6 +454,15 @@ describe("which forge calls are screened (review finding bound-forge-screening)"
     expect(
       ordinaryChange({ method: "POST", path: gitlab, body: "not json" }, "repository/commits"),
     ).toBe(false);
+    // Review finding bound-forge-screening, third round: a forced commit
+    // rewrites the branch's history, and an unknown mode such as committing
+    // from another project is not known to be an ordinary add.
+    for (const extra of [{ force: true }, { start_project: 9 }]) {
+      const body = JSON.stringify({ ...JSON.parse(commit(["update"])), ...extra });
+      expect(ordinaryChange({ method: "POST", path: gitlab, body }, "repository/commits")).toBe(
+        false,
+      );
+    }
     expect(
       ordinaryChange(
         { method: "PUT", path: "/projects/7/merge_requests/3/merge" },

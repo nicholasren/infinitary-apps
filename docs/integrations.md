@@ -132,7 +132,7 @@ The order is the rules, then the model, then the person: the question is asked o
 
 - The call carries a reason, as any uncovered call must (`keepAsk` refuses one without); the question never reads it.
 - The call is a forge's add or change inside one project (`ForgePlace` size `changes`) that matches one of that forge's ordinary routes exactly, by method and route (`ordinaryChange`): a file written, a branch made, an issue, pull or merge request opened or edited, a comment, a label, a milestone or a fork.
-  A GitLab commit counts only when every action creates or updates a file, read from its body.
+  A GitLab commit counts only when its body names nothing but a branch, a message, an author, a start and its actions, and every action creates or updates a file, so a forced commit that rewrites the branch, or one from another project, asks.
   A child operation of these routes (a merge, a review, a lock), a path with an escape outside a GitLab project's id or a query, Bitbucket Data Center's other APIs and every route the list does not know ask, so an operation the list does not know never runs on a model's word.
 - The task holds a live Allow for this task on the same connection and action typed as adds and changes in one project (`ForgePlace` size `changes`), with the reason of the card it was given on, no longer than the question reads whole (`jobYeses`).
   An older yes with no `forge` facts or no reason is never screened against.

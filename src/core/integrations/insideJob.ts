@@ -90,6 +90,12 @@ const DIALECT_ROOT: Record<string, Dialect> = {
   rest: "bitbucket-data-center",
 };
 
+/** The forge dialect a call's whole path speaks, by its first segment. */
+export function dialectOf(path: string): Dialect | undefined {
+  const root = path.split("/").find((part) => part !== "");
+  return root ? DIALECT_ROOT[root] : undefined;
+}
+
 /**
  * One ordinary add or change inside a project: the method and the route
  * after the project, where `*` is one id segment and a trailing `**` any
@@ -98,14 +104,49 @@ const DIALECT_ROOT: Record<string, Dialect> = {
  */
 type Route = { method: string; route: string; body?: (body: unknown) => boolean };
 
-/** A GitLab commit that only creates or updates files; a `delete` or `move` action removes one. */
+/**
+ * The fields of a GitLab commit that only adds a commit on a branch: any
+ * other field, such as `force` (which rewrites the branch's history) or
+ * `start_project`, is a mode this list does not know, and asks.
+ */
+const COMMIT_FIELDS = new Set([
+  "branch",
+  "commit_message",
+  "actions",
+  "author_email",
+  "author_name",
+  "start_branch",
+  "start_sha",
+  "stats",
+]);
+/** The fields of one commit action that creates or updates a file. */
+const ACTION_FIELDS = new Set([
+  "action",
+  "file_path",
+  "content",
+  "encoding",
+  "last_commit_id",
+  "execute_filemode",
+]);
+
+/**
+ * A GitLab commit that only creates or updates files on its branch: a
+ * `delete` or `move` action removes one, and an unknown field may rewrite
+ * history, so either asks.
+ */
 const ADDS_FILES = (body: unknown) => {
-  const actions = (body as { actions?: unknown } | null)?.actions;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return false;
+  if (!Object.keys(body).every((key) => COMMIT_FIELDS.has(key))) return false;
+  const actions = (body as { actions?: unknown }).actions;
   return (
     Array.isArray(actions) &&
     actions.length > 0 &&
-    actions.every((each) =>
-      ["create", "update"].includes((each as { action?: unknown })?.action as string),
+    actions.every(
+      (each) =>
+        typeof each === "object" &&
+        each !== null &&
+        Object.keys(each).every((key) => ACTION_FIELDS.has(key)) &&
+        ["create", "update"].includes((each as { action?: unknown }).action as string),
     )
   );
 };
@@ -189,7 +230,7 @@ export function ordinaryChange(call: ScreenedCall, inside: string): boolean {
   if (typeof method !== "string" || typeof path !== "string") return false;
   if (/[?#\\]/.test(path)) return false;
   const whole = path.split("/").filter((part) => part !== "");
-  const dialect = whole[0] ? DIALECT_ROOT[whole[0]] : undefined;
+  const dialect = dialectOf(path);
   if (!dialect) return false;
   // Only a GitLab project's id may be escaped, as its encoded path; forgeScope reads that one segment.
   if (whole.some((part, index) => part.includes("%") && !(dialect === "gitlab" && index === 1)))
