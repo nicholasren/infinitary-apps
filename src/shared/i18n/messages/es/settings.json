@@ -283,7 +283,7 @@
   "settingsCostLimitTitle": "Preguntar antes de que una tarea gaste más de",
   "settingsDecisionUseInsideJobChoice": "Solo una solicitud que claramente pertenece a ese trabajo se ejecuta sin tu respuesta, una vez, y el registro de la tarea la nombra. Las eliminaciones, los ajustes de un proyecto y todo lo dudoso te siguen preguntando. Puedes desactivarlo en cualquier momento.",
   "settingsDecisionUseInsideJobCost": "Una pregunta breve por cada solicitud que de otro modo esperaría tu respuesta. Si responden tus propios modelos, cada una tarda unos segundos y gasta un poco de la asignación de tu plan.",
-  "settingsDecisionUseInsideJobName": "Permitir solicitudes dentro de un trabajo que permitiste",
+  "settingsDecisionUseInsideJobName": "Revisar solicitudes de aprobación",
   "settingsDecisionUseInsideJobReads": "Cuando una solicitud de un tripulante quedaría esperando tu respuesta, comprueba si pertenece a un trabajo que ya permitiste a esa tarea y la deja ejecutarse una vez si claramente pertenece. Lee ese trabajo y el proyecto y la ruta de la nueva solicitud.",
   "settingsDecisionUseInsideJobShared": "Las líneas y el motivo de un trabajo que permitiste a una tarea, y el método, el proyecto y la ruta de la nueva solicitud de esa tarea, van al modelo que responde las decisiones. El motivo propio de la nueva solicitud no.",
   "settingsDecisionUseKindReads": "Cada tarea nueva se ejecuta con un modelo adecuado al trabajo, así que las tareas sencillas gastan menos de la asignación de tu plan. Para ello, lee el título y el objetivo de la tarea, tus palabras, su proyecto y el trabajo relacionado.",

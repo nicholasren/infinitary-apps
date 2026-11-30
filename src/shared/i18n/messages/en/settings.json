@@ -278,7 +278,7 @@
   "settingsCostLimitTitle": "Ask before a task spends more than",
   "settingsDecisionUseInsideJobChoice": "Only a request that plainly belongs to that job runs without your answer, once, and the task's record names it. Removals, a project's settings and anything unsure still ask you. Turn this off at any time.",
   "settingsDecisionUseInsideJobCost": "One short question for each request that would otherwise wait for your answer. With your own models answering, each takes a few seconds and a little of your plan's allowance.",
-  "settingsDecisionUseInsideJobName": "Allow requests inside a job you allowed",
+  "settingsDecisionUseInsideJobName": "Screen approval requests",
   "settingsDecisionUseInsideJobReads": "When a crewmate's request would wait for your answer, it checks whether the request belongs to a job you already allowed that task, and lets it run once if it plainly does. It reads that job and the new request's project and path.",
   "settingsDecisionUseInsideJobShared": "The lines and reason of a job you allowed a task, and the method, project and path of that task's new request, go to the model answering decisions. The new request's own reason does not.",
   "settingsDecisionUseKindReads": "Each new task runs on a model that fits the work, so easy tasks spend less of your plan's allowance. It reads the task's title, goal and your words, its project and related work.",

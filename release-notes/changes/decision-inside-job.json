@@ -5,11 +5,11 @@
       "kind": "feature",
       "area": "settings",
       "title": "A decision model can pass requests inside a job you allowed",
-      "body": "A new switch under Settings, Intelligence, Models, Decisions lets a decision model check a crewmate's request that would wait for your answer. When the task already has your Allow for this task on that connection and the request plainly belongs to the same job, such as a change in the fork that job made, it runs once and the task's record names it. Removals, a project's settings, merges and anything unsure still ask you. It is off until you turn it on.",
+      "body": "A new switch, Screen approval requests, under Settings, Intelligence, Models, Decisions lets a decision model check a crewmate's request that would wait for your answer. When the task already has your Allow for this task on that connection and the request plainly belongs to the same job, such as a change in the fork that job made, it runs once and the task's record names it. Removals, a project's settings, merges and anything unsure still ask you. It is off until you turn it on.",
       "picture": {
         "dark": "decision-inside-job-dark.webp",
         "light": "decision-inside-job-light.webp",
-        "alt": "The Uses list in the Decisions settings, ending with the new switch Allow requests inside a job you allowed, turned off"
+        "alt": "The Uses list in the Decisions settings, ending with the new switch Screen approval requests, turned off"
       },
       "noDocsSite": "No docs site page covers decision models or the Decisions settings yet; the Settings page names Intelligence only by its subscriptions.",
       "provenance": { "origin": "change" }

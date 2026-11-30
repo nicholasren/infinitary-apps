@@ -73241,29 +73241,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsDecisionUseInsideJobName() {
     switch (currentLanguage()) {
       case "ar":
-        return `السماح بالطلبات داخل عمل سمحت به`;
+        return `فحص طلبات الموافقة`;
       case "de":
-        return `Anfragen innerhalb eines erlaubten Auftrags zulassen`;
+        return `Freigabeanfragen prüfen`;
       case "es":
-        return `Permitir solicitudes dentro de un trabajo que permitiste`;
+        return `Revisar solicitudes de aprobación`;
       case "fr":
-        return `Autoriser les demandes d’un travail déjà autorisé`;
+        return `Filtrer les demandes d’approbation`;
       case "ja":
-        return `許可した作業内のリクエストを通す`;
+        return `承認リクエストを審査する`;
       case "ko":
-        return `허용한 일 안의 요청 통과시키기`;
+        return `승인 요청 검토하기`;
       case "pt-BR":
-        return `Permitir solicitações dentro de um trabalho que você permitiu`;
+        return `Triar pedidos de aprovação`;
       case "zh-Hans":
-        return `放行已允许工作内的请求`;
+        return `筛查批准请求`;
       case "zh-Hant":
-        return `放行已允許工作內的請求`;
+        return `篩查核准請求`;
       case "en-XA":
-        return `[Åļļöŵ ŕéǫûéšţš îñšîðé á ĵöƀ ýöû áļļöŵéð ~~~~~~~~~~~~~]`;
+        return `[Šçŕééñ áþþŕöṽáļ ŕéǫûéšţš ~~~~~~~~]`;
       case "ar-XB":
-        return `‮Allow requests inside a job you allowed‬`;
+        return `‮Screen approval requests‬`;
     }
-    return `Allow requests inside a job you allowed`;
+    return `Screen approval requests`;
   }
   function settingsDecisionUseInsideJobReads() {
     switch (currentLanguage()) {

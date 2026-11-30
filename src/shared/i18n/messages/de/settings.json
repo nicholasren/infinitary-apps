@@ -278,7 +278,7 @@
   "settingsCostLimitTitle": "Fragen, bevor eine Aufgabe mehr ausgibt als",
   "settingsDecisionUseInsideJobChoice": "Nur eine Anfrage, die eindeutig zu diesem Auftrag gehört, läuft ohne deine Antwort, einmal, und das Protokoll der Aufgabe nennt sie. Löschungen, die Einstellungen eines Projekts und alles Unsichere fragen dich weiterhin. Du kannst das jederzeit ausschalten.",
   "settingsDecisionUseInsideJobCost": "Eine kurze Frage für jede Anfrage, die sonst auf deine Antwort warten würde. Wenn deine eigenen Modelle antworten, dauert jede ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.",
-  "settingsDecisionUseInsideJobName": "Anfragen innerhalb eines erlaubten Auftrags zulassen",
+  "settingsDecisionUseInsideJobName": "Freigabeanfragen prüfen",
   "settingsDecisionUseInsideJobReads": "Wenn eine Anfrage eines Crewmitglieds auf deine Antwort warten würde, prüft es, ob sie zu einem Auftrag gehört, den du dieser Aufgabe schon erlaubt hast, und lässt sie einmal laufen, wenn das eindeutig so ist. Gelesen werden dieser Auftrag sowie Projekt und Pfad der neuen Anfrage.",
   "settingsDecisionUseInsideJobShared": "Die Zeilen und der Grund eines Auftrags, den du einer Aufgabe erlaubt hast, sowie Methode, Projekt und Pfad der neuen Anfrage dieser Aufgabe gehen an das Modell, das Entscheidungen beantwortet. Der eigene Grund der neuen Anfrage nicht.",
   "settingsDecisionUseKindReads": "Jede neue Aufgabe läuft auf einem Modell, das zur Arbeit passt, damit einfache Aufgaben weniger vom Kontingent deines Tarifs verbrauchen. Gelesen werden Titel und Ziel der Aufgabe, deine Worte, ihr Projekt und verwandte Arbeit.",
