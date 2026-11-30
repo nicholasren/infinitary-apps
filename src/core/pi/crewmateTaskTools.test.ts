@@ -232,6 +232,24 @@ describe("the crewmate tool spec", () => {
     }
   });
 
+  // Source: INF-7775's approved plan, part B: the check_back words "say the
+  // app wakes the crewmate at that time; they stop telling it to start a
+  // background sleep. One rule for Pi and Claude crewmates."
+  it("tells Pi and Claude crewmates alike that the app wakes a check-back, with no background sleep", () => {
+    const delegate = crewmateToolDelegate();
+    const pi = createCrewmateTools(delegate).find((tool) => tool.name === "report") as PiTool;
+    const claude = claudeCrewmateTools(delegate).find(
+      (tool) => tool.name === "report",
+    ) as ClaudeTool;
+    for (const schema of [pi.parameters, claudeSchema(claude)]) {
+      const words = (schema as { properties: Record<string, { description?: string }> }).properties
+        .check_back?.description;
+      expect(words).toContain("or time alone. The app wakes you then;");
+      expect(words).toContain("never start a background sleep to wait");
+      expect(words).not.toContain("start a background sleep.");
+    }
+  });
+
   it("keeps the progress rule within Claude's tool description limit", () => {
     const tool = CREWMATE_TOOLS.find((entry) => entry.name === "note_progress");
     expect(tool?.description.length).toBeLessThan(2048);

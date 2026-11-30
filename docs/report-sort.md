@@ -224,6 +224,7 @@ With nothing running, the check-back counts as a timed wait (row 3) for `JOB_BOU
 Past the bound, one wake names the check-back to the first mate (`check-back-bound`, under `rule:job-bound`), once per check-back even across a restart, and the ladder climbs from its first rung; a turn that starts, such as the ladder's nudge, clears the check-back as any turn does.
 At its time the sweep ends it with one `timed-wait-over` steer that restarts the idle episode, as for a check-back on a running job.
 The report tool's `check_back` words and the report's reply say the app wakes the crewmate then and that it starts no background sleep to wait, one rule for Pi and Claude crewmates.
+`claudeTimedWait.live.test.ts` (opt-in, `INFINITARY_CLAUDE_TIMED_WAIT_LIVE=1`) holds that a real Claude crewmate served those words waits by `check_back` with no sleep, lets its client go, and carries on at the app's wake with its conversation read from the cache.
 
 These observations live on the task's existing timeline, so a restart retains the comparison.
 Reports retain work waits and recovery findings on their durable entries, not a second store.

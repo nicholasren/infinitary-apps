@@ -337,6 +337,7 @@
         "!src/core/claude/claudeSession.integration.test.ts",
         "!src/core/claude/claudeIdleReattach.integration.test.ts",
         "!src/core/claude/claudeIdleReattach.live.test.ts",
+        "!src/core/claude/claudeTimedWait.live.test.ts",
         "!src/core/claude/interruptWedge.integration.test.ts",
         "!src/core/claude/claudeClientExit.integration.test.ts",
         "!src/core/claude/claudeCli.test.ts",
