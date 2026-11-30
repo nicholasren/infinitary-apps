@@ -11,7 +11,8 @@ import type { AppDatabase } from "./db";
  *   already carried the release of the task it names now completes, since a
  *   tag event's id is new to it and would run its prompt again, and its run
  *   history stays. A release carried for a task the rule named before an
- *   edit leaves it waiting, as does a rule that names no task;
+ *   edit, or in a run the event screen kept or an edit recalled, leaves it
+ *   waiting, as does a rule that names no task;
  * - each side-effect task whose moment was `release` gets moment `tag`;
  * - the host's release checks lose the `in_place` facts only they carried,
  *   and one still open is dropped with its open cards retired as a drop
@@ -50,16 +51,30 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
        WHERE event_integration = 'tasks' AND event_name = 'task_released'`,
     )
     .all() as { id: string; event_filter: string | null; state: string }[];
+  // A screened run, or one recalled before a turn read it, never reached its destination.
   // i18n-exempt: SQL, never shown
   const runs = db.prepare(
-    "SELECT events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL",
+    `SELECT events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL
+     AND (delivery IS NULL OR delivery NOT IN ('screened', 'cancelled'))`,
   );
   // i18n-exempt: SQL, never shown
-  const taskId = db.prepare("SELECT id FROM tasks WHERE id = ? OR key = ? LIMIT 1");
+  const byId = db.prepare("SELECT id FROM tasks WHERE id = ?");
+  // i18n-exempt: SQL, never shown
+  const byKey = db.prepare("SELECT id FROM tasks WHERE key = ?");
+  // The task a saved filter names, as `TaskWriter.resolve` reads it at runtime: trimmed, by id, then by key in any case.
+  const taskOf = (ref: string): string | undefined => {
+    const trimmed = ref.trim();
+    if (!trimmed) return undefined;
+    return (
+      (byId.get(trimmed) as { id: string } | undefined)?.id ??
+      (byKey.get(trimmed.toUpperCase()) as { id: string } | undefined)?.id
+    );
+  };
   // A release event's id was `released:<task id>:<version>`; a run's events
-  // are a JSON list of items with an `id`, and one not in that shape carried nothing.
+  // are a JSON list of items with an `id`, and one not in that shape carried
+  // nothing, as did an item the event screen kept from the first mate.
   const delivered = (id: string, ref: string | undefined): boolean => {
-    const task = ref ? (taskId.get(ref, ref) as { id: string } | undefined)?.id : undefined;
+    const task = ref ? taskOf(ref) : undefined;
     if (!task) return false;
     return (runs.all(id) as { events: string }[]).some((run) => {
       try {
@@ -67,7 +82,10 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
         return (
           Array.isArray(items) &&
           items.some(
-            (item) => typeof item?.id === "string" && item.id.startsWith(`released:${task}:`),
+            (item) =>
+              typeof item?.id === "string" &&
+              item.id.startsWith(`released:${task}:`) &&
+              item.screened !== true,
           )
         );
       } catch {

@@ -71,10 +71,15 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     });
     tasks.close("old-check", { status: "done", reason: "answered", actor: "host" });
     const schedules = new ScheduleStore(older);
-    const rule = (id: string, event: string, extra: Partial<ScheduleRecord> = {}): void =>
+    const rule = (
+      id: string,
+      event: string,
+      extra: Partial<ScheduleRecord> = {},
+      task = fixKey,
+    ): void =>
       schedules.insert({
         id,
-        spec: { kind: "event", integration: "tasks", event, filter: { task: fixKey } },
+        spec: { kind: "event", integration: "tasks", event, filter: { task } },
         prompt: "Tell the issue the fix shipped.",
         nextFire: 2_000,
         createdAt: 1_000,
@@ -87,18 +92,23 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     rule("rule-closed", "task_closed");
     rule("rule-delivered", "task_released");
     rule("rule-retargeted", "task_released");
+    // The old build saved a key as typed, padded or in lower case, and resolved it (INF-7806).
+    rule("rule-typed-key", "task_released", {}, `  ${fixKey.toLowerCase()} `);
+    rule("rule-screened", "task_released");
+    rule("rule-recalled", "task_released");
+    const releaseRun = (scheduleId: string, task: string) => ({
+      scheduleId,
+      revision: 1,
+      plannedAt: 2_000,
+      firedAt: 2_000,
+      catchUp: false,
+      missed: 0,
+      prompt: "Tell the issue the fix shipped.",
+      events: [{ id: `released:${task}:${firstRelease.version}`, summary: "Fix released" }],
+    });
     const fired = (scheduleId: string, task: string): void => {
       schedules.recordFire(
-        {
-          scheduleId,
-          revision: 1,
-          plannedAt: 2_000,
-          firedAt: 2_000,
-          catchUp: false,
-          missed: 0,
-          prompt: "Tell the issue the fix shipped.",
-          events: [{ id: `released:${task}:${firstRelease.version}`, summary: "Fix released" }],
-        },
+        releaseRun(scheduleId, task),
         { nextFire: 2_000, state: "enabled" },
         2_000,
         () => null,
@@ -108,6 +118,21 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     fired("rule-delivered", "fix");
     // This one delivered for an earlier task, then was edited to name the fix (INF-7806).
     fired("rule-retargeted", "earlier-fix");
+    fired("rule-typed-key", "fix");
+    // Neither of these reached the first mate: the event screen kept one, an edit recalled the other.
+    schedules.recordScreened(
+      {
+        ...releaseRun("rule-screened", "fix"),
+        events: [
+          { id: `released:fix:${firstRelease.version}`, summary: "Fix released", screened: true },
+        ],
+      },
+      { nextFire: 2_000, state: "enabled" },
+      2_000,
+    );
+    fired("rule-recalled", "fix");
+    const recalled = schedules.runs("rule-recalled", 1)[0]?.id ?? 0;
+    schedules.settle(recalled, { delivery: "cancelled", at: 2_500, reason: "edited" });
     const cards = new CardStore(older);
     for (const [id, taskId] of [
       ["check-answer", "check"],
@@ -157,6 +182,9 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     expect(after.get("rule-release")?.state).toBe("enabled");
     expect(after.get("rule-delivered")?.state).toBe("completed");
     expect(after.get("rule-retargeted")?.state).toBe("enabled");
+    expect(after.get("rule-typed-key")?.state).toBe("completed");
+    expect(after.get("rule-screened")?.state).toBe("enabled");
+    expect(after.get("rule-recalled")?.state).toBe("enabled");
     expect(after.runs("rule-delivered", 10)).toHaveLength(1);
     expect(after.get("rule-closed")?.spec).toEqual({
       kind: "event",
@@ -189,8 +217,11 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       "moment:tell-item",
       "rule:hold-release",
       "rule:rule-delivered",
+      "rule:rule-recalled",
       "rule:rule-release",
       "rule:rule-retargeted",
+      "rule:rule-screened",
+      "rule:rule-typed-key",
     ]);
     expect(backfill.find((row) => row.row_id === "tell-item")?.saved).toBe(before.tell);
     expect(backfill.find((row) => row.row_id === "check")?.saved).toBe(before.check);
