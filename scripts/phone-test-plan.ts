@@ -73,6 +73,8 @@ export const PHONE_PARTS = [
   { name: "talk-tasks", test: "testTasksAndSteer", photos: false, devices: ["ipad"], why: "turned, Home's stage and Tasks sit beside the wide layout's sidebar, and the strip comes back from nowhere upright" },
   { name: "talk-drafts", test: "testDraftsAcrossHomes", photos: false },
   { name: "cards-merge", test: "testMergeCard", photos: false },
+  // INF-7850 part 2: a card's files as rows with Open, read from the computer with progress and Cancel into the system viewer.
+  { name: "cards-files", test: "testCardFiles", photos: false, devices: ["ipad"], why: "the iPad shows the system viewer and its share sheet in a layout of its own, the share sheet as a popover" },
   { name: "cards-form", test: "testCardForm", photos: false },
   { name: "cards-media", test: "testCardMediaAndBody", photos: false },
   // INF-1183: joining a home by its address, against the Mac's own sshd beside the test home.

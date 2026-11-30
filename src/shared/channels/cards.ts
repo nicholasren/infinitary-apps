@@ -231,9 +231,10 @@ export const cardChannels = {
     }),
   },
   // A piece of a file for the captain a card carries (docs/card-authoring.md,
-  // "Files for the captain"): how the window whose Save the captain clicked
-  // gets the file, wherever its kept copy is, at most `CARD_FILE_PIECE_BYTES`
-  // from an offset. Nothing is read before that click.
+  // "Files for the captain"): how the window whose Save the captain clicked,
+  // or the phone whose Open the captain pressed, gets the file, wherever its
+  // kept copy is, at most `CARD_FILE_PIECE_BYTES` from an offset. Nothing is
+  // read before that click or press.
   "inf:cards:file": {
     effect: "read",
     surface: "core",

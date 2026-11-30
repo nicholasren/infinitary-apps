@@ -26,16 +26,22 @@ function onePagePdf(line: string): Buffer {
   return Buffer.from(text);
 }
 
-/** A tide table for the harbour's launch week, four turns of the tide a day. */
+/**
+ * A year of the harbour's predicted tide heights every six minutes, as a tide table is published: the two daily
+ * lunar tides (M2, 12.42 h) beside the solar one (S2, 12 h) over the mean level. About 2 MB, so the phone reads it in
+ * pieces.
+ */
 function tideTable(): Buffer {
-  const rows = ["date,time,height_m,kind"];
-  for (let day = 1; day <= 7; day += 1) {
-    const date = `2026-12-0${day}`;
+  const rows = ["time,height_m"];
+  const start = Date.UTC(2026, 0, 1);
+  for (let minute = 0; minute < 365 * 24 * 60; minute += 6) {
+    const hours = minute / 60;
+    const height =
+      2.4 +
+      1.9 * Math.cos((2 * Math.PI * hours) / 12.42) +
+      0.3 * Math.cos((2 * Math.PI * hours) / 12);
     rows.push(
-      `${date},04:12,4.31,high`,
-      `${date},10:27,0.62,low`,
-      `${date},16:40,4.18,high`,
-      `${date},22:55,0.71,low`,
+      `${new Date(start + minute * 60_000).toISOString().slice(0, 16)},${height.toFixed(2)}`,
     );
   }
   return Buffer.from(`${rows.join("\n")}\n`);
@@ -44,7 +50,8 @@ function tideTable(): Buffer {
 /**
  * INF-7850 part 2: the files a crewmate kept for the captain on the harbour answer note, in its order, each written
  * where the computer keeps a card file's copy (`keepCardFiles`, src/core/pi/cardFiles.ts) so the phone's Open reads
- * it through the computer's own `inf:cards:file` read. Five files, so the phone folds them.
+ * it through the computer's own `inf:cards:file` read. Five files, so the phone folds them; the tide table takes
+ * more than one piece.
  */
 export function keepHarbourCardFiles(paths: AppPaths, taskId: string): CardFile[] {
   const contents: [string, Buffer][] = [

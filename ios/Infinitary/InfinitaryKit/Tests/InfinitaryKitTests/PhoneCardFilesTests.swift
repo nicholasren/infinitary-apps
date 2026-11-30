@@ -89,6 +89,20 @@ struct PhoneCardFilesTests {
         #expect(leftovers(store).isEmpty)
     }
 
+    @Test func refusesAPieceThatGivesTheFileAnotherSize() async throws {
+        let store = scratchStore()
+        defer { store.sweep() }
+        let data = Self.tideTable, file = Self.reference(data)
+        await #expect(throws: PhoneCardFileRefusal.mismatch) {
+            _ = try await PhoneCardFileFetch.fetch(file, into: store, read: { offset in
+                var answer = Self.piece(file, data, at: offset)
+                if case .object(var fields) = answer { fields["bytes"] = .number(Double(data.count + 1)); answer = .object(fields) }
+                return answer
+            }, progress: { _ in })
+        }
+        #expect(leftovers(store).isEmpty)
+    }
+
     @Test func refusesAFileWhoseBytesChangedOnTheWay() async throws {
         let store = scratchStore()
         defer { store.sweep() }
@@ -181,6 +195,8 @@ struct PhoneCardFilesTests {
         #expect(PhoneCardFileStore.copyName(".profile") == "profile")
         #expect(PhoneCardFileStore.copyName("tide\u{0007}-table.csv") == "tide-table.csv")
         #expect(PhoneCardFileStore.copyName("..") == "file")
+        #expect(PhoneCardFileStore.copyName(" ..") == "file")
+        #expect(PhoneCardFileStore.copyName(" . tide-table.csv") == "tide-table.csv")
     }
 
     @Test func readsTheCardsReferencesAndSkipsAnyItCannotUse() {
@@ -198,5 +214,92 @@ struct PhoneCardFilesTests {
         #expect(PhoneFileSize.words(184_320) == "180 KB")
         #expect(PhoneFileSize.words(1_300_000) == "1.2 MB")
         #expect(PhoneFileSize.words(1_610_612_736) == "1.5 GB")
+    }
+
+    // The open as the rows run it (`PhoneCardFileOpening`): its copy lives only while the viewer shows it.
+
+    @Test @MainActor func theViewerClosingRemovesItsCopy() async throws {
+        let store = scratchStore()
+        defer { store.sweep() }
+        let data = Self.tideTable, file = Self.reference(data)
+        let opening = PhoneCardFileOpening(store: store)
+        opening.start(file) { offset in Self.piece(file, data, at: offset) }
+        #expect(opening.reading?.id == file.id)
+        await opening.pending?.value
+        let copy = try #require(opening.shown)
+        #expect(try Data(contentsOf: copy) == data)
+        #expect(opening.reading == nil)
+        opening.shown = nil
+        #expect(leftovers(store).isEmpty)
+    }
+
+    @Test @MainActor func rowsGoingAwayTakeTheCopyTheViewerShows() async throws {
+        let store = scratchStore()
+        defer { store.sweep() }
+        let data = Self.tideTable, file = Self.reference(data)
+        var opening: PhoneCardFileOpening? = PhoneCardFileOpening(store: store)
+        opening?.start(file) { offset in Self.piece(file, data, at: offset) }
+        await opening?.pending?.value
+        #expect(opening?.shown != nil)
+        #expect(leftovers(store).count == 1)
+        opening = nil
+        #expect(leftovers(store).isEmpty)
+    }
+
+    @Test @MainActor func rowsGoingAwayStopTheirRead() async throws {
+        let store = scratchStore()
+        defer { store.sweep() }
+        let data = Self.tideTable, file = Self.reference(data)
+        let (asked, ask) = AsyncStream<Void>.makeStream()
+        let stopped = Heard()
+        var opening: PhoneCardFileOpening? = PhoneCardFileOpening(store: store)
+        opening?.start(file) { offset in
+            if offset > 0 {
+                ask.yield()
+                do { try await Task.sleep(for: .seconds(60)) } catch { await stopped.add(offset); throw error }
+            }
+            return Self.piece(file, data, at: offset)
+        }
+        let read = try #require(opening?.pending)
+        for await _ in asked { break }
+        opening = nil
+        await read.value
+        #expect(await stopped.values == [1_048_576])
+        #expect(leftovers(store).isEmpty)
+    }
+
+    @Test @MainActor func cancelWhileALaterPieceIsHeldLeavesNothing() async throws {
+        let store = scratchStore()
+        defer { store.sweep() }
+        let data = Self.tideTable, file = Self.reference(data)
+        let (asked, ask) = AsyncStream<Void>.makeStream()
+        let opening = PhoneCardFileOpening(store: store)
+        opening.start(file) { offset in
+            if offset > 0 { ask.yield(); try await Task.sleep(for: .seconds(60)) }
+            return Self.piece(file, data, at: offset)
+        }
+        let read = try #require(opening.pending)
+        for await _ in asked { break }
+        #expect(opening.reading?.received == 1_048_576)
+        opening.cancel()
+        #expect(opening.reading == nil)
+        await read.value
+        #expect(opening.shown == nil)
+        #expect(opening.failures.isEmpty)
+        #expect(leftovers(store).isEmpty)
+    }
+
+    @Test @MainActor func aRefusalReadsInTheComputersWords() async throws {
+        let store = scratchStore()
+        defer { store.sweep() }
+        let data = Self.tideTable, file = Self.reference(data)
+        let words = "The app no longer keeps tide-table.csv: its card copies were removed. Ask for the file again."
+        let opening = PhoneCardFileOpening(store: store)
+        opening.start(file) { _ in throw PhoneError.refused(words) }
+        await opening.pending?.value
+        #expect(opening.failures[file.id] == words)
+        #expect(opening.reading == nil)
+        #expect(opening.shown == nil)
+        #expect(leftovers(store).isEmpty)
     }
 }

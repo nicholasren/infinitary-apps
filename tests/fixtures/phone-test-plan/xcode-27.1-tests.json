@@ -50,6 +50,7 @@
   "InfinitaryUITests/PhoneJourney/testCardChoiceCarries",
   "InfinitaryUITests/PhoneJourney/testCardDiagramCover",
   "InfinitaryUITests/PhoneJourney/testCardDrafts",
+  "InfinitaryUITests/PhoneJourney/testCardFiles",
   "InfinitaryUITests/PhoneJourney/testCardForm",
   "InfinitaryUITests/PhoneJourney/testCardLiveReads",
   "InfinitaryUITests/PhoneJourney/testCardMediaAndBody",

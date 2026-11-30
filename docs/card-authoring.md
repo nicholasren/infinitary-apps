@@ -258,7 +258,7 @@ That copy outlives the temporary folder the file came from and goes with the tas
 Two files of one name, the same file twice, a folder and an empty file are refused, and a refusal names the path, never the content.
 The app's own sign-ins and keys on that computer are refused by place, as the files command refuses them, links and other names followed (`isProtectedFile`, `protectedPlaces`, `src/core/files/fileReach.ts`).
 The card carries only the reference (`cardFileSchema`, `src/shared/cardFiles.ts`): the name, size, sha256 and where the copy is, and the home stamps `computer` with the computer the task runs on, never what the crewmate claimed.
-The bytes never ride the card: they move only when the captain clicks Save.
+The bytes never ride the card: they move only when the captain clicks Save on a computer or presses Open on the iPhone or iPad.
 
 Each file draws one row of host chrome between the body and the buttons (`CardFiles`, `src/renderer/src/cards/CardFiles.tsx`; the design skill's ResponseCard, "Files for the captain"): its name, its size and Save.
 Save is never a card action: it answers nothing, runs no effect, and the body's frame never sees it.

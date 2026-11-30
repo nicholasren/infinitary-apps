@@ -62,7 +62,9 @@ public struct PhoneCardFileStore: Sendable {
         let last = name.replacingOccurrences(of: "\\", with: "/").split(separator: "/", omittingEmptySubsequences: true).last
             .map(String.init) ?? ""
         let plain = String(last.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7f })
-        let trimmed = String(plain.drop { $0 == "." }).trimmingCharacters(in: .whitespacesAndNewlines)
+        // Spaces go before and after the dots, so " .." can never become "..".
+        let undotted = plain.trimmingCharacters(in: .whitespacesAndNewlines).drop { $0 == "." }
+        let trimmed = undotted.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "file" : trimmed
     }
 }
@@ -145,5 +147,75 @@ public enum PhoneCardFileFetch {
         #else
         nil
         #endif
+    }
+}
+
+/// The one open a card's rows run at a time, why each file last failed, and the copy the viewer shows (docs/ios.md,
+/// "Files on a card"). The copy goes when the viewer closes (`shown` set to nil) and, with the read, when the rows that
+/// own this go: a card revised, answered or removed takes its rows away without its viewer closing.
+@MainActor @Observable public final class PhoneCardFileOpening {
+    public private(set) var reading: (id: String, received: Int)?
+    public private(set) var failures: [String: String] = [:]
+    /// The viewer's binding: its close sets nil, which removes the copy it showed.
+    public var shown: URL? {
+        didSet {
+            guard let oldValue, oldValue != shown else { return }
+            store.remove(oldValue)
+            if leftovers.copy == oldValue { leftovers.copy = nil }
+        }
+    }
+    @ObservationIgnored private let store: PhoneCardFileStore
+    @ObservationIgnored private let leftovers: PhoneCardFileLeftovers
+
+    public init(store: PhoneCardFileStore = .shared) {
+        self.store = store
+        leftovers = PhoneCardFileLeftovers(store: store)
+    }
+
+    /// The running read, for a test to await.
+    var pending: Task<Void, Never>? { leftovers.fetch }
+
+    /// `read` asks the computer for the piece of `file` at an offset (`inf:cards:file`).
+    public func start(_ file: PhoneCardFile, read: @escaping @Sendable (Int) async throws -> PhoneJSON) {
+        let store = store
+        failures[file.id] = nil
+        reading = (file.id, 0)
+        leftovers.fetch = Task { [weak self] in
+            do {
+                let copy = try await PhoneCardFileFetch.fetch(file, into: store, read: read, progress: { [weak self] received in
+                    await self?.heard(file.id, received)
+                })
+                // Cancel may land after the last piece: the copy it no longer wants goes at once.
+                guard !Task.isCancelled, let self else { store.remove(copy); return }
+                reading = nil; leftovers.fetch = nil
+                leftovers.copy = copy
+                shown = copy
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                reading = nil; leftovers.fetch = nil
+                failures[file.id] = error.localizedDescription
+            }
+        }
+    }
+
+    public func cancel() {
+        leftovers.fetch?.cancel(); leftovers.fetch = nil
+        reading = nil
+    }
+
+    private func heard(_ id: String, _ received: Int) {
+        if reading?.id == id { reading = (id, received) }
+    }
+}
+
+/// What an open leaves behind, ended with its owner: the read stops and the copy goes.
+private final class PhoneCardFileLeftovers {
+    let store: PhoneCardFileStore
+    var fetch: Task<Void, Never>?
+    var copy: URL?
+    init(store: PhoneCardFileStore) { self.store = store }
+    deinit {
+        fetch?.cancel()
+        if let copy { store.remove(copy) }
     }
 }

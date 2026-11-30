@@ -185,7 +185,7 @@ With five or more files the rows fold so they never squeeze the body: the first 
 `Save all` saves every file into one new folder in Downloads named for the task; while it saves it reads `Saving` and is off; once saved the line reads `saved in Downloads in the folder <name>` in place of the count, the whole line on hover, and when a file could not be saved the line reads how many were saved and which file was not, and why, in `--fg-2`.
 After `Save all`, each saved row reads `saved in the folder <folder>` with `Open`, and the counting row offers `Open folder`.
 Rows that were not saved still offer `Save`.
-On the phone each file is the same row with `Open` in place of `Save`, folding the same way with no `Save all`: while it reads, the line reads `1.2 MB of 3.4 MB` with a progress bar under the row and `Cancel` in place of `Open`, and a failure reads its words in the row's line in `--fg-1`; the file then shows in the system viewer, with Share.
+On the phone each file is the same row with `Open` in place of `Save`, folding the same way with no `Save all`: while it reads, the line reads `1.2 MB of 3.4 MB` with a progress bar under the row and `Cancel` in place of `Open`, and a failure keeps the name and size and reads its words on a line under them in `--fg-1`; folded, a file still opening keeps its row; the file then shows in the system viewer, with Share.
 A past card does not draw the rows.
 
 **A live attachment.**

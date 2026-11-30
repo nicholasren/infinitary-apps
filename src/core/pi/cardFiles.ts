@@ -11,7 +11,7 @@ import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
  * crewmate runs on, so it outlives the temporary folder it came from. The
  * card carries only the reference this answers - name, size, sha256 and
  * where the copy is - never the bytes; they move only when the captain
- * clicks Save. A file may hold secrets: nothing here reads its content
+ * clicks Save on a computer or presses Open on a phone. A file may hold secrets: nothing here reads its content
  * into words, logs it or names more than its name, size and sha256.
  */
 

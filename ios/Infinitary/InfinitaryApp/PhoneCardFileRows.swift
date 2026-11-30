@@ -29,16 +29,17 @@ private struct PhoneCardFileList: View {
 
     var body: some View {
         let folds = files.count > Self.foldAt
-        let rows = folds && !open ? Array(files.prefix(Self.shownFolded)) : files
+        // A file still opening keeps its row, and so its Cancel, when the list folds over it.
+        let rows = folds && !open
+            ? files.enumerated().filter { $0.offset < Self.shownFolded || $0.element.id == opening.reading?.id }.map(\.element)
+            : files
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             ForEach(rows) { file in row(file) }
-            if folds { counting(hidden: files.count - Self.shownFolded) }
+            if folds { counting(hidden: files.filter { file in !rows.contains { $0.id == file.id } }) }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("card-files")
+        // Its close sets `shown` to nil, which removes the copy (`PhoneCardFileOpening`).
         .quickLookPreview($opening.shown)
-        .onChange(of: opening.shown) { closed, now in
-            if now == nil, let closed { PhoneCardFileStore.shared.remove(closed) }
-        }
     }
 
     private func row(_ file: PhoneCardFile) -> some View {
@@ -47,27 +48,23 @@ private struct PhoneCardFileList: View {
         return VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             HStack(spacing: PhoneTheme.space3) {
                 label
-                Group {
-                    if let failure {
-                        // The refusal's own words, whole: the phone has no hover to show a cut line.
-                        Text(failure).foregroundStyle(PhoneTheme.text).lineLimit(3)
-                    } else {
-                        let size = received.map {
-                            PhoneMessages.phoneCardFileProgress(
-                                received: PhoneFileSize.words($0), total: PhoneFileSize.words(file.bytes))
-                        } ?? PhoneFileSize.words(file.bytes)
-                        Text("\(Text(file.name).font(PhoneFont.mono).foregroundStyle(PhoneTheme.text)) · \(size)")
-                            .lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
-                .accessibilityIdentifier("card-file-line")
+                let size = received.map {
+                    PhoneMessages.phoneCardFileProgress(received: PhoneFileSize.words($0), total: PhoneFileSize.words(file.bytes))
+                } ?? PhoneFileSize.words(file.bytes)
+                Text("\(Text(file.name).font(PhoneFont.mono).foregroundStyle(PhoneTheme.text)) · \(size)")
+                    .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .accessibilityIdentifier("card-file-line")
                 Spacer(minLength: 0)
                 if received != nil {
                     Button(PhoneMessages.phoneCommonCancel()) { opening.cancel() }
                         .buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize().accessibilityIdentifier("card-file-cancel")
                 } else {
-                    Button(PhoneMessages.cardFileOpen()) { opening.start(file, card: cardID, session: session) }
+                    Button(PhoneMessages.cardFileOpen()) {
+                        opening.start(file) { [session, cardID] offset in
+                            try await session.read(.file, [.string(cardID), .string(file.id), .number(Double(offset))])
+                        }
+                    }
                         .buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize()
                         // One file reads at a time, and the viewer shows one file.
                         .disabled(opening.reading != nil || opening.shown != nil)
@@ -78,13 +75,18 @@ private struct PhoneCardFileList: View {
                 ProgressView(value: Double(received), total: Double(file.bytes))
                     .tint(PhoneTheme.accent).accessibilityIdentifier("card-file-progress")
             }
+            if let failure {
+                // The refusal's own words, whole: the phone has no hover to show a cut line.
+                Text(failure).font(PhoneFont.caption).foregroundStyle(PhoneTheme.text)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("card-file-failure")
+            }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("card-file-row")
     }
 
-    private func counting(hidden: Int) -> some View {
-        let counted = open ? files : Array(files.suffix(hidden))
-        let count = open ? PhoneMessages.cardFilesAll(count: files.count) : PhoneMessages.cardFilesMore(count: hidden)
+    private func counting(hidden: [PhoneCardFile]) -> some View {
+        let counted = open ? files : hidden
+        let count = open ? PhoneMessages.cardFilesAll(count: files.count) : PhoneMessages.cardFilesMore(count: hidden.count)
         let bytes = counted.reduce(0) { $0 + $1.bytes }
         return HStack(spacing: PhoneTheme.space3) {
             label
@@ -100,46 +102,5 @@ private struct PhoneCardFileList: View {
     private var label: some View {
         Text(PhoneMessages.cardFileLabel()).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking)
             .foregroundStyle(PhoneTheme.secondary).fixedSize()
-    }
-}
-
-/// The one read a card's rows run at a time, why each file last failed, and the copy the viewer shows.
-@MainActor @Observable private final class PhoneCardFileOpening {
-    var reading: (id: String, received: Int)?
-    var failures: [String: String] = [:]
-    var shown: URL?
-    @ObservationIgnored private var fetch: Task<Void, Never>?
-
-    func start(_ file: PhoneCardFile, card: String, session: ReadOnlySession) {
-        failures[file.id] = nil
-        reading = (file.id, 0)
-        fetch = Task { [weak self] in
-            do {
-                let copy = try await PhoneCardFileFetch.fetch(file, into: .shared, read: { [weak self] offset in
-                    // Rows that went with their card read no further.
-                    guard self != nil else { throw CancellationError() }
-                    return try await session.read(.file, [.string(card), .string(file.id), .number(Double(offset))])
-                }, progress: { [weak self] received in
-                    await self?.heard(file.id, received)
-                })
-                // Cancel may land after the last piece: the copy it no longer wants goes at once.
-                guard !Task.isCancelled, let self else { PhoneCardFileStore.shared.remove(copy); return }
-                reading = nil; fetch = nil
-                shown = copy
-            } catch {
-                guard !Task.isCancelled, let self else { return }
-                reading = nil; fetch = nil
-                failures[file.id] = error.localizedDescription
-            }
-        }
-    }
-
-    func cancel() {
-        fetch?.cancel(); fetch = nil
-        reading = nil
-    }
-
-    private func heard(_ id: String, _ received: Int) {
-        if reading?.id == id { reading = (id, received) }
     }
 }
