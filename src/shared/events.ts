@@ -60,10 +60,21 @@ const usageCountsSchema = z.object({
 export const USAGE_REQUEST_KINDS = ["turn", "summary", "warm"] as const;
 export type UsageRequestKind = (typeof USAGE_REQUEST_KINDS)[number];
 
+/** The token counts whose presence a request's provider reply settles. */
+export const USAGE_MEASURED_COUNTS = ["input", "output", "cacheRead", "cacheWrite"] as const;
+/**
+ * The counts the provider's reply itself reported for this request, where
+ * its counts were read; absent when nothing read them. The usage counts keep
+ * the figures Settings reads, so a count left out of this list is one the
+ * provider never measured, whatever zero the counts hold.
+ */
+const usageMeasuredSchema = z.array(z.enum(USAGE_MEASURED_COUNTS)).optional();
+
 const usageRequestSchema = z.union([
   z
     .object({
       kind: z.literal("turn"),
+      measured: usageMeasuredSchema,
       /** Milliseconds from the end of the conversation's previous request to this one's start. */
       pauseMs: z.number().optional(),
       /**
@@ -87,7 +98,7 @@ const usageRequestSchema = z.union([
     .refine((turn) => turn.assumedLifetime === undefined || turn.reread !== undefined, {
       message: "an assumed lifetime judges a re-read",
     }),
-  z.object({ kind: z.enum(["summary", "warm"]) }),
+  z.object({ kind: z.enum(["summary", "warm"]), measured: usageMeasuredSchema }),
 ]);
 export type UsageRequest = z.infer<typeof usageRequestSchema>;
 
@@ -105,7 +116,7 @@ export const usageSchema = usageCountsSchema.extend({
    * summary Pi made in two calls). The counts above are their sum; the
    * ledger records a row for each.
    */
-  requests: z.array(usageCountsSchema).optional(),
+  requests: z.array(usageCountsSchema.extend({ measured: usageMeasuredSchema })).optional(),
 });
 export type FmUsage = z.infer<typeof usageSchema>;
 export type FmModelUsage = NonNullable<FmUsage["models"]>[number];

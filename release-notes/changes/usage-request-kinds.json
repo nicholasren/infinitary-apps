@@ -1,19 +1,9 @@
 {
-  "entries": [
-    {
-      "id": "usage-unreported-cache-counts",
-      "kind": "fix",
-      "area": "settings",
-      "title": "Usage no longer shows a cache count your provider never reported as zero",
-      "body": "Some providers and local models leave out how many tokens they read from or wrote to their cache. Usage now counts those as Not available instead of zero, and a zero your provider did report stays a zero even when the model has no price.",
-      "noPicture": "Usage looks the same; only a cache count the provider left out now reads Not available, as other missing counts already do.",
-      "provenance": { "origin": "change" }
-    }
-  ],
+  "entries": [],
   "exclusions": [
     {
       "id": "usage-request-kinds",
-      "reason": "Internal measurement: the usage ledger records what each Pi request was, and only the development and alpha Observe tab shows it."
+      "reason": "Internal measurement: the usage ledger records what each Pi request was, and only the development and alpha Observe tab shows it; Settings and every other view are unchanged."
     }
   ]
 }

@@ -17934,9 +17934,12 @@ ${events}` : prompt;
     }).optional(),
     costSource: usageCostSourceSchema.optional()
   });
+  const USAGE_MEASURED_COUNTS = ["input", "output", "cacheRead", "cacheWrite"];
+  const usageMeasuredSchema = array(_enum(USAGE_MEASURED_COUNTS)).optional();
   const usageRequestSchema = union([
     object({
       kind: literal("turn"),
+      measured: usageMeasuredSchema,
       /** Milliseconds from the end of the conversation's previous request to this one's start. */
       pauseMs: number().optional(),
       /**
@@ -17957,7 +17960,7 @@ ${events}` : prompt;
     }).refine((turn) => turn.assumedLifetime === void 0 || turn.reread !== void 0, {
       message: "an assumed lifetime judges a re-read"
     }),
-    object({ kind: _enum(["summary", "warm"]) })
+    object({ kind: _enum(["summary", "warm"]), measured: usageMeasuredSchema })
   ]);
   const usageSchema = usageCountsSchema.extend({
     /** Set by the Pi session for each of its requests; Claude's usage leaves it out. */
@@ -17973,7 +17976,7 @@ ${events}` : prompt;
      * summary Pi made in two calls). The counts above are their sum; the
      * ledger records a row for each.
      */
-    requests: array(usageCountsSchema).optional()
+    requests: array(usageCountsSchema.extend({ measured: usageMeasuredSchema })).optional()
   });
   const cutOffSchema = object({
     class: _enum(CUT_OFF_CLASSES),

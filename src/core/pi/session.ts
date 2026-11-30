@@ -68,6 +68,7 @@ import { createEventBashTool, type EventBashInput } from "./bashTool";
 import { fencedPiReadTools } from "./fencedTools";
 import { LOCAL_CONTEXT_RESERVE, localInputFits } from "./ollamaStream";
 import {
+  measuredCounts,
   type ObservedRequest,
   type PiRequestClock,
   piSessionEvents,
@@ -78,6 +79,7 @@ import { observeRequests, retentionLifetimeMs, sentRetention } from "./requestOb
 import { piToolsOf } from "./toolSpec";
 import type { ModelRuntime } from "./types";
 import { answerUnansweredCalls } from "./unansweredCalls";
+import { rememberReportedCounts, reportedCountsOf } from "./usagePresence";
 
 /**
  * Pi's implementation of the one session contract (`src/core/session/`):
@@ -254,10 +256,11 @@ export function rewriteTimedOutTurn(event: unknown, cut: boolean, errorMessage: 
     message.stopReason === "error" ||
     message.stopReason === undefined;
   if (!stopped) return event;
-  return {
-    ...typed,
-    message: { ...message, stopReason: "error", errorMessage },
-  };
+  const rewritten = { ...message, stopReason: "error", errorMessage };
+  // The copy keeps what the provider reported, so a count it left out stays unmeasured.
+  const reported = reportedCountsOf(message);
+  if (reported) rememberReportedCounts(rewritten, reported);
+  return { ...typed, message: rewritten };
 }
 
 /** The requests each session's runtime sent (`observeRequests`), for marking them. */
@@ -1002,9 +1005,11 @@ export function holdingRecoverableAttempt(
  * it again. No failure, no closing text.
  */
 function preserveMeasuredUsage(deliver: (event: unknown) => void, event: unknown): void {
-  const usage = usageFromMessage((event as { message?: unknown }).message);
+  const message = (event as { message?: unknown }).message;
+  const usage = usageFromMessage(message);
   if (!usage) return;
-  deliver({ type: "turn_end", usageOnly: true, usage });
+  const measured = measuredCounts(message);
+  deliver({ type: "turn_end", usageOnly: true, usage, ...(measured ? { measured } : {}) });
 }
 
 /** A provider-error turn_end that is not an overflow Pi recovers by compacting. */

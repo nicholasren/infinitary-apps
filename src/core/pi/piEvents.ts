@@ -5,12 +5,13 @@ import {
   type FmUsage,
   PROGRESS_TOOL_NAMES,
   UNSTATED_TURN_ERROR,
+  USAGE_MEASURED_COUNTS,
   type UsageRequest,
 } from "@shared/events";
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { SessionEvent } from "../session/session";
 import { bedrockCode } from "./bedrock";
-import { reportedCountsOf, type UsageCount } from "./usagePresence";
+import { reportedCountsOf } from "./usagePresence";
 
 const [COMPACTION_TOOL, RETRY_TOOL] = PROGRESS_TOOL_NAMES;
 
@@ -247,16 +248,14 @@ export function usageFromMessage(message: unknown): FmUsage | undefined {
       return undefined;
   }
   const priced = total !== undefined;
-  // What the provider reported, where its counts were read, settles which
-  // counts are measured; otherwise a zero without a price is Pi's stand-in.
-  const present = reportedCountsOf(message)?.present;
-  const reported = (key: UsageCount, value: number | undefined) =>
-    value !== undefined && (present ? present.has(key) : value !== 0 || priced);
-  if (reported("reasoning", reasoning)) result.reasoning = reasoning;
-  if (reported("input", input)) result.input = input;
-  if (reported("output", output)) result.output = output;
-  if (reported("cacheRead", cacheRead)) result.cacheRead = cacheRead;
-  if (reported("cacheWrite", cacheWrite)) result.cacheWrite = cacheWrite;
+  // These are the figures Settings reads; what the provider itself measured
+  // is the request's own fact (`measuredCounts`).
+  const reported = (value: number | undefined) => value !== undefined && (value !== 0 || priced);
+  if (reported(reasoning)) result.reasoning = reasoning;
+  if (reported(input)) result.input = input;
+  if (reported(output)) result.output = output;
+  if (reported(cacheRead)) result.cacheRead = cacheRead;
+  if (reported(cacheWrite)) result.cacheWrite = cacheWrite;
   const provider = (message as { provider?: unknown }).provider;
   const custom = typeof provider === "string" && /^fm-custom-[a-f0-9]{16}$/.test(provider);
   // A custom connection's unknown price is NaN, never zero (`restoreUnknownUsage`),
@@ -278,6 +277,37 @@ export function usageFromMessage(message: unknown): FmUsage | undefined {
   // A custom reply with no volunteered counts still represents a request.
   // Keep the empty usage object so every ledger consumer records its unknowns.
   return Object.keys(result).length > 0 || custom ? result : undefined;
+}
+
+type MeasuredCount = (typeof USAGE_MEASURED_COUNTS)[number];
+
+/**
+ * The counts the provider's reply reported for this message's request, where
+ * its raw counts were read (`reportedCountsOf`); undefined when nothing read
+ * them. The ledger keeps them beside the figures Settings reads.
+ */
+export function measuredCounts(message: unknown): MeasuredCount[] | undefined {
+  const present = reportedCountsOf(message)?.present;
+  return present ? USAGE_MEASURED_COUNTS.filter((key) => present.has(key)) : undefined;
+}
+
+/** The counts a request's verdict may use: those its provider measured, else the ledger's. */
+function measuredUsage(message: unknown, usage: FmUsage): FmUsage {
+  const measured = measuredCounts(message);
+  if (!measured) return usage;
+  const raw = (message as { usage?: Record<string, unknown> }).usage ?? {};
+  const counts: FmUsage = {};
+  for (const key of measured) {
+    const value = raw[key];
+    if (typeof value === "number" && Number.isFinite(value)) counts[key] = value;
+  }
+  return counts;
+}
+
+/** A request's usage with the counts its provider measured named. */
+function withMeasured<T extends object>(value: T, message: unknown): T {
+  const measured = measuredCounts(message);
+  return measured ? { ...value, measured } : value;
 }
 
 /**
@@ -385,18 +415,21 @@ function turnRequest(
   previousEnd: number | undefined,
   lifetimeMs: number | "off" | undefined,
 ): UsageRequest {
+  const turn = withMeasured({ kind: "turn" as const }, message);
   const start = (message as { timestamp?: unknown } | null)?.timestamp;
-  if (typeof start !== "number" || previousEnd === undefined || start < previousEnd)
-    return { kind: "turn" };
+  if (typeof start !== "number" || previousEnd === undefined || start < previousEnd) return turn;
   const pauseMs = start - previousEnd;
-  if (lifetimeMs === "off") return { kind: "turn", pauseMs };
+  if (lifetimeMs === "off") return { ...turn, pauseMs };
   const assumed = lifetimeMs === undefined ? { assumedLifetime: true as const } : {};
   // A pause the cache outlives is no re-read, whatever the counts.
   if (pauseMs <= (lifetimeMs ?? UNLISTED_CACHE_LIFETIME_MS))
-    return { kind: "turn", pauseMs, reread: false, ...assumed };
-  const underHalf = readUnderHalf(usage, reportedCountsOf(message)?.promptTotal);
-  if (underHalf === undefined) return { kind: "turn", pauseMs };
-  return { kind: "turn", pauseMs, reread: underHalf, ...assumed };
+    return { ...turn, pauseMs, reread: false, ...assumed };
+  const underHalf = readUnderHalf(
+    measuredUsage(message, usage),
+    reportedCountsOf(message)?.promptTotal,
+  );
+  if (underHalf === undefined) return { ...turn, pauseMs };
+  return { ...turn, pauseMs, reread: underHalf, ...assumed };
 }
 
 /** Counts summed over requests: a count any request reported, and a price any request carried. */
@@ -426,6 +459,11 @@ export function piSessionEvents(
   let endBeforeCurrent: number | undefined;
   // The first request the running summary made, by its place among the session's requests.
   let summaryFrom: number | undefined;
+  // A request's end never moves the clock back: an older summary call that
+  // ended before a newer warm is not the conversation's newest request.
+  const advance = (end: number) => {
+    lastEnd = lastEnd === undefined ? end : Math.max(lastEnd, end);
+  };
   const marked = (event: unknown, events: SessionEvent[]): SessionEvent[] => {
     if (!clock) return events;
     const type = (event as { type?: unknown } | null)?.type;
@@ -449,42 +487,55 @@ export function piSessionEvents(
       // request, even when a later call of the same summary failed.
       const end = summaryCalls?.filter((call) => !failedRequest(call.message)).at(-1)?.endedAt;
       const compact = event as { aborted?: unknown; errorMessage?: unknown; result?: unknown };
-      if (end !== undefined) lastEnd = end;
-      else if (compact.result && !compact.aborted && !compact.errorMessage) lastEnd = clock.now();
+      if (end !== undefined) advance(end);
+      else if (compact.result && !compact.aborted && !compact.errorMessage) advance(clock.now());
     }
     // A summary or a cache warm the session saved is the conversation's newest request.
     if (type === "entry_appended") {
       const end = requestEnd((event as { entry?: unknown }).entry);
-      if (end !== undefined) lastEnd = end;
+      if (end !== undefined) advance(end);
     }
     return events.map((seat) => {
-      if (seat.type === "turn_end" && seat.usage) {
-        // A retried attempt's usage arrives without its message: a turn with no pause known.
-        const usageOnly = (event as { usageOnly?: unknown }).usageOnly === true;
-        if (usageOnly)
-          return { ...seat, usage: { ...seat.usage, request: { kind: "turn", dropped: true } } };
-        const message = (event as { message?: unknown }).message;
-        const start = (message as { timestamp?: unknown } | null)?.timestamp;
-        const sent = clock
-          .requests?.()
-          .findLast(
-            (request) =>
-              (request.message as { timestamp?: unknown } | undefined)?.timestamp === start,
-          );
-        const request = turnRequest(
-          message,
-          seat.usage,
-          endBeforeCurrent,
-          sent ? sent.lifetimeMs : clock.cacheLifetimeMs(),
-        );
+      if (seat.type !== "turn_end") return markedSummary(seat);
+      // A retried attempt's usage arrives without its message: a turn with no pause known.
+      if ((event as { usageOnly?: unknown }).usageOnly === true) {
+        if (!seat.usage) return seat;
+        const measured = (event as { measured?: MeasuredCount[] }).measured;
+        const request = {
+          kind: "turn" as const,
+          dropped: true as const,
+          ...(measured ? { measured } : {}),
+        };
         return { ...seat, usage: { ...seat.usage, request } };
       }
-      if (type === "compaction_end" && seat.type === "tool_end") {
-        const usage = summaryUsage(seat.usage, summaryCalls);
-        return usage ? { ...seat, usage: { ...usage, request: { kind: "summary" } } } : seat;
-      }
-      return seat;
+      const message = (event as { message?: unknown }).message;
+      const start = (message as { timestamp?: unknown } | null)?.timestamp;
+      const sent = clock
+        .requests?.()
+        .findLast(
+          (request) =>
+            (request.message as { timestamp?: unknown } | undefined)?.timestamp === start,
+        );
+      // Every request that went through is one record, even when its reply
+      // carried no counts at all (a provider that sent no usage chunk).
+      const usage = seat.usage ?? (sent && !failedRequest(message) ? {} : undefined);
+      if (!usage) return seat;
+      const request = turnRequest(
+        message,
+        usage,
+        endBeforeCurrent,
+        sent ? sent.lifetimeMs : clock.cacheLifetimeMs(),
+      );
+      return { ...seat, usage: { ...usage, request } };
     });
+    function markedSummary(seat: SessionEvent): SessionEvent {
+      if (type !== "compaction_end" || seat.type !== "tool_end") return seat;
+      const usage = summaryUsage(seat.usage, summaryCalls);
+      if (!usage) return seat;
+      const { measured, ...counts } = usage as FmUsage & { measured?: MeasuredCount[] };
+      const request = { kind: "summary" as const, ...(measured ? { measured } : {}) };
+      return { ...seat, usage: { ...counts, request } };
+    }
   };
   /**
    * The calls the running summary made, by request identity: a cache warm Pi
@@ -509,15 +560,13 @@ export function piSessionEvents(
   ): FmUsage | undefined {
     if (!calls?.length) return combined;
     const each = calls.flatMap((request) => {
-      const usage = usageFromMessage(request.message);
+      const failed = failedRequest(request.message);
+      // A call that went through is a record even when its reply carried no counts.
+      const usage = usageFromMessage(request.message) ?? (failed ? undefined : {});
       // A failed call that measured nothing sent nothing the provider counted.
       const empty =
-        failedRequest(request.message) &&
-        !usage?.input &&
-        !usage?.output &&
-        !usage?.cacheRead &&
-        !usage?.cacheWrite;
-      return usage && !empty ? [usage] : [];
+        failed && !usage?.input && !usage?.output && !usage?.cacheRead && !usage?.cacheWrite;
+      return usage && !empty ? [withMeasured(usage, request.message)] : [];
     });
     if (each.length <= 1) return each[0] ?? combined;
     return { ...summedUsage(each), requests: each };

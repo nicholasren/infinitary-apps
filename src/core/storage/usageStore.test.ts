@@ -1131,17 +1131,38 @@ describe("UsageStore, what each request was", () => {
         output: 3_800,
         cacheRead: 0,
         cacheWrite: 0,
-        requests: [history, prefix],
+        // The prefix call's provider left its cache counts out.
+        requests: [
+          { ...history, measured: ["input", "output", "cacheRead", "cacheWrite"] },
+          { ...prefix, measured: ["input", "output"] },
+        ],
         request: { kind: "summary" },
       },
     });
     expect(
-      db.prepare("SELECT input, output, request_kind AS kind FROM usage_events ORDER BY id").all(),
+      db
+        .prepare(
+          "SELECT input, output, request_kind AS kind, measured_counts AS measured FROM usage_events ORDER BY id",
+        )
+        .all(),
     ).toEqual([
-      { input: 90_000, output: 3_000, kind: "summary" },
-      { input: 12_000, output: 800, kind: "summary" },
+      {
+        input: 90_000,
+        output: 3_000,
+        kind: "summary",
+        measured: "input,output,cacheRead,cacheWrite",
+      },
+      { input: 12_000, output: 800, kind: "summary", measured: "input,output" },
     ]);
     const kinds = store.requestsOf("long-task", store.byTask("long-task")[0]?.records)?.kinds;
-    expect(kinds).toMatchObject([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
+    expect(kinds).toMatchObject([
+      {
+        kind: "summary",
+        records: 2,
+        input: 102_000,
+        output: 3_800,
+        reported: { input: 2, output: 2, cacheRead: 1, cacheWrite: 1 },
+      },
+    ]);
   });
 });

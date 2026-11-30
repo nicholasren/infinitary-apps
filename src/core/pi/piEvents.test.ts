@@ -2,6 +2,7 @@ import { PROGRESS_TOOL_NAMES, UNSTATED_TURN_ERROR } from "@shared/events";
 import { describe, expect, it } from "vitest";
 import {
   fmEventsFromPiEvent,
+  type ObservedRequest,
   piSessionEvents,
   seatEventsFromPiEvent,
   usageFromMessage,
@@ -433,7 +434,11 @@ describe("what each Pi request was", () => {
 
   /** A conversation on a model that lists a five-minute cache lifetime, unless told otherwise. */
   function conversation(
-    options: { lifetimeMs?: number | "off" | "unlisted"; saved?: unknown[] } = {},
+    options: {
+      lifetimeMs?: number | "off" | "unlisted";
+      saved?: unknown[];
+      requests?: ObservedRequest[];
+    } = {},
   ) {
     const lifetimeMs = options.lifetimeMs ?? 5 * MINUTE;
     let now = START;
@@ -442,6 +447,7 @@ describe("what each Pi request was", () => {
       cacheLifetimeMs: () => (lifetimeMs === "unlisted" ? undefined : lifetimeMs),
       entries: () => saved,
       now: () => now,
+      ...(options.requests ? { requests: () => options.requests ?? [] } : {}),
     });
     /** One model request that starts `at` and answers in two seconds; its turn's usage. */
     const request = (at: number, usage: object, stopReason = "stop") => {
@@ -672,6 +678,71 @@ describe("what each Pi request was", () => {
     });
   });
 
+  it("records a request that went through with no usage at all as one turn, and no refused one", () => {
+    const calls: ObservedRequest[] = [];
+    const { translate } = conversation({ requests: calls });
+    const silent = { role: "assistant", timestamp: START, durationMs: 2_000, stopReason: "stop" };
+    calls.push({ seq: 0, lifetimeMs: 5 * MINUTE, endedAt: START + 2_000, message: silent });
+    translate({ type: "message_start", message: silent });
+    translate({ type: "message_end", message: silent });
+    const ended = translate({ type: "turn_end", message: silent, toolResults: [] });
+    expect(ended.find((event) => event.type === "turn_end")?.usage).toEqual({
+      request: { kind: "turn" },
+    });
+    // A request refused before the provider counted anything stays unrecorded.
+    const refused = {
+      role: "assistant",
+      timestamp: START + MINUTE,
+      stopReason: "error",
+      errorMessage: "The provider refused the request.",
+    };
+    calls.push({ seq: 1, lifetimeMs: 5 * MINUTE, endedAt: START + MINUTE, message: refused });
+    const failed = translate({ type: "turn_end", message: refused, toolResults: [] });
+    expect(failed.find((event) => event.type === "turn_end")?.usage).toBeUndefined();
+  });
+
+  it("keeps a newer cache warm's end when the summary's older call is the one that went through", () => {
+    const calls: ObservedRequest[] = [];
+    const { translate, request, at } = conversation({ requests: calls });
+    request(START, warm);
+    translate({ type: "compaction_start", reason: "threshold" });
+    // The history call ends at 10 minutes, a cache warm is saved at 20, and the prefix call fails.
+    calls.push({
+      seq: 0,
+      lifetimeMs: "off",
+      summary: true,
+      endedAt: START + 10 * MINUTE,
+      message: {
+        role: "assistant",
+        stopReason: "stop",
+        usage: pi({ input: 90_000, output: 3_000 }),
+      },
+    });
+    translate({
+      type: "entry_appended",
+      entry: entry(START + 20 * MINUTE, { type: "usage", kind: "cache_warm", usage: {} }),
+    });
+    calls.push({
+      seq: 1,
+      lifetimeMs: "off",
+      summary: true,
+      endedAt: START + 21 * MINUTE,
+      message: { role: "assistant", stopReason: "error", usage: pi({ input: 0, output: 0 }) },
+    });
+    at(START + 21 * MINUTE);
+    translate({
+      type: "compaction_end",
+      reason: "threshold",
+      aborted: false,
+      errorMessage: "The summary could not be made.",
+    });
+    expect(request(START + 22 * MINUTE, cold)).toEqual({
+      kind: "turn",
+      pauseMs: 2 * MINUTE,
+      reread: false,
+    });
+  });
+
   it("measures a retried request from the last one that went through, not the failed attempt", () => {
     const { request } = conversation();
     request(START, warm);
@@ -693,6 +764,18 @@ describe("what each Pi request was", () => {
     expect(ended.find((event) => event.type === "turn_end")?.usage?.request).toEqual({
       kind: "turn",
       dropped: true,
+    });
+    // The holder names the counts the dropped attempt's provider measured.
+    const measured = translate({
+      type: "turn_end",
+      usageOnly: true,
+      usage: { input: 150_000, output: 0, cacheRead: 0, provider: "openai-codex" },
+      measured: ["input", "output"],
+    });
+    expect(measured.find((event) => event.type === "turn_end")?.usage?.request).toEqual({
+      kind: "turn",
+      dropped: true,
+      measured: ["input", "output"],
     });
   });
 

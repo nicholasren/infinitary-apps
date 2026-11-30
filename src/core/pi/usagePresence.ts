@@ -23,7 +23,12 @@ export type ReportedCounts = {
 };
 
 type Raw = Record<string, unknown>;
-type Read = Partial<Record<UsageCount | "promptTotal", unknown>>;
+/**
+ * One raw event's counts. Pi replaces a request's usage with each snapshot a
+ * protocol sends, except Anthropic's `message_delta`, which updates only the
+ * counts it names (`merge`).
+ */
+type Read = Partial<Record<UsageCount | "promptTotal", unknown>> & { merge?: true };
 
 function record(value: unknown): Raw | undefined {
   return value && typeof value === "object" ? (value as Raw) : undefined;
@@ -56,7 +61,12 @@ const READERS: Record<string, (raw: Raw) => Read | undefined> = {
     };
   },
   "openai-responses": (raw) => {
-    const usage = record(record(raw.response)?.usage);
+    // Pi reads usage only from the terminal events; Codex's `response.done` is one of them.
+    const terminal =
+      raw.type === "response.completed" ||
+      raw.type === "response.incomplete" ||
+      raw.type === "response.done";
+    const usage = terminal ? record(record(raw.response)?.usage) : undefined;
     if (!usage) return undefined;
     const details = record(usage.input_tokens_details);
     return {
@@ -82,6 +92,9 @@ const READERS: Record<string, (raw: Raw) => Read | undefined> = {
       output: usage.output_tokens,
       cacheRead: usage.cache_read_input_tokens,
       cacheWrite: usage.cache_creation_input_tokens,
+      ...(raw.type === "message_delta"
+        ? { reasoning: record(usage.output_tokens_details)?.thinking_tokens, merge: true as const }
+        : {}),
     };
   },
   "bedrock-converse-stream": (raw) => {
@@ -118,7 +131,8 @@ const READERS: Record<string, (raw: Raw) => Read | undefined> = {
     return {
       input: usage.promptTokenCount,
       promptTotal: usage.promptTokenCount,
-      output: usage.candidatesTokenCount,
+      // Pi's output is the answer and the thinking together; either one measures it.
+      output: usage.candidatesTokenCount ?? usage.thoughtsTokenCount,
       cacheRead: usage.cachedContentTokenCount,
       reasoning: usage.thoughtsTokenCount,
       totalTokens: usage.totalTokenCount,
@@ -156,6 +170,10 @@ export function readReportedCounts(api: string, event: unknown, counts: Reported
   const raw = record(event);
   const read = raw ? READERS[api]?.(raw) : undefined;
   if (!read) return;
+  if (!read.merge) {
+    counts.present.clear();
+    delete counts.promptTotal;
+  }
   for (const key of [
     "input",
     "output",

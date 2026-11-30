@@ -260,8 +260,8 @@ export class UsageStore {
       `INSERT INTO usage_events (task_id, account_id, provider, model, model_source,
          input, output, cache_read, cache_write, cost, cost_source,
          cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
-         request_kind, pause_ms, reread, assumed_lifetime, woken_by, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         request_kind, pause_ms, reread, assumed_lifetime, woken_by, measured_counts, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const request = input.usage.request;
     const turn = request?.kind === "turn" ? request : undefined;
@@ -269,6 +269,7 @@ export class UsageStore {
       model: { provider: string | null; id: string } | undefined,
       source: ModelSource | null,
       counts: Omit<FmModelUsage, "model">,
+      measured?: readonly string[],
     ) => {
       written.push({
         taskId: input.taskId,
@@ -305,6 +306,7 @@ export class UsageStore {
         turn?.reread === undefined ? null : turn.reread ? 1 : 0,
         turn?.assumedLifetime ? 1 : null,
         input.wokenBy ?? null,
+        measured ? measured.join(",") : null,
         input.at,
       );
     };
@@ -312,12 +314,13 @@ export class UsageStore {
     const requests = input.usage.requests ?? [];
     if (served.length === 0 && requests.length > 0) {
       this.db.transaction(() => {
-        for (const counts of requests) row(input.model, "requested", counts);
+        for (const { measured, ...counts } of requests)
+          row(input.model, "requested", counts, measured);
       })();
       return written;
     }
     if (served.length === 0) {
-      row(input.model, "requested", input.usage);
+      row(input.model, "requested", input.usage, request?.measured);
       return written;
     }
     this.db.transaction(() => {
@@ -749,12 +752,22 @@ export class UsageStore {
   };
 
   private readRequests(taskId: string): ObserveRequests | undefined {
+    // A count the provider's reply measured, where the record names them
+    // (`measured_counts`), else one the record holds: the Settings figure can be
+    // zero for a count the provider never reported, which is no measurement.
+    const measured = (column: string, key: string) =>
+      // i18n-exempt: SQL, never shown to a person
+      `(CASE WHEN measured_counts IS NULL THEN ${column} IS NOT NULL
+         ELSE instr(',' || measured_counts || ',', ',${key},') > 0 END)`;
+    const count = (column: string, key: string, name: string) =>
+      // i18n-exempt: SQL, never shown to a person
+      `SUM(${measured(column, key)}) AS reported${name},
+       COALESCE(SUM(CASE WHEN ${measured(column, key)} THEN COALESCE(${column}, 0) END), 0) AS ${key}`;
     // i18n-exempt: SQL, never shown to a person
     const amount = `COUNT(*) AS records,
-       COUNT(input) AS reportedInput, COUNT(output) AS reportedOutput,
-       COUNT(cache_read) AS reportedCacheRead, COUNT(cache_write) AS reportedCacheWrite,
-       COALESCE(SUM(input), 0) AS input, COALESCE(SUM(output), 0) AS output,
-       COALESCE(SUM(cache_read), 0) AS cacheRead, COALESCE(SUM(cache_write), 0) AS cacheWrite,
+       ${count("input", "input", "Input")}, ${count("output", "output", "Output")},
+       ${count("cache_read", "cacheRead", "CacheRead")},
+       ${count("cache_write", "cacheWrite", "CacheWrite")},
        SUM(CASE WHEN ${PRICED_RECORD} THEN cost END) AS cost,
        SUM(CASE WHEN ${PRICED_RECORD} THEN 1 ELSE 0 END) AS priced`;
     type Amount = {

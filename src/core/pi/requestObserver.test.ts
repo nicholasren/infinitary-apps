@@ -13,6 +13,7 @@ import { customApiStream } from "./customApiStream";
 import type { CustomApiTransport } from "./customApiTransport";
 import { piSessionEvents } from "./piEvents";
 import { observeRequests } from "./requestObserver";
+import { holdingRecoverableAttempt, rewriteTimedOutTurn } from "./session";
 import type { ModelRuntime } from "./types";
 
 /**
@@ -38,11 +39,16 @@ describe("the requests a session's runtime sent", () => {
   };
   const context: Context = { messages: [{ role: "user", content: "go on", timestamp: 0 }] };
 
-  /** A local stand-in for an OpenAI-compatible server: one streamed reply with these usage fields. */
-  function server(usage: object): ModelRuntime {
+  /**
+   * A local stand-in for an OpenAI-compatible server: one streamed reply whose
+   * final chunk carries these usage fields (none when undefined), after any
+   * earlier usage snapshots.
+   */
+  function server(usage: object | undefined, snapshots: object[] = []): ModelRuntime {
     const body = [
       { choices: [{ index: 0, delta: { role: "assistant", content: "Done." } }] },
-      { choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage },
+      ...snapshots.map((snapshot) => ({ choices: [], usage: snapshot })),
+      { choices: [{ index: 0, delta: {}, finish_reason: "stop" }], ...(usage ? { usage } : {}) },
     ]
       .map((chunk) => `data: ${JSON.stringify({ id: "r", model: model.id, ...chunk })}\n\n`)
       .join("");
@@ -72,16 +78,23 @@ describe("the requests a session's runtime sent", () => {
     return (await turnAfterTwelveMinutes(runtime, env, served)).request;
   }
 
-  /** As `afterTwelveMinutes`, with the turn's usage and the ledger row it leaves. */
+  /**
+   * As `afterTwelveMinutes`, with the ledger row it leaves (the figures
+   * Settings reads and the counts the provider measured) and Observe's
+   * account of the record.
+   */
   async function turnAfterTwelveMinutes(
     runtime: ModelRuntime,
     env?: Record<string, string>,
     served: Model<"openai-completions"> = model,
+    cut?: string,
   ) {
     const observed = observeRequests(runtime);
     const message = await observed.runtime
       .streamSimple(served, context, env ? { env } : {})
       .result();
+    // A cut mid-reply ends it aborted; the session rewrites that turn's end as the cut's error.
+    if (cut) message.stopReason = "aborted";
     const translate = piSessionEvents("task", () => served.provider, {
       cacheLifetimeMs: () => 5 * MINUTE,
       entries: () => [],
@@ -100,22 +113,31 @@ describe("the requests a session's runtime sent", () => {
     translate({ type: "turn_end", message: earlier, toolResults: [] });
     translate({ type: "message_start", message });
     translate({ type: "message_end", message });
-    const ended = translate({ type: "turn_end", message, toolResults: [] });
+    const end = { type: "turn_end", message, toolResults: [] };
+    const ended = translate(cut ? rewriteTimedOutTurn(end, true, cut) : end);
     const usage = ended.find((event) => event.type === "turn_end")?.usage;
     const db = openInMemoryDatabase();
     const store = new UsageStore(db);
     if (usage) store.record({ taskId: "long-task", model: served, at: Date.now(), usage });
     const row = db
-      .prepare("SELECT input, cache_read AS cacheRead, cost FROM usage_events")
-      .get() as { input: number | null; cacheRead: number | null; cost: number | null };
-    return { request: usage?.request, row };
+      .prepare(
+        "SELECT input, cache_read AS cacheRead, cost, measured_counts AS measured FROM usage_events",
+      )
+      .get() as {
+      input: number | null;
+      cacheRead: number | null;
+      cost: number | null;
+      measured: string | null;
+    };
+    const observe = store.requestsOf("long-task", 1)?.kinds[0];
+    return { request: usage?.request, row, observe };
   }
 
   it("leaves a re-read open when the provider omitted its cache count, and calls it one when it reported zero", async () => {
     // Pi writes zero for both; only the raw reply says which one the provider measured.
     expect(
       await afterTwelveMinutes(server({ prompt_tokens: 150_000, completion_tokens: 600 })),
-    ).toEqual({ kind: "turn", pauseMs: 12 * MINUTE });
+    ).toEqual({ kind: "turn", measured: ["input", "output"], pauseMs: 12 * MINUTE });
     expect(
       await afterTwelveMinutes(
         server({
@@ -124,7 +146,12 @@ describe("the requests a session's runtime sent", () => {
           prompt_tokens_details: { cached_tokens: 0 },
         }),
       ),
-    ).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: true });
+    ).toEqual({
+      kind: "turn",
+      measured: ["input", "output", "cacheRead"],
+      pauseMs: 12 * MINUTE,
+      reread: true,
+    });
   });
 
   it("measures the pause against the tier the request sent when PI_CACHE_RETENTION asks for the long one", async () => {
@@ -134,18 +161,20 @@ describe("the requests a session's runtime sent", () => {
       prompt_tokens_details: { cached_tokens: 0 },
     });
     // The model lists a one-hour long tier, so a 12-minute pause leaves the cache standing.
-    expect(await afterTwelveMinutes(measuredMiss, { PI_CACHE_RETENTION: "long" })).toEqual({
+    expect(await afterTwelveMinutes(measuredMiss, { PI_CACHE_RETENTION: "long" })).toMatchObject({
       kind: "turn",
       pauseMs: 12 * MINUTE,
       reread: false,
     });
   });
 
-  it("records an omitted cache count as unreported and a reported zero as measured", async () => {
+  it("keeps the figures Settings reads and records which counts the provider measured", async () => {
+    // A priced model: Settings has always read Pi's zero for both replies.
     const omitted = await turnAfterTwelveMinutes(
       server({ prompt_tokens: 150_000, completion_tokens: 600 }),
     );
-    expect(omitted.row).toMatchObject({ input: 150_000, cacheRead: null });
+    expect(omitted.row).toMatchObject({ input: 150_000, cacheRead: 0, measured: "input,output" });
+    expect(omitted.observe).toMatchObject({ cacheRead: 0, reported: { input: 1, cacheRead: 0 } });
     const zero = await turnAfterTwelveMinutes(
       server({
         prompt_tokens: 150_000,
@@ -153,7 +182,68 @@ describe("the requests a session's runtime sent", () => {
         prompt_tokens_details: { cached_tokens: 0 },
       }),
     );
-    expect(zero.row).toMatchObject({ input: 150_000, cacheRead: 0 });
+    expect(zero.row).toMatchObject({
+      input: 150_000,
+      cacheRead: 0,
+      measured: "input,output,cacheRead",
+    });
+    expect(zero.observe).toMatchObject({ cacheRead: 0, reported: { input: 1, cacheRead: 1 } });
+  });
+
+  it("records a reply that carried no counts as one turn, none of its counts measured", async () => {
+    const silent = await turnAfterTwelveMinutes(server(undefined));
+    expect(silent.request).toEqual({ kind: "turn", measured: [], pauseMs: 12 * MINUTE });
+    expect(silent.row).toMatchObject({ measured: "" });
+    expect(silent.observe).toMatchObject({
+      records: 1,
+      reported: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    });
+  });
+
+  it("reads only the usage snapshot Pi kept, never a cache count an earlier one named", async () => {
+    // Pi replaces the usage with each snapshot; the last one left the cache count out.
+    const replaced = await turnAfterTwelveMinutes(
+      server({ prompt_tokens: 150_000, completion_tokens: 600 }, [
+        {
+          prompt_tokens: 150_000,
+          completion_tokens: 0,
+          prompt_tokens_details: { cached_tokens: 140_000 },
+        },
+      ]),
+    );
+    expect(replaced.request).toEqual({
+      kind: "turn",
+      measured: ["input", "output"],
+      pauseMs: 12 * MINUTE,
+    });
+  });
+
+  it("keeps what the provider measured when a cut rewrites the partial reply's end", async () => {
+    const partial = await turnAfterTwelveMinutes(
+      server({ prompt_tokens: 150_000, completion_tokens: 600 }),
+      undefined,
+      model,
+      "The turn ran past its time limit.",
+    );
+    expect(partial.request).toEqual({
+      kind: "turn",
+      measured: ["input", "output"],
+      pauseMs: 12 * MINUTE,
+    });
+  });
+
+  it("names what a dropped attempt's provider measured when Pi retries it", async () => {
+    const observed = observeRequests(server({ prompt_tokens: 150_000, completion_tokens: 0 }));
+    const attempt = await observed.runtime.streamSimple(model, context, {}).result();
+    // The same reply, failed by the provider after its counts arrived.
+    attempt.stopReason = "error";
+    attempt.errorMessage = "The provider is overloaded.";
+    const delivered: Array<{ usageOnly?: boolean; measured?: unknown }> = [];
+    const hold = holdingRecoverableAttempt((event) => delivered.push(event as never));
+    hold({ type: "turn_end", message: attempt, toolResults: [] });
+    hold({ type: "auto_retry_start", attempt: 1 });
+    hold({ type: "auto_retry_end", attempt: 1, success: true });
+    expect(delivered.find((event) => event.usageOnly)?.measured).toEqual(["input", "output"]);
   });
 
   it("judges the read against the prompt total the protocol reports, cache writes inside it", async () => {
@@ -166,9 +256,9 @@ describe("the requests a session's runtime sent", () => {
         }),
       );
     // OpenAI's prompt_tokens holds the reads and any writes, so no write count is needed.
-    expect(await cached(100_000)).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: false });
-    expect(await cached(75_000)).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: false });
-    expect(await cached(74_999)).toEqual({ kind: "turn", pauseMs: 12 * MINUTE, reread: true });
+    expect(await cached(100_000)).toMatchObject({ pauseMs: 12 * MINUTE, reread: false });
+    expect(await cached(75_000)).toMatchObject({ pauseMs: 12 * MINUTE, reread: false });
+    expect(await cached(74_999)).toMatchObject({ pauseMs: 12 * MINUTE, reread: true });
   });
 
   it("counts only the cache field the protocol's adapter reads", async () => {
@@ -176,8 +266,12 @@ describe("the requests a session's runtime sent", () => {
     const other = await turnAfterTwelveMinutes(
       server({ prompt_tokens: 150_000, completion_tokens: 600, num_cached_tokens: 0 }),
     );
-    expect(other.request).toEqual({ kind: "turn", pauseMs: 12 * MINUTE });
-    expect(other.row).toMatchObject({ cacheRead: null });
+    expect(other.request).toEqual({
+      kind: "turn",
+      measured: ["input", "output"],
+      pauseMs: 12 * MINUTE,
+    });
+    expect(other.observe).toMatchObject({ reported: { cacheRead: 0 } });
   });
 
   it("keeps a custom connection's reported zero cache read with no listed price, as a possible re-read", async () => {
@@ -229,11 +323,19 @@ describe("the requests a session's runtime sent", () => {
     const turn = await turnAfterTwelveMinutes(runtime, undefined, custom);
     expect(turn.request).toEqual({
       kind: "turn",
+      measured: ["input", "output", "cacheRead"],
       pauseMs: 12 * MINUTE,
       reread: true,
       assumedLifetime: true,
     });
-    expect(turn.row).toEqual({ input: 150_000, cacheRead: 0, cost: null });
+    // Settings keeps leaving an unpriced zero out; Observe counts it as measured.
+    expect(turn.row).toEqual({
+      input: 150_000,
+      cacheRead: null,
+      cost: null,
+      measured: "input,output,cacheRead",
+    });
+    expect(turn.observe).toMatchObject({ cacheRead: 0, reported: { cacheRead: 1 } });
   });
 
   describe("a summary Pi made in two calls", () => {
@@ -365,6 +467,15 @@ describe("the requests a session's runtime sent", () => {
       const pauseMs = (request as { pauseMs?: number } | undefined)?.pauseMs;
       expect(pauseMs).toBeGreaterThanOrEqual(0);
       expect(pauseMs).toBeLessThan(MINUTE);
+    });
+
+    it("records a summary call that went through with no counts as one row, not the combined total", async () => {
+      const silent = {
+        ...reply(usage(0, 0), "stop"),
+        usage: undefined,
+      } as unknown as AssistantMessage;
+      const { rows } = await summarize([{ reply: silent }], false);
+      expect(rows).toEqual([{ input: null, output: null, kind: "summary" }]);
     });
 
     it("leaves out a cache warm that finished between the summary's calls", async () => {

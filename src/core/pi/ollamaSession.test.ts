@@ -185,11 +185,13 @@ describe("Ollama through real Pi sessions", () => {
     });
     await session.prompt("Newest captain ask: what is 2 + 2?");
     expect(completions).toHaveLength(1);
-    // Native chat reports no cache counter, so the summary's cache counts stay unreported.
     expect(completions[0]?.usage).toEqual({
       input: 12000,
       output: 50,
-      request: { kind: "summary" },
+      cacheRead: 0,
+      cacheWrite: 0,
+      // Native chat reports no cache counter: Settings keeps its figures, and only input and output were measured.
+      request: { kind: "summary", measured: ["input", "output"] },
     });
     expect(f.server.requests[0]?.tools?.length ?? 0).toBe(0);
     expect(f.cards).toEqual(["<p>4</p>"]);
