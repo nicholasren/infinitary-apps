@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { automationWhenWords } from "@shared/automationWords";
+import { automationDateWords, automationWhenWords } from "@shared/automationWords";
+import * as m from "@shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { type LaunchedApp, launchApp } from "./launch";
 import { settingsSection } from "./settings";
@@ -10,12 +11,13 @@ import { focusOn, pressKey, runFromSearch, typeInto, untilFocused } from "./wind
  * as outside intake is one rule with one page of notes.
  *
  * - Promised result: by keys alone, a new automation that runs every day
- *   gains two more times with Add a time, reads as running at all three in
- *   the review, and is saved and turned on with all three; reopened, Remove
- *   takes one away and the save keeps the other two.
+ *   gains two more times with Add a time, previews its next three runs at
+ *   those times, refuses a time given twice, reads as running at all three
+ *   in the review, and is saved and turned on with all three; reopened,
+ *   Remove takes one away and the save keeps the other two.
  * - Data: none before the launch; the rule is made in the journey.
- * - Completion signal: the review's words, then the rule as the app reads
- *   it (`automation.list`).
+ * - Completion signal: the When caption's next dates, the review's words,
+ *   then the rule as the app reads it (`automation.list`).
  * - Platform prerequisites: none beyond the hermetic launcher; the window's
  *   time fields follow its English (US) clock.
  * - Shared resources: none; its own userData and HOME.
@@ -26,6 +28,20 @@ test.afterEach(async () => {
   await launched?.close();
   launched = undefined;
 });
+
+/** The next three runs after `from` at 9 AM, 2 PM and 8 PM on this computer's clock. */
+function nextThree(from: number): number[] {
+  const runs: number[] = [];
+  for (let ahead = 0; runs.length < 3; ahead++) {
+    for (const hour of [9, 14, 20]) {
+      const at = new Date(from);
+      at.setDate(at.getDate() + ahead);
+      at.setHours(hour, 0, 0, 0);
+      if (at.getTime() > from && runs.length < 3) runs.push(at.getTime());
+    }
+  }
+  return runs;
+}
 
 test("an automation saved by keys runs at each of its times a day", async () => {
   launched = await launchApp({
@@ -54,6 +70,27 @@ test("an automation saved by keys runs at each of its times a day", async () => 
     await untilFocused(field);
     await typeInto(field, typed);
   }
+  await expect(sheet.locator("[data-automation-also-time]")).toHaveCount(2);
+  const caption = sheet.locator("[data-automation-when-caption]");
+  // Read from both sides of the preview, so a run time passing meanwhile still matches.
+  const before = await page.evaluate(() => Date.now());
+  await expect(caption).toContainText(m.settingsAutomationPreviewNext({ dates: "" }).trim());
+  const after = await page.evaluate(() => Date.now());
+  const previews = [before, after].map((from) =>
+    m.settingsAutomationPreviewNext({
+      dates: nextThree(from)
+        .map((at) => automationDateWords(at))
+        .join(" · "),
+    }),
+  );
+  expect(previews).toContain(await caption.textContent());
+
+  await pressKey(add, "Enter");
+  const twice = sheet.locator('[data-automation-also-time="2"]');
+  await untilFocused(twice);
+  await typeInto(twice, "0200P");
+  await expect(caption).toHaveText(m.settingsAutomationTimeTwice());
+  await pressKey(sheet.locator('[data-automation-remove-time="2"]'), "Enter");
   await expect(sheet.locator("[data-automation-also-time]")).toHaveCount(2);
   const prompt = sheet.locator("#automation-prompt");
   await focusOn(prompt);
