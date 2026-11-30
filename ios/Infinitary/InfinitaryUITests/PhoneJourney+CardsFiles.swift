@@ -63,8 +63,9 @@ extension PhoneJourney {
         XCTAssertEqual(rows.count, 3)
         _ = try await home("release-card-action")
         try await noCopies("Cancel left the survey's part file")
-        // The iOS 27 simulator's Quick Look names its close button "close" and has no Done (a phone check run of this part).
-        let viewerClose = app.buttons.matching(NSPredicate(format: "label ==[c] 'close' OR label == 'Done'")).firstMatch
+        // The iOS 27 simulator's Quick Look names its close button "close", lowercase, and has no Done (a phone check run
+        // of this part). Matched exactly, so the answer note's own Done or a card's Close never stands in for it.
+        let viewerClose = app.buttons.matching(NSPredicate(format: "identifier == 'close' OR label == 'close'")).firstMatch
 
         // The computer holds the tide table's second piece: the first is written, and Cancel removes it while held.
         let tides = rows.element(boundBy: 1)
@@ -105,11 +106,11 @@ extension PhoneJourney {
         let sheet = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForPresence(timeout: 20), "Share brought up no share sheet\n\(app.debugDescription)")
         picture("card-file-share")
-        // The iPhone's sheet has its own close at its top; the iPad's popover has none and goes at a tap outside it, on
-        // the left of the page where the popover under Share never reaches.
-        let sheetTop = sheet.frame.minY - 120
+        // The iPhone's sheet has its own close in the header just above its list; the iPad's popover has none and goes at
+        // a tap outside it, on the left of the page where the popover under Share never reaches.
+        let header = sheet.frame.minY - 120...sheet.frame.minY
         let sheetClose = app.buttons.matching(NSPredicate(format: "label ==[c] 'close'")).allElementsBoundByIndex
-            .first { $0.frame.minY >= sheetTop }
+            .first { header.contains($0.frame.minY) && $0.frame.maxX > sheet.frame.minX }
         if let sheetClose { tapOnPhone(sheetClose) } else {
             tapOnPhone(app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
         }
