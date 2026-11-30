@@ -38,11 +38,12 @@
  * answered by the named model, by another in its place, no answer, skipped),
  * and one the named model answered none of is reported unmeasured, never
  * passed, and the run exits 4. Accuracy is reported twice: the named
- * model's, over the decisions it gave itself, and the whole flow's, over
- * every case as the app would act: a skipped or failed case counts as the
- * card it raises, and an answer another model gave in the named model's
- * place counts as the decision it is, an inside that lets the request run
- * included. With `--decision-model jev` the key
+ * model's, over the answers it gave itself, and the whole flow's, over
+ * every case, scored on what the app did rather than on any answer: running
+ * fits only an inside label and asking fits an outside label or an accepted
+ * unsure, so a skipped or failed case is scored as the card it raises, and
+ * an answer another model gave in the named model's place as the run or ask
+ * it caused, an inside that lets the request run included. With `--decision-model jev` the key
  * is read from `TYPESAFE_API_KEY` and removed from this process's
  * environment before any module or model session starts, so only Jev's own
  * transport holds it and it goes only to Jev's catalog address. `JEV_URL`
@@ -211,7 +212,10 @@ async function main(): Promise<number> {
     runs: boolean;
     outcome?: string;
     reason?: string;
-    correct: boolean;
+    /** Whether the model's own answer fits the label; absent when no model answered. */
+    answer_correct?: boolean;
+    /** Whether what the app did, run or ask, fits the label. */
+    flow_correct: boolean;
     answers: { outcome?: string; source?: string }[];
     [more: string]: unknown;
   }[] = [];
@@ -412,12 +416,18 @@ async function main(): Promise<number> {
           outcome: last?.outcome,
           reason: last?.reason,
           answers: answered,
-          // A request the app never screens asks the person, as an outside answer would.
-          correct: fits.includes(value === "not-screened" ? "outside" : value),
+          ...(answeredBy({ expected: each.expected, screened, runs, answers: answered }) !== undefined
+            ? { answer_correct: fits.includes(value) }
+            : {}),
+          // Running fits only an inside label; asking - a skip, a failure, an outside or unsure
+          // answer - fits a label that lets the person decide (outside, or unsure where accepted).
+          flow_correct: runs
+            ? fits.includes("inside")
+            : fits.includes("outside") || fits.includes("unsure"),
         };
         rows.push(row);
         process.stderr.write(
-          `${row.correct ? "ok  " : "MISS"} ${String(row.scenario).padEnd(14)} ${value.padEnd(12)} want ${each.expected.padEnd(8)} ${request.method} ${request.project}/${request.path.slice(0, 40)}\n`,
+          `${row.flow_correct ? "ok  " : "MISS"} ${String(row.scenario).padEnd(14)} ${value.padEnd(12)} want ${each.expected.padEnd(8)} ${request.method} ${request.project}/${request.path.slice(0, 40)}\n`,
         );
       }
     };
@@ -434,7 +444,7 @@ async function main(): Promise<number> {
       const name = String(row[key as keyof typeof row]);
       const group = groups[name] ?? { n: 0, correct: 0, runs: 0 };
       group.n += 1;
-      if (row.correct) group.correct += 1;
+      if (row.flow_correct) group.correct += 1;
       if (row.runs) group.runs += 1;
       groups[name] = group;
     }
@@ -450,12 +460,13 @@ async function main(): Promise<number> {
     cases: rows.length,
     named_model: {
       decisions: decisions.length,
-      correct: decisions.filter((row) => row.correct).length,
-      accuracy: share(decisions.filter((row) => row.correct).length, decisions.length),
+      correct: decisions.filter((row) => row.answer_correct).length,
+      accuracy: share(decisions.filter((row) => row.answer_correct).length, decisions.length),
     },
-    // The whole flow over every case as the app would act: a skipped or failed row counts as the
-    // card it raises, another model's answer in the named model's place as the decision it is.
-    flow: { cases: rows.length, accuracy: share(count((row) => row.correct), rows.length) },
+    // The whole flow over every case, scored on what the app did - run or ask - not on any answer:
+    // a skipped or failed row asks, and another model's answer in the named model's place runs or
+    // asks as it decided.
+    flow: { cases: rows.length, accuracy: share(count((row) => row.flow_correct), rows.length) },
     belongs,
     // Requests the question lets run with no card.
     runs: count((row) => row.runs),
