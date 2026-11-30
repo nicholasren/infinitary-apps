@@ -161,7 +161,7 @@ describe("an unsafe data reader's one approval card", () => {
       ),
     ).toEqual(["comment once", "read once"]);
     const left = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "note");
-    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY });
+    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY, declined: true });
     expect(h.supervisor.cards.get("write-ask-comment")).toBeUndefined();
   });
 });

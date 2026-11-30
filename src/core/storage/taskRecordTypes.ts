@@ -17,7 +17,7 @@ import type { LevelWaitCause } from "@shared/taskHold";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { FirstRelease } from "@shared/taskRelease";
 import type { ReviewFrom, RunChecks, TaskDeliveryMode } from "@shared/tasks";
-import type { IntegrationAllowance, WriteAsk } from "@shared/writeAsk";
+import type { IntegrationAllowance, IntegrationDecline, WriteAsk } from "@shared/writeAsk";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
 
 export type TaskStatus = "open" | "active" | "done" | "dropped";
@@ -620,6 +620,12 @@ export type TaskDelivery = {
    * card. `TaskService` is their one writer, and a close drops them.
    */
   integrationAllowances?: IntegrationAllowance[];
+  /**
+   * The connections and actions the captain turned down a crewmate's ask of
+   * (INF-7339 piece 6), which a decision model never screens for this task.
+   * `TaskService` is their one writer, and a close drops them.
+   */
+  integrationDeclines?: IntegrationDecline[];
   /**
    * When an unsafe data reader first held something of the captain's, such
    * as an integration's answer or a read of its project past the public

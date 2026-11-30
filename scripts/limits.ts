@@ -274,7 +274,7 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     SHELL_CAP_ENV: record("the operation goes on; the command prints running: and how to read it"),
   },
   "src/core/integrations/insideJob.ts": {
-    JOB_REASON_MAX: physical("clipped for the decision model; the whole reason stays on the task's yes"),
+    JOB_REASON_MAX: physical("a yes with a longer reason is never screened against, so its call raises the ordinary card"),
   },
   "src/core/integrations/readerReach.ts": {
     READER_INTEGRATION_ANSWER_MAX: outside(

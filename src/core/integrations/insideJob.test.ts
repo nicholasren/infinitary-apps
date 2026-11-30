@@ -1,10 +1,10 @@
 import type { DecisionAnswer, DecisionState } from "@shared/decisions";
 import type { DecisionUseId } from "@shared/decisionUses";
-import type { IntegrationAllowance, IntegrationAsk } from "@shared/writeAsk";
+import type { IntegrationAllowance, IntegrationAsk, IntegrationDecline } from "@shared/writeAsk";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { githubIntegration, IntegrationSettingsStore, IntegrationsService } from ".";
-import type { InsideJobModels } from "./insideJob";
+import { type InsideJobModels, screenInsideJob } from "./insideJob";
 
 /**
  * INF-7339 piece 6, the captain's words "it should be a toggle in the
@@ -13,14 +13,19 @@ import type { InsideJobModels } from "./insideJob";
  * raises its card; with it on, a call in a project the task's yes does not
  * cover runs once only on an answered inside, and a removal, a project's
  * own path or settings, an unsure or failed answer, and a switch turned off
- * while the model thinks each raise the card.
+ * while the model thinks each raise the card. The independent review of
+ * this change (its findings named on each test) asked that the captain's
+ * other checks hold when the answer arrives, that each yes is read on its
+ * own, and that a Not now is never screened past.
  */
 
 type Asked = { use: DecisionUseId; state: DecisionState };
 
 function models(answer: Partial<DecisionAnswer>, on: () => boolean) {
   const asked: Asked[] = [];
-  const stand: InsideJobModels = {
+  const stand: InsideJobModels & { mark: number } = {
+    mark: 0,
+    switchMark: () => stand.mark,
     allowsUse: (id) => id === "inside-job" && on(),
     decide: async (caller, state) => {
       asked.push({ use: caller.use, state });
@@ -52,6 +57,7 @@ function fixture(stand?: InsideJobModels) {
       readAsSeat: async () => "[]",
       write: async (taskId, input) => {
         writes.push(`${taskId} ${input.method} ${input.path}`);
+        if (input.path.endsWith("/refused")) throw new Error("422 Unprocessable Entity");
         return "{}";
       },
       writeAsSeat: async () => "{}",
@@ -59,6 +65,7 @@ function fixture(stand?: InsideJobModels) {
   });
   const kept = new Map<string, IntegrationAsk>();
   const allowances = new Map<string, IntegrationAllowance[]>();
+  const declines = new Map<string, IntegrationDecline[]>();
   const notes: string[] = [];
   const service = new IntegrationsService({
     bindings: [binding],
@@ -74,11 +81,19 @@ function fixture(stand?: InsideJobModels) {
         ask.sentAt = Date.now();
         return { ask };
       },
-      record: () => {},
+      record: (taskId, id, outcome) => {
+        const ask = kept.get(id);
+        if (outcome.kind === "refused" && outcome.declined && ask?.connection)
+          declines.set(taskId, [
+            ...(declines.get(taskId) ?? []),
+            { connection: ask.connection, action: ask.action, at: Date.now() },
+          ]);
+      },
       allow: (taskId, allowance) => {
         allowances.set(taskId, [...(allowances.get(taskId) ?? []), allowance]);
       },
       allowances: (taskId) => allowances.get(taskId) ?? [],
+      declines: (taskId) => declines.get(taskId) ?? [],
     },
     ...(stand ? { jobs: { models: () => stand, note: (_t, text) => notes.push(text) } } : {}),
   });
@@ -86,18 +101,28 @@ function fixture(stand?: InsideJobModels) {
     service
       .forTask(taskId)
       .call("GitHub", "write", { method, path, body: "{}" }, undefined, reason);
+  /** The captain's answer on the card a call raised. */
+  const answerCard = async (
+    taskId: string,
+    method: string,
+    path: string,
+    reason: string,
+    choice: "task" | "deny",
+  ) => {
+    await write(taskId, method, path, reason);
+    const ask = [...kept.values()].at(-1)!;
+    await service.sendAsk(taskId, ask.id, choice);
+  };
   /** The captain's Allow for this task on the scratch repository's first change. */
-  const allowScratch = async (taskId = "task-1") => {
-    await write(
+  const allowScratch = (taskId = "task-1") =>
+    answerCard(
       taskId,
       "POST",
       "/repos/octo/scratch/forks",
       "Live check you allowed: fork the scratch repository into octo-org.",
+      "task",
     );
-    const ask = [...kept.values()].at(-1)!;
-    await service.sendAsk(taskId, ask.id, "task");
-  };
-  return { service, writes, kept, allowances, notes, write, allowScratch };
+  return { service, writes, kept, allowances, notes, write, answerCard, allowScratch };
 }
 
 describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => {
@@ -145,8 +170,9 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     });
     // The new call's own reason never reaches the model.
     expect(JSON.stringify(asked[0]?.state)).not.toContain("answer inside");
+    const card = f.allowances.get("task-1")?.[0]?.card;
     expect(f.notes).toEqual([
-      "A decision model placed write on GitHub (PUT octo-org/scratch contents/total.txt) inside the job the captain allowed for adds and changes in octo/scratch; it ran once without a card.",
+      `A decision model placed write on GitHub (PUT octo-org/scratch contents/total.txt) inside the job the captain allowed on card ${card} for adds and changes in octo/scratch; it ran once without a card.`,
     ]);
   });
 
@@ -178,6 +204,11 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
       ["PUT", "/repos/octo-org/scratch/actions/secrets/TOKEN"],
       ["PUT", "/repos/octo-org/scratch/branches/main/protection"],
       ["PUT", "/repos/octo-org/scratch/pulls/1/merge"],
+      // Review finding bound-forge-screening: settings no list of names caught.
+      ["POST", "/repos/octo-org/scratch/actions/runners/registration-token"],
+      ["POST", "/repos/octo-org/scratch/pulls/1/reviews"],
+      ["POST", "/repos/octo-org/scratch/dispatches"],
+      ["PUT", "/repos/octo-org/scratch/releases/1"],
       ["POST", "/user/repos"],
     ] as const)
       expect((await f.write("task-1", method, path)).refused).toBe("refused");
@@ -212,5 +243,160 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     expect(f.allowances.get("task-1")?.[0]?.reason).toBe(
       "Live check you allowed: fork the scratch repository into octo-org.",
     );
+  });
+
+  it("raises the card when the yes, the connection or the action changed while the model thought (revalidate-before-send)", async () => {
+    const changes: ((f: ReturnType<typeof fixture>) => void)[] = [
+      (f) => f.allowances.set("task-1", []),
+      (f) => f.service.configure("github", { paused: true }),
+      (f) => f.service.setRule("github", "write", false),
+    ];
+    for (const change of changes) {
+      const { stand } = models({ value: "inside" }, () => true);
+      const f = fixture(stand);
+      const decide = stand.decide;
+      stand.decide = async (...args) => {
+        change(f);
+        return decide(...args);
+      };
+      await f.allowScratch();
+      const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
+      expect(result.refused).toBe("refused");
+      expect(f.writes).toEqual(["task-1 POST /repos/octo/scratch/forks"]);
+      expect(f.notes).toEqual([]);
+    }
+  });
+
+  it("never screens past the captain's Not now on the same connection and action (respect-explicit-no)", async () => {
+    const { stand, asked } = models({ value: "inside" }, () => true);
+    const f = fixture(stand);
+    await f.allowScratch();
+    await f.answerCard("task-1", "POST", "/repos/octo/other/hooks", "Add a hook.", "deny");
+    const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
+    expect(result.refused).toBe("refused");
+    expect(asked).toEqual([]);
+    expect(f.writes).toEqual(["task-1 POST /repos/octo/scratch/forks"]);
+  });
+
+  it("reads each yes with its own reason, one at a time (preserve-job-boundary)", async () => {
+    const { stand, asked } = models({ value: "outside" }, () => true);
+    const f = fixture(stand);
+    await f.allowScratch();
+    await f.answerCard(
+      "task-1",
+      "POST",
+      "/repos/octo/notes/issues",
+      "File the meeting notes as an issue.",
+      "task",
+    );
+    asked.length = 0;
+    const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
+    expect(result.refused).toBe("refused");
+    expect(asked.map(({ state }) => [state.facts.job_lines, state.facts.job_reason])).toEqual([
+      [
+        "adds and changes in octo/scratch",
+        "Live check you allowed: fork the scratch repository into octo-org.",
+      ],
+      ["adds and changes in octo/notes", "File the meeting notes as an issue."],
+    ]);
+  });
+
+  it("never screens against an older yes, a yes with no reason or one too long to read whole (legacy-removal)", async () => {
+    const { stand, asked } = models({ value: "inside" }, () => true);
+    const f = fixture(stand);
+    await f.allowScratch();
+    const [yes] = f.allowances.get("task-1")!;
+    const older: IntegrationAllowance = {
+      ...yes!,
+      scope: "DELETE /repos/octo/scratch",
+      words: "DELETE requests to octo/scratch",
+    };
+    delete older.forge;
+    for (const kept of [
+      older,
+      { ...yes!, reason: undefined },
+      { ...yes!, reason: "x".repeat(2_001) },
+    ]) {
+      f.allowances.set("task-1", [kept]);
+      const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
+      expect(result.refused).toBe("refused");
+    }
+    expect(asked).toEqual([]);
+    expect(f.writes).toHaveLength(1);
+  });
+
+  it("refuses a call with no reason as before and asks no model (screen-only-valid-asks)", async () => {
+    const { stand, asked } = models({ value: "inside" }, () => true);
+    const f = fixture(stand);
+    await f.allowScratch();
+    const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a", " ");
+    expect(result.refused).toBe("invalid");
+    expect(asked).toEqual([]);
+    expect(f.writes).toHaveLength(1);
+  });
+
+  it("names a refused call as refused on the timeline, not as run (audit-actual-outcome)", async () => {
+    const { stand } = models({ value: "inside" }, () => true);
+    const f = fixture(stand);
+    await f.allowScratch();
+    const result = await f.write("task-1", "POST", "/repos/octo-org/scratch/issues/refused");
+    expect(result.refused).toBe("refused");
+    expect(f.notes).toHaveLength(1);
+    expect(f.notes[0]).toMatch(/; it was sent once without a card and GitHub refused it\.$/);
+  });
+});
+
+describe("one screening's deadline and switch (INF-7339 piece 6, review finding screening-deadline)", () => {
+  const yes: IntegrationAllowance = {
+    connection: "c-1",
+    action: "write",
+    signature: "sig",
+    scope: "changes /repos/octo/scratch",
+    words: "adds and changes in octo/scratch",
+    forge: { size: "changes", project: "octo/scratch", path: "forks", removes: false },
+    mark: "",
+    at: 1,
+    card: "integration-ask-1",
+    reason: "Fork the scratch repository into octo-org.",
+  };
+  const request = { method: "PUT", project: "octo-org/scratch", path: "contents/a" };
+  const inside = {
+    job: { value: "inside", outcome: "answered", version: "ij1" } as DecisionAnswer,
+  };
+
+  it("ignores an inside answer that comes after the deadline, and aborts the model's signal", async () => {
+    let signal: AbortSignal | undefined;
+    const late: InsideJobModels = {
+      allowsUse: () => true,
+      switchMark: () => 0,
+      decide: (_caller, _state, _questions, given) => {
+        signal = given;
+        return new Promise((resolve) => setTimeout(() => resolve(inside), 200));
+      },
+    };
+    expect(await screenInsideJob(late, "t", "GitHub", "write", request, [yes], 20)).toBeUndefined();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("ignores an inside answer when the switch was turned off and on again while the model thought", async () => {
+    let mark = 0;
+    const flipped: InsideJobModels = {
+      allowsUse: () => true,
+      switchMark: () => mark,
+      decide: async () => {
+        mark += 2;
+        return inside;
+      },
+    };
+    expect(await screenInsideJob(flipped, "t", "GitHub", "write", request, [yes])).toBeUndefined();
+  });
+
+  it("answers the yes an inside answer placed the request under", async () => {
+    const prompt: InsideJobModels = {
+      allowsUse: () => true,
+      switchMark: () => 0,
+      decide: async () => inside,
+    };
+    expect(await screenInsideJob(prompt, "t", "GitHub", "write", request, [yes])).toBe(yes);
   });
 });

@@ -202,3 +202,57 @@ describe("a task's kept write asks past the cap (INF-2993 piece 2)", () => {
     expect(ids()).toHaveLength(WRITE_ASK_CAP);
   });
 });
+
+// INF-7339 piece 6, review finding respect-explicit-no: a decision model
+// never screens a connection and action the captain turned down on the
+// task, so the turn-down outlives the ask leaving the capped list.
+describe("a task's kept turn-downs of integration asks (INF-7339 piece 6)", () => {
+  const ask = (id: string, at: number, extra: Partial<WriteAsk> = {}): WriteAsk =>
+    ({
+      id,
+      kind: "integration",
+      integration: "github",
+      connection: "c-github",
+      place: "GitHub",
+      action: "write",
+      input: '{"method":"PUT","path":"/repos/octo/other/contents/a"}',
+      at,
+      ...extra,
+    }) as WriteAsk;
+
+  it("keeps a turned-down crewmate ask past the cap, ignores other refusals, and drops it at close", () => {
+    const { tasks } = setup();
+    tasks.delivery.keepWriteAsk("t1", ask("not-now", 1));
+    tasks.delivery.keepWriteAsk("t1", ask("off", 2, { action: "read" }));
+    tasks.delivery.keepWriteAsk("t1", ask("firstmate", 3, { action: "comment", by: "firstmate" }));
+    tasks.delivery.recordWriteAskOutcome("t1", "not-now", {
+      kind: "refused",
+      why: "The captain chose Not now. Nothing ran.",
+      declined: true,
+    });
+    tasks.delivery.recordWriteAskOutcome("t1", "off", {
+      kind: "refused",
+      why: "GitHub's action read is off",
+    });
+    tasks.delivery.recordWriteAskOutcome("t1", "firstmate", {
+      kind: "refused",
+      why: "The captain chose Not now. Nothing ran.",
+      declined: true,
+    });
+    for (let at = 10; at < 10 + WRITE_ASK_CAP; at += 1) {
+      tasks.delivery.keepWriteAsk("t1", ask(`later-${at}`, at));
+      tasks.delivery.recordWriteAskOutcome("t1", `later-${at}`, { kind: "ran" });
+    }
+    expect((tasks.get("t1")?.delivery?.writeAsks ?? []).map((one) => one.id)).not.toContain(
+      "not-now",
+    );
+    const declines = () => tasks.get("t1")?.delivery?.integrationDeclines;
+    expect(declines()?.map(({ connection, action }) => ({ connection, action }))).toEqual([
+      { connection: "c-github", action: "write" },
+    ]);
+
+    tasks.close("t1", { status: "done", reason: "settled", actor: "host" });
+
+    expect(declines()).toBeUndefined();
+  });
+});

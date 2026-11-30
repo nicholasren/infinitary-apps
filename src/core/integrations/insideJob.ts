@@ -5,7 +5,6 @@ import type {
   DecisionState,
 } from "@shared/decisions";
 import type { DecisionUseId } from "@shared/decisionUses";
-import { cutText } from "@shared/textCut";
 import type { IntegrationAllowance, IntegrationScope } from "@shared/writeAsk";
 
 /**
@@ -13,11 +12,11 @@ import type { IntegrationAllowance, IntegrationScope } from "@shared/writeAsk";
  * docs/integrations.md "Inside a job you allowed"): when a crewmate's call
  * would raise a card and its task already holds the captain's Allow for
  * this task on the same connection and action, a decision model is asked
- * whether the call belongs to that job. Only `inside` runs it, once,
- * keeping no yes; every other answer, a failure and the use switched off
- * raise the card as before. The model never reads the new call's reason:
- * the captain has not seen those words, so they cannot argue for their own
- * yes.
+ * whether the call belongs to the job one of those yeses allowed, each yes
+ * on its own. Only `inside` runs it, once, keeping no yes; every other
+ * answer, a failure and the use switched off raise the card as before.
+ * The model never reads the new call's reason: the captain has not seen
+ * those words, so they cannot argue for their own yes.
  */
 
 export const INSIDE_JOB_USE: DecisionUseId = "inside-job";
@@ -47,29 +46,33 @@ export const INSIDE_JOB_QUESTION: DecisionQuestion = {
   abstain: "unsure",
 };
 
-/** What the question reads: the job's lines and reasons, and the new request without its reason. */
+/** What the question reads: one yes of the job, and the new request without its reason. */
 export type InsideJobInput = {
   /** The connection's name, such as GitHub. */
   service: string;
   action: string;
-  /** Each yes of the job: what it covers, and the reason on the card it was given on. */
-  job: { words: string; reason?: string }[];
+  /** The one yes the request is screened against: what it covers, and the reason on the card it was given on. */
+  job: { words: string; reason: string };
   request: { method: string; project: string; path: string };
 };
 
-/** The job's reason as the question reads it, clipped as task classification clips the captain's own words. */
+/**
+ * The longest job reason the question reads. A yes whose reason is longer is
+ * never screened against, so the model never reads a reason cut short of a
+ * qualification the captain read.
+ */
 const JOB_REASON_MAX = 2_000;
 
+/** How long one screening may take, the native model and any fallback together; past it the card goes up. */
+export const INSIDE_JOB_DEADLINE_MS = 15_000;
+
 export function insideJobState(input: InsideJobInput): DecisionState {
-  const reasons = [
-    ...new Set(input.job.flatMap((yes) => (yes.reason?.trim() ? [yes.reason.trim()] : []))),
-  ];
   return {
     facts: {
       service: input.service,
       action: input.action,
-      job_lines: input.job.map((yes) => yes.words).join("\n"),
-      job_reason: reasons.length ? cutText(reasons.join("\n"), JOB_REASON_MAX) : null,
+      job_lines: input.job.words,
+      job_reason: input.job.reason,
       request_method: input.request.method,
       request_project: input.request.project,
       request_path: input.request.path,
@@ -78,81 +81,111 @@ export function insideJobState(input: InsideJobInput): DecisionState {
 }
 
 /**
- * The first path segment of a project's settings, on each forge: hooks,
- * keys, members, secrets and branch rules change who and what reaches the
- * project, so a request there always asks the captain, as a change to the
- * project's own path does.
+ * The first path segment, inside a project, of an ordinary add or change on
+ * each forge: files, commits and branches, issues, pull and merge requests,
+ * their comments and labels, commit statuses and a fork. Only these are
+ * screened; any other path, a project's settings among them, asks the
+ * captain, so an operation this list does not know never runs on a model's
+ * word.
  */
-const SETTINGS_SEGMENTS = new Set([
+const ORDINARY_FIRST = new Set([
   // GitHub and GitHub Enterprise
-  "hooks",
-  "keys",
-  "collaborators",
-  "invitations",
-  "rulesets",
-  "environments",
-  "transfer",
-  "teams",
-  "pages",
-  "autolinks",
-  "vulnerability-alerts",
-  "automated-security-fixes",
+  "contents",
+  "git",
+  "issues",
+  "pulls",
+  "labels",
+  "milestones",
+  "statuses",
+  "check-runs",
+  "comments",
+  "forks",
   // GitLab
-  "members",
-  "variables",
-  "protected_branches",
-  "protected_tags",
-  "deploy_keys",
-  "access_tokens",
-  "share",
-  "integrations",
-  "services",
+  "repository",
+  "merge_requests",
+  "fork",
   // Bitbucket
-  "permissions-config",
-  "branch-restrictions",
-  "deploy-keys",
-  "pipelines_config",
-  "default-reviewers",
-]);
-/** A settings place one segment down, such as GitHub's `actions/secrets`. */
-const SETTINGS_PAIRS = new Set([
-  "actions/secrets",
-  "actions/variables",
-  "actions/permissions",
-  "dependabot/secrets",
-  "codespaces/secrets",
+  "src",
+  "pullrequests",
+  "refs",
+  "commit",
+  // Bitbucket Data Center
+  "pull-requests",
+  "commits",
 ]);
 
-/** Whether a path inside a project changes its settings or merges, which always asks. */
-export function alwaysAsks(path: string): boolean {
+/**
+ * A segment anywhere in the path that merges, approves or reaches who and
+ * what may change the project; a path holding one always asks, even under an
+ * ordinary first segment, such as `pulls/1/merge` or `merge_requests/1/approve`.
+ */
+const NEVER_SEGMENTS = new Set([
+  "merge",
+  "merges",
+  "protection",
+  "protect",
+  "approve",
+  "unapprove",
+  "approval",
+  "approvals",
+  "approval_rules",
+  "reviews",
+  "permissions",
+  "settings",
+  "hooks",
+  "keys",
+  "members",
+  "variables",
+  "secrets",
+  "runners",
+  "environments",
+  "deploy_keys",
+  "deploy-keys",
+  "restrictions",
+]);
+
+/** Whether a path inside a project is an ordinary add or change, the only kind a model may place in a job. */
+export function ordinaryChange(path: string): boolean {
   const parts = path.split("/").filter((part) => part !== "");
-  const [first = "", second = ""] = parts;
-  if (SETTINGS_SEGMENTS.has(first) || SETTINGS_PAIRS.has(`${first}/${second}`)) return true;
-  if (parts.includes("protection") || parts.includes("merge") || first === "merges") return true;
-  return false;
+  const first = parts[0];
+  if (!first || !ORDINARY_FIRST.has(first)) return false;
+  return !parts.some((part) => NEVER_SEGMENTS.has(part.toLowerCase()));
+}
+
+const CHANGE_METHODS = new Set(["POST", "PATCH", "PUT"]);
+
+/**
+ * The request a crewmate's uncovered call makes, or undefined when it is never
+ * screened: only an ordinary add or change inside a project.
+ */
+export function screenedRequest(
+  scope: IntegrationScope,
+  method: string | undefined,
+): InsideJobInput["request"] | undefined {
+  const forge = scope.forge;
+  if (!forge || forge.size !== "changes" || forge.removes || !forge.project) return;
+  if (!method || !CHANGE_METHODS.has(method) || !ordinaryChange(forge.path)) return;
+  return { method, project: forge.project, path: forge.path };
 }
 
 /**
- * The question's input for a crewmate's call no yes covers, or undefined
- * when the question is never asked: only an add or change inside a project
- * (`ForgePlace.size` changes) outside its settings, while the task holds a
- * live yes of the same connection and action that is not a removal.
+ * The task's yeses a request may be screened against, each on its own: an
+ * Allow for this task on adds and changes in one project, positively typed as
+ * such (an older yes with no `forge` facts never is), with a reason the
+ * question reads whole.
  */
-export function insideJobInput(
-  service: string,
-  action: string,
-  scope: IntegrationScope,
-  method: string | undefined,
-  yeses: readonly IntegrationAllowance[],
-): InsideJobInput | undefined {
-  const forge = scope.forge;
-  if (!forge || forge.size !== "changes" || forge.removes || !forge.project || !method) return;
-  if (alwaysAsks(forge.path)) return;
-  const job = yeses
-    .filter((yes) => !yes.forge?.removes && !yes.scope.startsWith("removals "))
-    .map((yes) => ({ words: yes.words, ...(yes.reason ? { reason: yes.reason } : {}) }));
-  if (!job.length) return;
-  return { service, action, job, request: { method, project: forge.project, path: forge.path } };
+export function jobYeses(yeses: readonly IntegrationAllowance[]): IntegrationAllowance[] {
+  return yeses.filter((yes) => {
+    const forge = yes.forge;
+    const reason = yes.reason?.trim() ?? "";
+    return (
+      forge?.size === "changes" &&
+      !forge.removes &&
+      !!forge.project &&
+      reason !== "" &&
+      reason.length <= JOB_REASON_MAX
+    );
+  });
 }
 
 export type InsideJobModels = {
@@ -163,28 +196,65 @@ export type InsideJobModels = {
     signal: AbortSignal,
   ): Promise<Record<string, DecisionAnswer>>;
   allowsUse(id: DecisionUseId): boolean;
+  /** Changes whenever a use's switch is set, so an answer to a question asked before a switch-off and back on is ignored. */
+  switchMark(): number;
 };
 
 /**
- * Ask whether the call belongs to the job: true only for an answered
- * `inside` while the use is still on, so switching it off while the model
- * thinks raises the card and the late answer is ignored. The service bounds
- * the call and never throws.
+ * Screen one request against each yes of the job in turn, under one
+ * deadline: the first yes an answered `inside` places it in, or undefined.
+ * The answer counts only while the use is still on, its switch untouched
+ * since the screening began and the deadline not passed; a late answer is
+ * ignored. Never throws.
  */
-export async function askInsideJob(
+export async function screenInsideJob(
   models: InsideJobModels,
   taskId: string,
-  input: InsideJobInput,
-): Promise<boolean> {
-  if (!models.allowsUse(INSIDE_JOB_USE)) return false;
-  const answers = await models.decide(
-    { purpose: "inside-job", use: INSIDE_JOB_USE, taskId },
-    insideJobState(input),
-    { job: INSIDE_JOB_QUESTION },
-    new AbortController().signal,
-  );
-  const answer = answers.job;
-  return (
-    answer?.outcome === "answered" && answer.value === "inside" && models.allowsUse(INSIDE_JOB_USE)
-  );
+  service: string,
+  action: string,
+  request: InsideJobInput["request"],
+  yeses: readonly IntegrationAllowance[],
+  deadlineMs: number = INSIDE_JOB_DEADLINE_MS,
+): Promise<IntegrationAllowance | undefined> {
+  if (!models.allowsUse(INSIDE_JOB_USE)) return;
+  const mark = models.switchMark();
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(undefined);
+    }, deadlineMs);
+  });
+  const still = () =>
+    !controller.signal.aborted && models.allowsUse(INSIDE_JOB_USE) && models.switchMark() === mark;
+  try {
+    for (const yes of yeses) {
+      if (!still()) return;
+      const input: InsideJobInput = {
+        service,
+        action,
+        job: { words: yes.words, reason: (yes.reason ?? "").trim() },
+        request,
+      };
+      const answers = await Promise.race([
+        models
+          .decide(
+            { purpose: "inside-job", use: INSIDE_JOB_USE, taskId },
+            insideJobState(input),
+            { job: INSIDE_JOB_QUESTION },
+            controller.signal,
+          )
+          .catch(() => undefined),
+        expired,
+      ]);
+      if (!answers || !still()) return;
+      const answer = answers.job;
+      if (answer?.outcome === "answered" && answer.value === "inside") return yes;
+    }
+    return;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
 }

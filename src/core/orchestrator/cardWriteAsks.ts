@@ -68,7 +68,7 @@ export class CardWriteAsks {
     for (const id of ids) {
       const took = delivery.takeWriteAsk(taskId, id);
       if (notAllowed.includes(id) && "ask" in took) {
-        const outcome = { kind: "refused" as const, why: NOT_ALLOWED_WHY };
+        const outcome = { kind: "refused" as const, why: NOT_ALLOWED_WHY, declined: true as const };
         delivery.recordWriteAskOutcome(taskId, id, outcome);
         const ask = took.ask;
         outcomes.push({

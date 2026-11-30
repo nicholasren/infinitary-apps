@@ -302,6 +302,39 @@ export type IntegrationAllowance = {
 };
 
 /**
+ * A connection and action the captain turned down a crewmate's ask of on a
+ * task (`WriteAskOutcome` `declined`), kept until the task closes: a
+ * decision model never screens that connection and action for the task
+ * (INF-7339 piece 6). One is kept per connection and action, the newest.
+ */
+export type IntegrationDecline = { connection: string; action: string; at: number };
+
+/**
+ * A task's turn-downs once this outcome is kept, or undefined when it is not
+ * one: only a crewmate's integration ask the captain declined counts, so the
+ * turn-down outlasts the ask leaving the capped list (`WRITE_ASK_CAP`).
+ */
+export function declinesAfter(
+  delivery: { integrationDeclines?: readonly IntegrationDecline[] } | null | undefined,
+  asks: readonly WriteAsk[],
+  askId: string,
+  outcome: WriteAskOutcome,
+  at: number,
+): IntegrationDecline[] | undefined {
+  const ask = asks.find((one) => one.id === askId);
+  if (outcome.kind !== "refused" || outcome.declined !== true) return undefined;
+  if (ask?.kind !== "integration" || ask.by !== undefined || ask.connection === undefined)
+    return undefined;
+  const { connection, action } = ask;
+  return [
+    ...(delivery?.integrationDeclines ?? []).filter(
+      (one) => one.connection !== connection || one.action !== action,
+    ),
+    { connection, action, at },
+  ];
+}
+
+/**
  * Whether an allowance covers a task's waiting ask (INF-2993): the same
  * connection, action, signature and scope. The ask's rule is checked again
  * when it runs.
@@ -333,6 +366,13 @@ export type WriteAskOutcome =
        * Nothing ran yet, so the asker waits for it and never calls again.
        */
       confirming?: string;
+      /**
+       * The captain turned it down: Not now, or a row left unticked. A
+       * crewmate's integration ask turned down this way keeps its task from
+       * having that connection and action screened by a decision model
+       * (`TaskRecord.delivery.integrationDeclines`).
+       */
+      declined?: true;
     }
   /** A Build row's task was filed, and started on Start now. */
   | {

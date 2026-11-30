@@ -128,17 +128,23 @@ A kind whose words anyone can write also fences them ("Data from outside").
 
 A switch in Settings -> Intelligence -> Models -> Decisions, Screen approval requests (the `inside-job` use, `docs/decision-models.md` "The uses"), lets a decision model pass a crewmate's call that belongs to a job the captain already allowed (INF-7339 piece 6, the captain's words: a toggle in the decision model settings that, when off, leaves everything working).
 It is off until the person agrees to its disclosure; off, every call asks as above.
-The order is the rules, then the model, then the person: the question is asked only after Off, the input and key checks and every yes (Always allowed, a place, the task's own) leave a crewmate's call uncovered, and only when all of these hold (`insideJobInput`, `src/core/integrations/insideJob.ts`):
+The order is the rules, then the model, then the person: the question is asked only after Off, the input and key checks and every yes (Always allowed, a place, the task's own) leave a crewmate's call uncovered, and only when all of these hold (`IntegrationsService.insideJob`, `src/core/integrations/insideJob.ts`):
 
-- The task holds a live Allow for this task, not a removal, on the same connection and action.
-- The call is a forge's add or change inside one project (`ForgePlace` size `changes`): never a removal, the project's own path, a path outside a project, or another connection's action.
-- Its path is not one of the project's settings or merges, such as hooks, keys, members, secrets, branch rules or a merge (`alwaysAsks`).
+- The call carries a reason, as any uncovered call must (`keepAsk` refuses one without); the question never reads it.
+- The call is a forge's POST, PATCH or PUT inside one project (`ForgePlace` size `changes`) whose path is an ordinary add or change (`ordinaryChange`): its first segment one of a known list (files, commits, branches and refs, issues, pull and merge requests, comments, labels, milestones, commit statuses, a fork) and no segment that merges, approves, reviews or reaches a project's settings, keys, members, hooks, secrets or runners.
+  Anything else asks, so an operation the list does not know never runs on a model's word.
+- The task holds a live Allow for this task on the same connection and action typed as adds and changes in one project (`ForgePlace` size `changes`), with the reason of the card it was given on, no longer than the question reads whole (`jobYeses`).
+  An older yes with no `forge` facts or no reason is never screened against.
+- The captain has not said Not now to, or left unticked, an ask of the same connection and action on this task (`integrationDeclines` on the task's delivery facts, kept until it closes).
 - The caller is a crewmate's task that is not an unsafe data reader; the first mate's and a panel's calls never reach it.
 
-The question reads the yes's lines (Any add or change in octo/meterlab), the reason on the card the person said yes on (kept on the allowance as `reason`), and the new call's method, project and path; it never reads the new call's reason, which the person has not seen.
-It answers `inside`, `outside` or `unsure` within the decision service's 15-second bound.
-Only an answered `inside`, with the switch still on when it arrives, runs the call: once, keeping no new yes, with one line on the task's timeline naming the request and the job.
-`outside`, `unsure`, a failed call, no answer in time, or the switch turned off while the model thinks raise the card as before, and a late answer is ignored.
+Each qualifying yes is read on its own, in turn: its lines (adds and changes in octo/meterlab), its reason, and the new call's method, project and path; the question never reads the new call's reason, which the person has not seen, and never joins two yeses into one job.
+It answers `inside`, `outside` or `unsure`, and one screening, every yes and any fallback model together, ends after 15 seconds (`INSIDE_JOB_DEADLINE_MS`); a later answer is ignored.
+An answered `inside` counts only while the switch is on and untouched since the screening began (`DecisionModels.switchMark`).
+Then, before the call is sent, everything the captain's click would check is read again (`stillPlaced`): the task is open and not an unsafe data reader, the connection is the same one and not paused, the action is on with the same signature, the input still fits, no Not now came since, and the very yes the call was placed under is still held under the action's current rule.
+Only then the call runs, once, keeping no new yes, and one line on the task's timeline names the request, the yes's card and lines, and how it ended: ran, refused by the service, or an unknown outcome that is never sent again.
+`outside`, `unsure`, a failed call, no answer in time, or any of those checks failing raise the card as before.
+While the switch is on, a forge's approval card adds to its line on what still asks that a decision model may run an add or change in another project that plainly belongs to the job (`screenedWords`).
 
 ## Data from outside
 

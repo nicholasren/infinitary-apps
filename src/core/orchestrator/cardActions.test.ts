@@ -391,7 +391,7 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     expect(ran(send)).toEqual(["pr-a once", "pr-c once"]);
     const left = h.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === "pr-b");
     expect(left?.sentAt).toBeDefined();
-    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY });
+    expect(left?.outcome).toEqual({ kind: "refused", why: NOT_ALLOWED_WHY, declined: true });
     const heard = crewmate.promptCalls.slice(prompts);
     expect(heard).toHaveLength(1);
     const order = ["pr-a", "pr-b", "pr-c"].map((id) => heard[0]?.indexOf(`ask ${id}`) ?? -1);

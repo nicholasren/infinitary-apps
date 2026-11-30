@@ -190,6 +190,8 @@ export function startHomeIntegrations(options: {
       // Allow for the rest of this task lives on the task's record (INF-2993).
       allow: (taskId, allowance) => tasks.delivery.allowIntegration(taskId, allowance),
       allowances: (taskId) => tasks.delivery.integrationAllowances(taskId),
+      // A close drops them, as it drops the task's yeses.
+      declines: (taskId) => tasks.get(taskId)?.delivery?.integrationDeclines ?? [],
     },
     reads: outsideReads,
     // A panel holds words from outside no longer than their kind does.

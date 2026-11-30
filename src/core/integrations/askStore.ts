@@ -1,6 +1,7 @@
 import type {
   IntegrationAllowance,
   IntegrationAsk,
+  IntegrationDecline,
   WriteAsk,
   WriteAskOutcome,
 } from "@shared/writeAsk";
@@ -45,6 +46,12 @@ export type IntegrationAskStore = {
    */
   allow?: (taskId: string, allowance: IntegrationAllowance) => void;
   allowances?: (taskId: string) => readonly IntegrationAllowance[];
+  /**
+   * The connections and actions the captain turned down a crewmate's ask of
+   * on this open task (`WriteAskOutcome` `declined`), which a decision model
+   * never screens (docs/integrations.md, "Inside a job you allowed").
+   */
+  declines?: (taskId: string) => readonly IntegrationDecline[];
 };
 
 /** What keeping a panel's ask came to (`IntegrationAskStore.keepForPanel`). */

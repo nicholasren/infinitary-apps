@@ -441,6 +441,8 @@ export class DecisionModels {
   private readonly rejected = new Set<string>();
   /** Built once per key, so a stored key is not re-read on every decision. */
   private cachedNative: { id: string; key: string; model: DecisionModel } | undefined;
+  /** Counts every use switch set since launch (`switchMark`). */
+  private useSets = 0;
 
   constructor(private readonly options: DecisionModelsOptions) {}
 
@@ -524,6 +526,14 @@ export class DecisionModels {
   }
 
   /**
+   * Changes whenever any use's switch is set, so a caller that read it before
+   * asking can tell a switch turned off and on again while the model thought.
+   */
+  switchMark(): number {
+    return this.useSets;
+  }
+
+  /**
    * One use switched from Settings. An always-on use refuses to turn off.
    * `approve` is the approval screen the person just agreed to in the
    * consent dialog: it raises the answering Jev or provider approval, never
@@ -555,6 +565,7 @@ export class DecisionModels {
           });
       }
     }
+    this.useSets += 1;
     this.options.settings.setDecisionUses({
       ...saved,
       [use.id]: { on: request.on, ...(use.kind === "needs-ok" && agreed >= 0 ? { agreed } : {}) },

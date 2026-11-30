@@ -39,7 +39,6 @@ import {
   IntegrationOutcomeUnknown,
   type PanelCaller,
 } from "./binding";
-import { askInsideJob, INSIDE_JOB_USE, insideJobInput } from "./insideJob";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm } from "./keptAsks";
 import { FIRSTMATE_READER } from "./outsideReads";
 import {
@@ -49,6 +48,7 @@ import {
   READER_WORDS,
   type ReaderRule,
 } from "./readerReach";
+import { type PlacedCall, placedLine, screenCall, stillHeld } from "./screenCall";
 import {
   type IntegrationListen,
   IntegrationRefusal,
@@ -101,6 +101,9 @@ type Row = {
   settings: IntegrationSettings;
   ref: string;
 };
+
+/** A placed call (`IntegrationsService.insideJob`) with its connection and action as checked again. */
+type Placed = PlacedCall & { row: Row; view: IntegrationView; spec: IntegrationActionSpec };
 
 /** A connection's reference as `referenceConnections` gives it. */
 const CONNECTION_REF = /^c-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -319,24 +322,29 @@ export class IntegrationsService {
     const checked = await this.checked(caller, name, action, input);
     if (!("spec" in checked)) return checked;
     const { row, view, spec, parsed } = checked;
-    if (
-      this.isReader(caller)
-        ? !this.runsForReader(row, spec)
-        : !this.covered(caller, row, spec, parsed) &&
-          !(await this.insideJob(caller, row, view.name, spec, parsed))
-    )
-      return keepAsk(
+    const asks = () =>
+      keepAsk(
         {
           ...this.asked(caller, row, view.name, spec, parsed),
           reason: caller.kind === "panel" ? this.panelUse(caller.panel, row)?.why : reason,
         },
         this.options.asks,
       );
-    const { answer } = await this.run(row, view.name, spec.name, parsed, caller);
+    const reader = this.isReader(caller);
+    const runs = reader ? this.runsForReader(row, spec) : this.covered(caller, row, spec, parsed);
+    const placed =
+      runs || reader || caller.kind !== "task"
+        ? undefined
+        : await this.insideJob(caller.taskId, row, view.name, spec, parsed, reason);
+    if (!runs && !placed) return asks();
+    const at = placed ?? { row, view, spec };
+    const { answer, unknown } = await this.run(at.row, at.view.name, at.spec.name, parsed, caller);
+    if (placed && caller.kind === "task")
+      this.options.jobs?.note(caller.taskId, placedLine(placed, answer, unknown));
     if (answer.confirm)
       return keepConfirm(
         {
-          ...this.asked(caller, row, view.name, spec, parsed),
+          ...this.asked(caller, at.row, at.view.name, at.spec, parsed),
           reason: caller.kind === "panel" ? this.panelUse(caller.panel, row)?.why : reason,
         },
         answer.confirm,
@@ -367,39 +375,34 @@ export class IntegrationsService {
   }
 
   /**
-   * Whether a decision model placed a crewmate's call inside a job its task
-   * already holds the captain's yes for (INF-7339 piece 6, `insideJob.ts`):
-   * asked only with the use on and only for an add or change inside a
-   * project. An `inside` answer runs the call once and keeps no yes; the
-   * task's timeline names the call and the yes it was placed under.
+   * A crewmate's call a decision model placed inside a job (`screenCall`),
+   * once what the captain's click would check (`sendTaken`) holds again.
    */
   private async insideJob(
-    caller: IntegrationCaller,
+    taskId: string,
     row: Row,
     name: string,
     spec: IntegrationActionSpec,
     input: unknown,
-  ): Promise<boolean> {
+    reason: string | undefined,
+  ): Promise<Placed | undefined> {
     const jobs = this.options.jobs;
-    if (!jobs || caller.kind !== "task") return false;
-    const models = jobs.models();
-    if (!models.allowsUse(INSIDE_JOB_USE)) return false;
-    const scope = scopeOf(spec, input);
-    const method = (input as { method?: unknown }).method;
-    const asked = insideJobInput(
-      name,
-      spec.name,
-      scope,
-      typeof method === "string" ? method : undefined,
-      this.yeses.taskYeses(caller.taskId, row.ref, spec),
-    );
-    if (!asked || !(await askInsideJob(models, caller.taskId, asked))) return false;
-    jobs.note(
-      caller.taskId,
-      // i18n-exempt: a timeline line in the record's English, as the allowance's own line is
-      `A decision model placed ${spec.name} on ${name} (${asked.request.method} ${asked.request.project} ${asked.request.path}) inside the job the captain allowed for ${asked.job.map((yes) => yes.words).join("; ")}; it ran once without a card.`,
-    );
-    return true;
+    if (!jobs) return undefined;
+    const host = { models: jobs.models, asks: this.options.asks, yeses: this.yeses };
+    const placed = await screenCall(host, taskId, row.ref, name, spec, input, reason);
+    const now = this.rows().find((entry) => entry.connection.id === row.connection.id);
+    if (!placed || !now || now.ref !== row.ref || now.settings.paused) return undefined;
+    const nowSpec = now.connection.actions.find((entry) => entry.name === spec.name);
+    if (!nowSpec || now.settings.off?.includes(nowSpec.name) || nowSpec.unavailable)
+      return undefined;
+    if (actionSignature(nowSpec) !== actionSignature(spec)) return undefined;
+    const view = this.viewOf(now);
+    const caller: IntegrationCaller = { kind: "task", taskId };
+    const fits = nowSpec.input.safeParse(input).success && !this.isReader(caller);
+    if (!fits || this.fileRefusal(caller, view.name, nowSpec)) return undefined;
+    return stillHeld(host, taskId, now.ref, nowSpec, placed.yes)
+      ? { ...placed, row: now, view, spec: nowSpec }
+      : undefined;
   }
 
   /** A panel's call is counted toward its reads that keep failing, by where it reached and how it ended. */
@@ -570,7 +573,11 @@ export class IntegrationsService {
       };
     };
     if (choice === "deny")
-      return done({ kind: "refused", why: "The captain chose Not now. Nothing ran." });
+      return done({
+        kind: "refused",
+        why: "The captain chose Not now. Nothing ran.",
+        declined: true,
+      });
     if (ask.ahead && choice !== "task") return done({ kind: "refused", why: AHEAD_WORDS.onlyTask });
     if (ask.confirm && choice !== "once")
       return done({
