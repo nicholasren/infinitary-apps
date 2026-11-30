@@ -27,6 +27,10 @@ struct PhoneSentPictureRow: View {
     @State private var gone: Set<Int> = []
     /// The picture open in the viewer, by its place in the order sent.
     @State private var open: Int?
+    /// The open viewer's pages, each picture's thumbnail encoded once when it opens.
+    @State private var pages: [Int: String] = [:]
+    /// Pictures the open viewer heard are gone, drawn gone only once the viewer closes, so its pages never move.
+    @State private var closing: Set<Int> = []
 
     private static let height: CGFloat = 60
 
@@ -42,11 +46,15 @@ struct PhoneSentPictureRow: View {
         // Read once the row is drawn, which a lazy list does only as it comes into view, and again each time the
         // computer comes back in reach, for a picture whose read failed while it was away.
         .task(id: Reading(sent: sent, inReach: session?.contact == "in-reach")) { await read() }
-        .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
+        .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } }), onDismiss: {
+            gone.formUnion(closing)
+            for index in closing { shown[index] = nil }
+            closing = []
+            pages = [:]
+        }) {
             if let open, let session {
-                PhoneSentPictureViewer(sent: sent, session: session, small: shown, showing: open,
-                                       onShowing: { self.open = $0 },
-                                       onGone: { gone.formUnion($0); for index in $0 { shown[index] = nil } })
+                PhoneSentPictureViewer(sent: sent, session: session, thumbnails: pages, showing: open,
+                                       onShowing: { self.open = $0 }, onGone: { closing.insert($0) })
             }
         }
     }
@@ -65,7 +73,7 @@ struct PhoneSentPictureRow: View {
             .accessibilityLabel("\(name). \(PhoneMessages.sentPictureGone())")
             .accessibilityIdentifier("sent-picture-gone")
         } else {
-            Button { open = index } label: {
+            Button { show(index) } label: {
                 Group {
                     if let image = shown[index] {
                         Image(uiImage: image).resizable().scaledToFit()
@@ -82,6 +90,11 @@ struct PhoneSentPictureRow: View {
             .accessibilityLabel(name)
             .accessibilityIdentifier("sent-picture-\(index + 1)")
         }
+    }
+
+    private func show(_ index: Int) {
+        pages = shown.compactMapValues { image in image.pngData().map { "data:image/png;base64,\($0.base64EncodedString())" } }
+        open = index
     }
 
     private func read() async {
@@ -133,63 +146,45 @@ struct PhoneSentPictureRow: View {
 private struct PhoneSentPictureViewer: View {
     let sent: PhoneSentPictures
     let session: ReadOnlySession
-    let small: [Int: UIImage]
+    /// Each page's thumbnail source, fixed by the row while the viewer is open.
+    let thumbnails: [Int: String]
     let showing: Int
     let onShowing: (Int) -> Void
-    let onGone: (Set<Int>) -> Void
-    /// The pages, fixed when the viewer opens.
-    private let pages: [Int]
-    @State private var full: [Int: Data] = [:]
+    let onGone: (Int) -> Void
+    /// Each full picture's source, encoded once as it is read.
+    @State private var full: [Int: String] = [:]
     @State private var gone: Set<Int> = []
 
-    init(sent: PhoneSentPictures, session: ReadOnlySession, small: [Int: UIImage], showing: Int,
-         onShowing: @escaping (Int) -> Void, onGone: @escaping (Set<Int>) -> Void) {
-        self.sent = sent
-        self.session = session
-        self.small = small
-        self.showing = showing
-        self.onShowing = onShowing
-        self.onGone = onGone
-        pages = small.keys.sorted()
-    }
+    private var pages: [Int] { thumbnails.keys.sorted() }
 
     var body: some View {
-        // The pages draw at once from the thumbnails, each taking its full picture as it is read.
         CardMediaView(presentation: presentation, session: session,
                       title: PhoneMessages.sentPicturesViewerTitle(),
-                      onIndex: { at in let shown = drawn; if shown.indices.contains(at) { onShowing(shown[at].index) } })
-            .id(pages)
-            .task(id: pages) {
-                for index in [showing] + pages.filter({ $0 != showing }) where full[index] == nil && !gone.contains(index) {
+                      onIndex: { at in if pages.indices.contains(at) { onShowing(pages[at]) } })
+            .task {
+                for index in [showing] + pages.filter({ $0 != showing }) {
                     guard let answer = await session.sentPicture(sent, number: index + 1) else { continue }
                     if Task.isCancelled { return }
-                    if let data = answer.image { full[index] = data } else { gone.insert(index) }
+                    if let data = answer.image {
+                        full[index] = "data:\(sent.pictures[index].mimeType);base64,\(data.base64EncodedString())"
+                    } else {
+                        gone.insert(index)
+                        onGone(index)
+                    }
                 }
             }
-            .onDisappear { if !gone.isEmpty { onGone(gone) } }
-    }
-
-    /// Each page's picture: the full one once read, else the thumbnail the row drew.
-    private var drawn: [(index: Int, src: String)] {
-        pages.compactMap { index in
-            let picture = sent.pictures[index]
-            if let data = full[index] { return (index, "data:\(picture.mimeType);base64,\(data.base64EncodedString())") }
-            guard let png = small[index]?.pngData() else { return nil }
-            return (index, "data:image/png;base64,\(png.base64EncodedString())")
-        }
     }
 
     private var presentation: PhoneJSON {
-        let shown = drawn
-        let pictures: [PhoneJSON] = shown.map { page in
-            let name = PhoneSentPictureRow.name(sent.pictures[page.index].name)
+        let pictures: [PhoneJSON] = pages.map { index in
+            let name = PhoneSentPictureRow.name(sent.pictures[index].name)
             return .object([
-                "src": .string(page.src),
-                "alt": .string(gone.contains(page.index) ? "\(name). \(PhoneMessages.sentPictureGone())" : name),
+                "src": .string(full[index] ?? thumbnails[index] ?? ""),
+                "alt": .string(gone.contains(index) ? "\(name). \(PhoneMessages.sentPictureGone())" : name),
             ])
         }
         return .object(["type": .string("pictures"), "pictures": .array(pictures),
-                        "index": .number(Double(shown.firstIndex { $0.index == showing } ?? 0))])
+                        "index": .number(Double(pages.firstIndex(of: showing) ?? 0))])
     }
 }
 
