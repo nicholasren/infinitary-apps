@@ -1,4 +1,4 @@
-import { type SentFile, sentFileSchema } from "@shared/attachments";
+import { type SentFile, sentFileSchema, wordsWithFiles } from "@shared/attachments";
 
 /**
  * Files you sent (docs/composer.md, "Files you sent"): the text files a
@@ -59,4 +59,35 @@ function listed(files: unknown): SentFile[] {
     const file = sentFileSchema.safeParse(entry);
     return file.success ? [file.data] : [];
   });
+}
+
+type SteerShape = { actor?: string | null; text: string; data: Record<string, unknown> | null };
+
+/** The words `SteerEventData.words` spans, empty when they typed none; undefined without a span that fits. */
+export function spanWords(steer: SteerShape): string | undefined {
+  const span = steer.data?.words as { from?: unknown; to?: unknown } | undefined;
+  if (!span || typeof span.from !== "number" || typeof span.to !== "number") return undefined;
+  if (span.from > span.to || span.to > steer.text.length) return undefined;
+  return steer.text.slice(span.from, span.to).trim();
+}
+
+/**
+ * The words a captain's steer that sent files typed: those it saved apart
+ * (`SteerEventData.typed`), else the span its text carries; undefined for a
+ * steer that sent no file, or one whose words cannot be found.
+ */
+export function steerTyped(steer: SteerShape): string | undefined {
+  if (steer.actor !== "captain" || !steerFiles(steer).length) return undefined;
+  const typed = steer.data?.typed;
+  return typeof typed === "string" ? typed : spanWords(steer);
+}
+
+/**
+ * A captain's steer as a text-only reader shows it (task history, task
+ * detail, the event stream): their words and the files' names, never the
+ * previews and pointers the crewmate was sent. The saved steer keeps them.
+ */
+export function steerReceipt(steer: SteerShape): string {
+  const typed = steerTyped(steer);
+  return typed === undefined ? steer.text : wordsWithFiles(typed, steerFiles(steer));
 }

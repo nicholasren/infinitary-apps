@@ -27,6 +27,7 @@ import {
   askReceipt,
 } from "../storage/askStore";
 import { readConversation } from "../storage/conversationRead";
+import { steerReceipt } from "../storage/sentFiles";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
 import type { TaskCoverageFields, TaskRecord } from "../storage/taskRecords";
 import { AskThreads, CARRIED_VIA, type ThreadCoverage } from "./askThreads";
@@ -127,8 +128,9 @@ export class TaskCapture {
     return this.writer.asks.get(id);
   }
 
-  /** The view's ask receipt; the saved event and exact model history remain untouched. */
-  eventReceipt(event: Pick<TaskEvent, "kind" | "text" | "data" | "ref">): string {
+  /** The view's ask or steer receipt; the saved event and exact model history remain untouched. */
+  eventReceipt(event: Pick<TaskEvent, "kind" | "text" | "data" | "ref" | "actor">): string {
+    if (event.kind === "steered") return steerReceipt(event);
     if (event.kind !== "ask") return event.text;
     const id = typeof event.data?.askId === "string" ? event.data.askId : event.ref;
     const ask = id ? this.getAsk(id) : undefined;

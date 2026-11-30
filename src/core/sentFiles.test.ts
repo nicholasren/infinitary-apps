@@ -145,6 +145,31 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     expectNoPreview(line);
   });
 
+  it("keeps the steer that delivered a reply to their words and file name in every record reader", async () => {
+    const h = await crewmateCard();
+    h.supervisor.cardActions.replyToCard(
+      h.card.id,
+      "Here is the log",
+      undefined,
+      undefined,
+      undefined,
+      [{ text: LOG }],
+    );
+    await tick();
+    const steer = h.tasks.timeline(h.taskId).findLast((event) => event.kind === "steered");
+    if (!steer) throw new Error("the reply was not delivered as a steer");
+    // The crewmate was sent the preview; the saved steer keeps it.
+    expect(steer.text).toContain("vite: transformed module");
+    // Task detail and the event stream read the steer through its receipt.
+    expect(h.tasks.capture.eventReceipt(steer)).toBe("Here is the log\n[attached pasted-text.txt]");
+    const timeline = new TaskTimeline({ tasks: h.tasks, cards: h.cardStore });
+    const readings = timeline.history(h.taskId);
+    const steerReading = readings.find((reading) => reading.entry.content.kind === "steer");
+    expect(steerReading?.text).toBe("Here is the log\n[attached pasted-text.txt]");
+    expectNoPreview(readings);
+    expectNoPreview(timeline.entries(h.taskId));
+  });
+
   it("keeps a reply's words and row in the Crewmate tab when the timeline redacts a secret in the pasted log", async () => {
     const h = await crewmateCard();
     const log = `Authorization: Bearer abcdefghijklmnop1234567890\n${LOG}`;

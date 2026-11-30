@@ -22,7 +22,7 @@ import { planItemStateSchema } from "@shared/taskPlan";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { runsTaskCommand, taskCommandShown } from "../axi/names";
 import { redactObserveText } from "../observe/redact";
-import { steerFiles } from "../storage/sentFiles";
+import { spanWords, steerFiles, steerTyped } from "../storage/sentFiles";
 import { steerPictures } from "../storage/sentPictureRead";
 import {
   CLIENT_INTERRUPT_NOTICE,
@@ -396,10 +396,7 @@ function steerLine(
       : undefined;
   // A line that sent files shows the captain's words and a row for each,
   // never their previews; one whose words cannot be found shows its whole text.
-  const typed =
-    from === "captain" && steerFiles(steer).length
-      ? (savedTyped(steer) ?? spanWords(steer))
-      : undefined;
+  const typed = steerTyped(steer);
   const files = typed !== undefined ? sentFilesOf(steerFiles(steer)) : undefined;
   return {
     kind: "sent",
@@ -434,23 +431,9 @@ function senderOf(event: TaskEvent): CrewSender {
   return event.actor === "captain" ? "captain" : event.actor === "firstmate" ? "firstmate" : "app";
 }
 
-/** The words a steer that sent files saved apart (`SteerEventData.typed`); absent on one saved before. */
-function savedTyped(steer: TaskEvent): string | undefined {
-  const typed = steer.data?.typed;
-  return typeof typed === "string" ? typed : undefined;
-}
-
 /** The captain's own words in a steer that carries them (`SteerEventData.words`). */
 function captainWords(steer: TaskEvent): string | undefined {
   return spanWords(steer) || undefined;
-}
-
-/** The words `SteerEventData.words` spans, empty when they typed none; undefined without a span that fits. */
-function spanWords(steer: TaskEvent): string | undefined {
-  const span = steer.data?.words as { from?: unknown; to?: unknown } | undefined;
-  if (!span || typeof span.from !== "number" || typeof span.to !== "number") return undefined;
-  if (span.from > span.to || span.to > steer.text.length) return undefined;
-  return steer.text.slice(span.from, span.to).trim();
 }
 
 /** A line placed among the others by its time, after every line at or before it. */
