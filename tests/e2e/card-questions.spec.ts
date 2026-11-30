@@ -1476,17 +1476,17 @@ test("the card's one field replies on Chat and goes with whichever choice the ca
       ]),
     });
 
-    // The past card shows what went with the choice: the words as one quiet line, and the
-    // picture by name (INF-5608's plan, item 11).
+    // The past card shows what went with the choice: the words as one quiet line (INF-5608's
+    // plan, item 11), and the picture small, read from its kept copy (INF-7521's plan, part 2).
     await page.evaluate((id) => window.infinitary.cards.showPast(id), card?.id as string);
     const past = page.locator(`[data-past-card="${card?.id}"]`);
     await expect(past).toBeVisible();
     await expect(shownEntry(page).locator("[data-past-card-words]")).toHaveText(
       `${PAST_CARD_WORDS_LEAD} ${COMMENT}`,
     );
-    await expect(shownEntry(page).locator("[data-past-card-pictures]")).toHaveText(
-      m.cardPastPictures({ count: 1, names: "theme.png" }),
-    );
+    const picture = shownEntry(page).locator('[data-sent-picture="1"]');
+    await expect(picture).toHaveAccessibleName("theme.png");
+    await expect(picture.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
     await expect(shownEntry(page).getByRole("textbox")).toHaveCount(0);
   } finally {
     await launched.close();
