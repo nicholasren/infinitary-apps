@@ -45,7 +45,53 @@ import {
 import { ROW_GAP, SettingError } from "./settingRows";
 
 /** The next dates the schedule makes, read for the spec they were read for. */
-type Dates = { key: string; dates: number[]; refused?: string };
+export type Dates = { key: string; dates: number[]; refused?: string };
+
+/**
+ * Preview's body: what is in the way of a run, or what a run would send.
+ * A refused schedule says why, as the When caption does, never that its
+ * time passed.
+ */
+export function PreviewBody({
+  spec,
+  prompt,
+  shown,
+  projectId,
+  listened,
+  projects,
+  where,
+}: {
+  spec: AutomationSpec | string;
+  prompt: string;
+  shown: Dates | null;
+  projectId: string | undefined;
+  listened: Listenable | undefined;
+  projects: readonly ProjectView[];
+  where: string | null;
+}) {
+  if (typeof spec === "string") return <span style={NOTE_STYLE}>{spec}</span>;
+  if (shown?.refused) return <span style={NOTE_STYLE}>{shown.refused}</span>;
+  if (!prompt.trim()) return <span style={NOTE_STYLE}>{m.settingsAutomationWritePrompt()}</span>;
+  const dates = shown?.dates ?? null;
+  if (spec.kind !== "event" && dates === null) return null;
+  return (
+    <Facts
+      preview
+      facts={reviewFacts(
+        {
+          spec,
+          dates: dates ?? [],
+          prompt: previewPrompt(spec, prompt, dates ?? [], Date.now()),
+          projectId,
+          listened,
+        },
+        projects,
+        where,
+        { zoneNote: true },
+      )}
+    />
+  );
+}
 
 /** The Turn on step: the save it turns on, and what the rule will do. */
 type Review = { save: AutomationSave; spec: AutomationSpec; dates: number[]; prompt: string };
@@ -295,27 +341,15 @@ export function AutomationSetup({
           {m.settingsAutomationPreview()}
         </summary>
         <div style={{ marginTop: "var(--space-2)" }}>
-          {typeof spec === "string" ? (
-            <span style={NOTE_STYLE}>{spec}</span>
-          ) : !form.prompt.trim() ? (
-            <span style={NOTE_STYLE}>{m.settingsAutomationWritePrompt()}</span>
-          ) : spec.kind !== "event" && shownDates === null ? null : (
-            <Facts
-              preview
-              facts={reviewFacts(
-                {
-                  spec,
-                  dates: shownDates ?? [],
-                  prompt: previewPrompt(spec, form.prompt, shownDates ?? [], Date.now()),
-                  projectId: form.projectId || undefined,
-                  listened,
-                },
-                projects,
-                where,
-                { zoneNote: true },
-              )}
-            />
-          )}
+          <PreviewBody
+            spec={spec}
+            prompt={form.prompt}
+            shown={shown}
+            projectId={form.projectId || undefined}
+            listened={listened}
+            projects={projects}
+            where={where}
+          />
         </div>
       </details>
       <SettingError error={error} />

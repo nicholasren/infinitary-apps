@@ -1624,6 +1624,11 @@ export class Scheduler {
     return this.require(id);
   }
 
+  /** The saved rule, or undefined when there is none, for a check that leaves the refusal to the change. */
+  saved(id: string): ScheduleRecord | undefined {
+    return this.options.store.get(id);
+  }
+
   /** A rule's newest notes version, an empty one when they were cleared, or undefined when it has none. */
   notes(id: string): RuleNotesVersion | undefined {
     return this.options.store.notes(id);

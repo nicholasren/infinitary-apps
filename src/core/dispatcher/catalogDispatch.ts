@@ -145,7 +145,9 @@ export function createCatalogDispatch({
                 () => {
                   // Judged on the rule as it stands, in the same step as the change.
                   if (asked === channel)
-                    keepSeveralTimes(channel, callArgs, actor, () => services.scheduler.rules());
+                    keepSeveralTimes(channel, callArgs, actor, (id) =>
+                      services.scheduler.saved(id),
+                    );
                   return (handlers[asked as keyof CoreHandlers] as (...a: unknown[]) => unknown)(
                     ...callArgs,
                   );

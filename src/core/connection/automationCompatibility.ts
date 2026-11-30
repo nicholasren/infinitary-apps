@@ -48,12 +48,12 @@ export function keepSeveralTimes(
   channel: string,
   args: readonly unknown[],
   actor: ActionActor,
-  rules: () => readonly { id: string; spec: AutomationSpec }[],
+  saved: (id: string) => { spec: AutomationSpec } | undefined,
 ): void {
   if (!RULE_CHANGES.has(channel) || actor.kind !== "captain" || !actor.view) return;
   if (listsChange(actor.viewChanges, AUTOMATION_SEVERAL_TIMES)) return;
   const first = args[0];
   const id = typeof first === "string" ? first : (first as { id?: string } | undefined)?.id;
-  const rule = id === undefined ? undefined : rules().find((each) => each.id === id);
+  const rule = id === undefined ? undefined : saved(id);
   if (rule && severalTimes(rule)) throw new Error(m.settingsAutomationUpdateForTimes());
 }
