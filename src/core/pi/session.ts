@@ -72,6 +72,7 @@ import {
   type ObservedRequest,
   type PiRequestClock,
   piSessionEvents,
+  REQUEST_END_ENTRY,
   usageFromMessage,
 } from "./piEvents";
 import { createCrewmateResourceLoader } from "./piResourceLoader";
@@ -265,6 +266,10 @@ export function rewriteTimedOutTurn(event: unknown, cut: boolean, errorMessage: 
 
 /** The requests each session's runtime sent (`observeRequests`), for marking them. */
 const sentRequests = new WeakMap<AgentSession, readonly ObservedRequest[]>();
+/** Each session's running summary, shared by its subscriptions (`PiRequestClock.summary`). */
+const summaries = new WeakMap<AgentSession, { from?: number }>();
+/** The newest request end each session kept, so its subscriptions save it once. */
+const keptEnds = new WeakMap<AgentSession, number>();
 
 /**
  * The session's cache facts for marking its requests: each observed
@@ -280,6 +285,16 @@ function requestClock(session: AgentSession): PiRequestClock {
     entries: () => session.sessionManager.getBranch(),
     now: Date.now,
     requests: () => sentRequests.get(session) ?? [],
+    summary: () => {
+      const shared = summaries.get(session) ?? {};
+      summaries.set(session, shared);
+      return shared;
+    },
+    keepEnd: (endedAt) => {
+      if (keptEnds.get(session) === endedAt) return;
+      keptEnds.set(session, endedAt);
+      session.sessionManager.appendCustomEntry(REQUEST_END_ENTRY, { endedAt });
+    },
   };
 }
 

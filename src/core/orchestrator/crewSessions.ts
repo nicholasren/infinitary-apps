@@ -1329,8 +1329,9 @@ export class CrewSessions {
     // each conversation is written down before the new copy reads it.
     if (session?.isStreaming() || (session && this.core.updates.savedHere())) {
       const unsubscribe = session.subscribe((event) => {
-        if ((event.type === "turn_end" || event.type === "tool_end") && event.usage) {
-          this.core.turns.recordUsage(runtime, event.usage);
+        if (event.type === "turn_end" || event.type === "tool_end") {
+          if (event.usage) this.core.turns.recordUsage(runtime, event.usage);
+          if (event.observed) this.core.turns.recordUsage(runtime, event.observed, true);
         }
       });
       const released: Promise<void> = session

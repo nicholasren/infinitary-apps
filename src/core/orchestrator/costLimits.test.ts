@@ -193,6 +193,37 @@ describe("CostLimits", () => {
     await h.supervisor.disposeAll();
   });
 
+  // The usage ledger's request marks (docs/usage.md, "What a request was"):
+  // a request Observe alone records was never an accounting record, so it
+  // is no response a cost limit is met at.
+  it("checks no limit for a request only Observe records, and checks at the next priced response", async () => {
+    const h = costSetup();
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Rewrite the importer",
+      intent: intentOf("rewrite the importer"),
+    });
+    await tick();
+    // Spend over the limit that no response has met yet.
+    h.usage().record({ taskId, at: Date.now(), usage: { input: 1, output: 1, cost: 51 } });
+    h.crewmate.emit({
+      type: "turn_end",
+      taskId: "",
+      observed: { request: { kind: "turn" } },
+    } as Parameters<typeof h.crewmate.emit>[0]);
+    await tick();
+    expect(h.store().hold(taskId)).toBeUndefined();
+    expect(
+      h
+        .usage()
+        .requestsOf(taskId, 1)
+        ?.kinds.map(({ kind }) => kind),
+    ).toEqual(["turn", "unmarked"]);
+    h.respond(1);
+    await tick();
+    expect(h.store().hold(taskId)).toMatchObject({ limitUsd: 50, spentUsd: 52 });
+    await h.supervisor.disposeAll();
+  });
+
   it("counts a part's spend against the task it sits under", async () => {
     const h = costSetup();
     const { taskId } = await h.supervisor.intake.commission({

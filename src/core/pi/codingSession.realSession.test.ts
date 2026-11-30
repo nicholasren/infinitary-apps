@@ -1,5 +1,6 @@
 import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
@@ -136,6 +137,74 @@ describe("the Pi coding session's production contract", () => {
       },
     ]);
     expect(seen.some((event) => (event as { type: string }).type === "turn_closed")).toBe(false);
+  });
+
+  // The usage ledger's request marks (docs/usage.md, "What a request was").
+  it("hands a running summary to a listener subscribed during it, and saves its first call's end once", async () => {
+    const listeners = new Set<(event: unknown) => void>();
+    piMocks.agentSession.subscribe.mockImplementation(((listener: (event: unknown) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }) as never);
+    const saved: unknown[] = [];
+    const appendCustomEntry = vi.fn((customType: string, data: unknown) =>
+      saved.push({ type: "custom", customType, data }),
+    );
+    Object.assign(piMocks.agentSession, {
+      sessionManager: { getBranch: () => saved, appendCustomEntry },
+    });
+    const replies = [
+      { stopReason: "stop", usage: { input: 90_000, output: 3_000, cost: { total: 0.1 } } },
+      { stopReason: "error", usage: { input: 0, output: 0, cost: { total: 0 } } },
+    ];
+    const runtime = {
+      getModels: () => catalogue,
+      streamSimple: () => {
+        const stream = createAssistantMessageEventStream();
+        const reply = replies.shift();
+        queueMicrotask(() =>
+          stream.end({ role: "assistant", content: [], timestamp: Date.now(), ...reply } as never),
+        );
+        return stream;
+      },
+    } as unknown as ModelRuntime;
+    try {
+      const session = await openCodingSession({ ...spec, modelRuntime: runtime });
+      const observed = (
+        (piMocks.createAgentSession.mock.calls.at(-1) as unknown[])[0] as {
+          modelRuntime: ModelRuntime;
+        }
+      ).modelRuntime;
+      const first: unknown[] = [];
+      const leave = session.subscribe((event) => first.push(event));
+      const raw = (event: unknown) => {
+        for (const listener of [...listeners]) listener(event);
+      };
+      raw({ type: "compaction_start", reason: "threshold" });
+      const model = { provider: "openai", id: "gpt-5.5", api: "openai-responses" } as never;
+      for (let call = 0; call < 2; call++) {
+        await observed.streamSimple(model, { messages: [] }, { cacheRetention: "none" }).result();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      // As a disposed crewmate hands over: the closing listener subscribes, the old one leaves.
+      const closing: unknown[] = [];
+      session.subscribe((event) => closing.push(event));
+      session.subscribe(() => {});
+      leave();
+      raw({ type: "compaction_end", reason: "threshold", aborted: false, errorMessage: "failed" });
+      const ended = closing.find((event) => (event as { type: string }).type === "tool_end");
+      expect(ended).toMatchObject({
+        observed: { requests: [{ input: 90_000, output: 3_000 }], request: { kind: "summary" } },
+      });
+      expect((ended as { usage?: unknown }).usage).toBeUndefined();
+      expect(first.some((event) => (event as { type: string }).type === "tool_end")).toBe(false);
+      // Pi saved no compaction; the first call's end is kept once for a reopened conversation.
+      expect(appendCustomEntry).toHaveBeenCalledTimes(1);
+      expect(appendCustomEntry.mock.calls[0]?.[0]).toBe("fm-request-end");
+    } finally {
+      Reflect.deleteProperty(piMocks.agentSession, "sessionManager");
+      piMocks.agentSession.subscribe.mockImplementation(() => () => {});
+    }
   });
 
   it("does not deliver a cut request Pi retries inside the same prompt", async () => {

@@ -687,10 +687,9 @@ describe("what each Pi request was", () => {
     translate({ type: "message_end", message: silent });
     const ended = translate({ type: "turn_end", message: silent, toolResults: [] });
     // Settings had no record for it; Observe counts it.
-    expect(ended.find((event) => event.type === "turn_end")?.usage).toEqual({
-      observeOnly: true,
-      request: { kind: "turn" },
-    });
+    const end = ended.find((event) => event.type === "turn_end");
+    expect(end?.type === "turn_end" && end.usage).toBeUndefined();
+    expect(end?.type === "turn_end" && end.observed).toEqual({ request: { kind: "turn" } });
     // A request refused before the provider counted anything stays unrecorded.
     const refused = {
       role: "assistant",

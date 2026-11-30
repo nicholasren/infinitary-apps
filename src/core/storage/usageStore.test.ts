@@ -1201,8 +1201,8 @@ describe("UsageStore, what each request was", () => {
       taskId: "long-task",
       model: { provider: "openai-codex", id: "gpt-5.5" },
       at,
+      observed: true,
       usage: {
-        observeOnly: true,
         requests: [
           {
             input: 90_000,
@@ -1216,13 +1216,31 @@ describe("UsageStore, what each request was", () => {
       },
     });
     expect(written).toEqual([]);
+    // A request-only turn keeps its pause and the message that woke it.
+    store.record({
+      taskId: "long-task",
+      at: at + 60_000,
+      observed: true,
+      wokenBy: "card-choice",
+      usage: { request: { kind: "turn", pauseMs: 60_000, reread: false } },
+    });
+    expect(
+      db
+        .prepare(
+          "SELECT request_kind AS kind, pause_ms AS pauseMs, woken_by AS wokenBy FROM usage_requests ORDER BY id",
+        )
+        .all(),
+    ).toEqual([
+      { kind: "summary", pauseMs: null, wokenBy: null },
+      { kind: "turn", pauseMs: 60_000, wokenBy: "card-choice" },
+    ]);
     expect(db.prepare("SELECT COUNT(*) AS rows FROM usage_events").get()).toEqual({ rows: 1 });
     expect(store.byTask("long-task")[0]).toMatchObject({ records: 1, input: 1_000 });
     expect(new CostLimitStore(db).familySpend("long-task")).toEqual({ usd: 0, unpriced: 1 });
     // The task's record count is unchanged, yet Observe's answer includes the new request.
     expect(store.requestsOf("long-task", 1)?.kinds).toMatchObject([
       { kind: "summary", records: 1, input: 90_000, output: 3_000, cost: 0.102 },
-      { kind: "turn", records: 1, input: 1_000 },
+      { kind: "turn", records: 2, input: 1_000 },
     ]);
   });
 });

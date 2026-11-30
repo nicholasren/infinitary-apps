@@ -81714,10 +81714,6 @@
                           "cacheWrite"
                         ]
                       }
-                    },
-                    "observeOnly": {
-                      "type": "boolean",
-                      "const": true
                     }
                   }
                 },
@@ -100308,10 +100304,256 @@
                                           "cacheWrite"
                                         ]
                                       }
+                                    }
+                                  }
+                                },
+                                "observed": {
+                                  "type": "object",
+                                  "properties": {
+                                    "input": {
+                                      "type": "number"
                                     },
-                                    "observeOnly": {
-                                      "type": "boolean",
-                                      "const": true
+                                    "output": {
+                                      "type": "number"
+                                    },
+                                    "cacheRead": {
+                                      "type": "number"
+                                    },
+                                    "cacheWrite": {
+                                      "type": "number"
+                                    },
+                                    "reasoning": {
+                                      "type": "number"
+                                    },
+                                    "cost": {
+                                      "type": "number"
+                                    },
+                                    "costParts": {
+                                      "type": "object",
+                                      "properties": {
+                                        "input": {
+                                          "type": "number"
+                                        },
+                                        "output": {
+                                          "type": "number"
+                                        },
+                                        "cacheRead": {
+                                          "type": "number"
+                                        },
+                                        "cacheWrite": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    },
+                                    "costSource": {
+                                      "type": "string",
+                                      "enum": [
+                                        "listed-prices",
+                                        "claude",
+                                        "reported"
+                                      ]
+                                    },
+                                    "request": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "turn"
+                                            },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
+                                            },
+                                            "pauseMs": {
+                                              "type": "number"
+                                            },
+                                            "reread": {
+                                              "type": "boolean"
+                                            },
+                                            "assumedLifetime": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "dropped": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "summary",
+                                                "warm"
+                                              ]
+                                            },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "models": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "input": {
+                                            "type": "number"
+                                          },
+                                          "output": {
+                                            "type": "number"
+                                          },
+                                          "cacheRead": {
+                                            "type": "number"
+                                          },
+                                          "cacheWrite": {
+                                            "type": "number"
+                                          },
+                                          "reasoning": {
+                                            "type": "number"
+                                          },
+                                          "cost": {
+                                            "type": "number"
+                                          },
+                                          "costParts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "number"
+                                              },
+                                              "output": {
+                                                "type": "number"
+                                              },
+                                              "cacheRead": {
+                                                "type": "number"
+                                              },
+                                              "cacheWrite": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "costSource": {
+                                            "type": "string",
+                                            "enum": [
+                                              "listed-prices",
+                                              "claude",
+                                              "reported"
+                                            ]
+                                          },
+                                          "model": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        },
+                                        "required": [
+                                          "model"
+                                        ]
+                                      }
+                                    },
+                                    "requests": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "input": {
+                                            "type": "number"
+                                          },
+                                          "output": {
+                                            "type": "number"
+                                          },
+                                          "cacheRead": {
+                                            "type": "number"
+                                          },
+                                          "cacheWrite": {
+                                            "type": "number"
+                                          },
+                                          "reasoning": {
+                                            "type": "number"
+                                          },
+                                          "cost": {
+                                            "type": "number"
+                                          },
+                                          "costParts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "number"
+                                              },
+                                              "output": {
+                                                "type": "number"
+                                              },
+                                              "cacheRead": {
+                                                "type": "number"
+                                              },
+                                              "cacheWrite": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "costSource": {
+                                            "type": "string",
+                                            "enum": [
+                                              "listed-prices",
+                                              "claude",
+                                              "reported"
+                                            ]
+                                          },
+                                          "measured": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "input",
+                                                "output",
+                                                "cacheRead",
+                                                "cacheWrite"
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "measured": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "input",
+                                          "output",
+                                          "cacheRead",
+                                          "cacheWrite"
+                                        ]
+                                      }
                                     }
                                   }
                                 }
@@ -100581,10 +100823,256 @@
                                           "cacheWrite"
                                         ]
                                       }
+                                    }
+                                  }
+                                },
+                                "observed": {
+                                  "type": "object",
+                                  "properties": {
+                                    "input": {
+                                      "type": "number"
                                     },
-                                    "observeOnly": {
-                                      "type": "boolean",
-                                      "const": true
+                                    "output": {
+                                      "type": "number"
+                                    },
+                                    "cacheRead": {
+                                      "type": "number"
+                                    },
+                                    "cacheWrite": {
+                                      "type": "number"
+                                    },
+                                    "reasoning": {
+                                      "type": "number"
+                                    },
+                                    "cost": {
+                                      "type": "number"
+                                    },
+                                    "costParts": {
+                                      "type": "object",
+                                      "properties": {
+                                        "input": {
+                                          "type": "number"
+                                        },
+                                        "output": {
+                                          "type": "number"
+                                        },
+                                        "cacheRead": {
+                                          "type": "number"
+                                        },
+                                        "cacheWrite": {
+                                          "type": "number"
+                                        }
+                                      }
+                                    },
+                                    "costSource": {
+                                      "type": "string",
+                                      "enum": [
+                                        "listed-prices",
+                                        "claude",
+                                        "reported"
+                                      ]
+                                    },
+                                    "request": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "const": "turn"
+                                            },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
+                                            },
+                                            "pauseMs": {
+                                              "type": "number"
+                                            },
+                                            "reread": {
+                                              "type": "boolean"
+                                            },
+                                            "assumedLifetime": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "dropped": {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ]
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "kind": {
+                                              "type": "string",
+                                              "enum": [
+                                                "summary",
+                                                "warm"
+                                              ]
+                                            },
+                                            "measured": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "input",
+                                                  "output",
+                                                  "cacheRead",
+                                                  "cacheWrite"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "kind"
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "models": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "input": {
+                                            "type": "number"
+                                          },
+                                          "output": {
+                                            "type": "number"
+                                          },
+                                          "cacheRead": {
+                                            "type": "number"
+                                          },
+                                          "cacheWrite": {
+                                            "type": "number"
+                                          },
+                                          "reasoning": {
+                                            "type": "number"
+                                          },
+                                          "cost": {
+                                            "type": "number"
+                                          },
+                                          "costParts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "number"
+                                              },
+                                              "output": {
+                                                "type": "number"
+                                              },
+                                              "cacheRead": {
+                                                "type": "number"
+                                              },
+                                              "cacheWrite": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "costSource": {
+                                            "type": "string",
+                                            "enum": [
+                                              "listed-prices",
+                                              "claude",
+                                              "reported"
+                                            ]
+                                          },
+                                          "model": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          }
+                                        },
+                                        "required": [
+                                          "model"
+                                        ]
+                                      }
+                                    },
+                                    "requests": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "input": {
+                                            "type": "number"
+                                          },
+                                          "output": {
+                                            "type": "number"
+                                          },
+                                          "cacheRead": {
+                                            "type": "number"
+                                          },
+                                          "cacheWrite": {
+                                            "type": "number"
+                                          },
+                                          "reasoning": {
+                                            "type": "number"
+                                          },
+                                          "cost": {
+                                            "type": "number"
+                                          },
+                                          "costParts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "number"
+                                              },
+                                              "output": {
+                                                "type": "number"
+                                              },
+                                              "cacheRead": {
+                                                "type": "number"
+                                              },
+                                              "cacheWrite": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "costSource": {
+                                            "type": "string",
+                                            "enum": [
+                                              "listed-prices",
+                                              "claude",
+                                              "reported"
+                                            ]
+                                          },
+                                          "measured": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "input",
+                                                "output",
+                                                "cacheRead",
+                                                "cacheWrite"
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "measured": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "input",
+                                          "output",
+                                          "cacheRead",
+                                          "cacheWrite"
+                                        ]
+                                      }
                                     }
                                   }
                                 }
@@ -105323,10 +105811,256 @@
                         "cacheWrite"
                       ]
                     }
+                  }
+                }
+              },
+              "observed": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "number"
                   },
-                  "observeOnly": {
-                    "type": "boolean",
-                    "const": true
+                  "output": {
+                    "type": "number"
+                  },
+                  "cacheRead": {
+                    "type": "number"
+                  },
+                  "cacheWrite": {
+                    "type": "number"
+                  },
+                  "reasoning": {
+                    "type": "number"
+                  },
+                  "cost": {
+                    "type": "number"
+                  },
+                  "costParts": {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "costSource": {
+                    "type": "string",
+                    "enum": [
+                      "listed-prices",
+                      "claude",
+                      "reported"
+                    ]
+                  },
+                  "request": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "turn"
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
+                          },
+                          "pauseMs": {
+                            "type": "number"
+                          },
+                          "reread": {
+                            "type": "boolean"
+                          },
+                          "assumedLifetime": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "dropped": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "summary",
+                              "warm"
+                            ]
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      }
+                    ]
+                  },
+                  "models": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "reasoning": {
+                          "type": "number"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "costParts": {
+                          "type": "object",
+                          "properties": {
+                            "input": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "costSource": {
+                          "type": "string",
+                          "enum": [
+                            "listed-prices",
+                            "claude",
+                            "reported"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "model"
+                      ]
+                    }
+                  },
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "reasoning": {
+                          "type": "number"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "costParts": {
+                          "type": "object",
+                          "properties": {
+                            "input": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "costSource": {
+                          "type": "string",
+                          "enum": [
+                            "listed-prices",
+                            "claude",
+                            "reported"
+                          ]
+                        },
+                        "measured": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "input",
+                              "output",
+                              "cacheRead",
+                              "cacheWrite"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "measured": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    }
                   }
                 }
               }
@@ -105596,10 +106330,256 @@
                         "cacheWrite"
                       ]
                     }
+                  }
+                }
+              },
+              "observed": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "number"
                   },
-                  "observeOnly": {
-                    "type": "boolean",
-                    "const": true
+                  "output": {
+                    "type": "number"
+                  },
+                  "cacheRead": {
+                    "type": "number"
+                  },
+                  "cacheWrite": {
+                    "type": "number"
+                  },
+                  "reasoning": {
+                    "type": "number"
+                  },
+                  "cost": {
+                    "type": "number"
+                  },
+                  "costParts": {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "type": "number"
+                      },
+                      "output": {
+                        "type": "number"
+                      },
+                      "cacheRead": {
+                        "type": "number"
+                      },
+                      "cacheWrite": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "costSource": {
+                    "type": "string",
+                    "enum": [
+                      "listed-prices",
+                      "claude",
+                      "reported"
+                    ]
+                  },
+                  "request": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "turn"
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
+                          },
+                          "pauseMs": {
+                            "type": "number"
+                          },
+                          "reread": {
+                            "type": "boolean"
+                          },
+                          "assumedLifetime": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "dropped": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "summary",
+                              "warm"
+                            ]
+                          },
+                          "measured": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "input",
+                                "output",
+                                "cacheRead",
+                                "cacheWrite"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      }
+                    ]
+                  },
+                  "models": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "reasoning": {
+                          "type": "number"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "costParts": {
+                          "type": "object",
+                          "properties": {
+                            "input": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "costSource": {
+                          "type": "string",
+                          "enum": [
+                            "listed-prices",
+                            "claude",
+                            "reported"
+                          ]
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "model"
+                      ]
+                    }
+                  },
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "reasoning": {
+                          "type": "number"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "costParts": {
+                          "type": "object",
+                          "properties": {
+                            "input": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "costSource": {
+                          "type": "string",
+                          "enum": [
+                            "listed-prices",
+                            "claude",
+                            "reported"
+                          ]
+                        },
+                        "measured": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "input",
+                              "output",
+                              "cacheRead",
+                              "cacheWrite"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "measured": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "input",
+                        "output",
+                        "cacheRead",
+                        "cacheWrite"
+                      ]
+                    }
                   }
                 }
               }

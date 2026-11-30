@@ -331,7 +331,25 @@ export type PiRequestClock = {
   now(): number;
   /** The session's newest model requests, oldest first; absent when nothing observes them. */
   requests?(): readonly ObservedRequest[];
+  /**
+   * The running summary's first request, shared by every subscription to the
+   * session: a listener subscribed while the summary runs (the closing
+   * listener a disposed crewmate hands over to) never saw its start.
+   */
+  summary?(): { from?: number };
+  /**
+   * Saves when a request ended that left no entry of its own, so a reopened
+   * session measures its next pause from it (`REQUEST_END_ENTRY`).
+   */
+  keepEnd?(endedAt: number): void;
 };
+
+/**
+ * The custom entry a session saves for a request that left no entry of its
+ * own: a summary whose history call went through before a later call failed,
+ * which Pi saves no compaction for.
+ */
+export const REQUEST_END_ENTRY = "fm-request-end";
 
 /** One model request the session's runtime sent (`observeRequests`). */
 export type ObservedRequest = {
@@ -373,6 +391,9 @@ function requestEnd(entry: unknown): number | undefined {
   const stamp = typeof saved?.timestamp === "string" ? Date.parse(saved.timestamp) : Number.NaN;
   if (saved?.type === "compaction" || saved?.type === "usage")
     return Number.isNaN(stamp) ? undefined : stamp;
+  const kept = saved as { type?: unknown; customType?: unknown; data?: { endedAt?: unknown } };
+  if (kept?.type === "custom" && kept.customType === REQUEST_END_ENTRY)
+    return typeof kept.data?.endedAt === "number" ? kept.data.endedAt : undefined;
   const message = saved?.type === "message" ? saved.message : undefined;
   if (message?.role !== "assistant" || failedRequest(message)) return undefined;
   if (typeof message.timestamp === "number" && typeof message.durationMs === "number")
@@ -474,7 +495,11 @@ export function piSessionEvents(
       const start = typeof assistant.timestamp === "number" ? assistant.timestamp : Infinity;
       endBeforeCurrent = lastEnd ?? previousRequestEnd(clock.entries(), start);
     }
-    if (type === "compaction_start") summaryFrom = (clock.requests?.().at(-1)?.seq ?? -1) + 1;
+    if (type === "compaction_start") {
+      summaryFrom = (clock.requests?.().at(-1)?.seq ?? -1) + 1;
+      const shared = clock.summary?.();
+      if (shared) shared.from = summaryFrom;
+    }
     if (assistant?.role === "assistant" && type === "message_end" && !failedRequest(assistant)) {
       lastEnd =
         typeof assistant.timestamp === "number" && typeof assistant.durationMs === "number"
@@ -488,8 +513,11 @@ export function piSessionEvents(
       // request, even when a later call of the same summary failed.
       const end = summaryCalls?.filter((call) => !failedRequest(call.message)).at(-1)?.endedAt;
       const compact = event as { aborted?: unknown; errorMessage?: unknown; result?: unknown };
+      const saved = compact.result && !compact.aborted && !compact.errorMessage;
       if (end !== undefined) advance(end);
-      else if (compact.result && !compact.aborted && !compact.errorMessage) advance(clock.now());
+      else if (saved) advance(clock.now());
+      // Pi saves no compaction for a summary that failed after a call went through.
+      if (end !== undefined && !saved) clock.keepEnd?.(end);
     }
     // A summary or a cache warm the session saved is the conversation's newest request.
     if (type === "entry_appended") {
@@ -519,11 +547,10 @@ export function piSessionEvents(
           (request) =>
             (request.message as { timestamp?: unknown } | undefined)?.timestamp === start,
         );
-      // A request that went through with no counts at all (a provider that
-      // sent no usage chunk) had no record before; Observe alone counts it.
-      const usage =
-        seat.usage ??
-        (sent && !failedRequest(message) ? { observeOnly: true as const } : undefined);
+      // A request that went through with no usage object at all had no
+      // record before; it rides beside the usage, for Observe alone.
+      const observed = !seat.usage && sent !== undefined && !failedRequest(message);
+      const usage = seat.usage ?? (observed ? {} : undefined);
       if (!usage) return seat;
       if (failedRequest(message) && refused(usage, measuredCounts(message)))
         return { ...seat, usage: { ...usage, measured: [] } };
@@ -533,7 +560,9 @@ export function piSessionEvents(
         endBeforeCurrent,
         sent ? sent.lifetimeMs : clock.cacheLifetimeMs(),
       );
-      return { ...seat, usage: { ...usage, request } };
+      return observed
+        ? { ...seat, observed: { request } }
+        : { ...seat, usage: { ...usage, request } };
     });
     function markedSummary(seat: SessionEvent): SessionEvent {
       if (type !== "compaction_end" || seat.type !== "tool_end") return seat;
@@ -541,6 +570,8 @@ export function piSessionEvents(
       if (!usage) return seat;
       const { measured, ...counts } = usage as FmUsage & { measured?: MeasuredCount[] };
       const request = { kind: "summary" as const, ...(measured ? { measured } : {}) };
+      // Pi gave no combined result, so no accounting reader had a record.
+      if (!seat.usage) return { ...seat, observed: { ...counts, request } };
       return { ...seat, usage: { ...counts, request } };
     }
   };
@@ -550,7 +581,7 @@ export function piSessionEvents(
    * Undefined when nothing observes the session's requests.
    */
   function takeSummaryCalls(): ObservedRequest[] | undefined {
-    const from = summaryFrom;
+    const from = summaryFrom ?? clock?.summary?.().from;
     summaryFrom = undefined;
     const requests = clock?.requests?.();
     if (!requests || from === undefined) return undefined;
@@ -575,7 +606,7 @@ export function piSessionEvents(
       if (!usage || (failed && refused(usage, measuredCounts(request.message)))) return [];
       return [withMeasured(usage, request.message)];
     });
-    if (!combined) return each.length ? { observeOnly: true, requests: each } : undefined;
+    if (!combined) return each.length ? { requests: each } : undefined;
     if (each.length === 0) return combined;
     if (each.length === 1) {
       const measured = (each[0] as { measured?: MeasuredCount[] }).measured;

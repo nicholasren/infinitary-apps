@@ -1615,6 +1615,8 @@ export const MIGRATIONS: readonly Migration[] = [
       task_id TEXT NOT NULL,
       request_kind TEXT,
       request_calls TEXT NOT NULL,
+      pause_ms INTEGER,
+      woken_by TEXT,
       at INTEGER NOT NULL
     )`);
     // i18n-exempt: SQL, never shown to a person

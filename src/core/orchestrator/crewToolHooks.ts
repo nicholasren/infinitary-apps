@@ -832,6 +832,7 @@ export class CrewToolHooks {
       case "tool_end": {
         task.openCalls.delete(event.callId);
         if (event.usage) this.core.turns.recordUsage(task, event.usage);
+        if (event.observed) this.core.turns.recordUsage(task, event.observed, true);
         break;
       }
       case "turn_end": {
@@ -842,6 +843,7 @@ export class CrewToolHooks {
         task.turnReport = task.currentTurnText.trim() ? task.currentTurnText : undefined;
         task.currentTurnText = "";
         if (event.usage) this.core.turns.recordUsage(task, event.usage);
+        if (event.observed) this.core.turns.recordUsage(task, event.observed, true);
         break;
       }
       default:

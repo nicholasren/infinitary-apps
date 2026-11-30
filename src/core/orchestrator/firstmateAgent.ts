@@ -1713,17 +1713,20 @@ export class FirstmateAgent {
         this.seat.runawayStreak = 0;
         this.seat.runawayRefused = false;
       }
-      if (event.usage) {
+      // `observed` is a request no accounting reader had a record for, kept for Observe.
+      const usage = event.usage ?? event.observed;
+      if (usage) {
         const model = this.seat.session?.modelRef();
         // A dropped attempt leaves the wake to the retry that goes through.
-        const request = event.usage.request;
+        const request = usage.request;
         const wokenBy = request?.kind === "turn" && !request.dropped ? this.wokenBy : undefined;
         if (wokenBy !== undefined) this.wokenBy = undefined;
         this.options.recordUsage?.({
           ...(this.seat.boundAccountId ? { accountId: this.seat.boundAccountId } : {}),
           ...(model ? { model } : {}),
-          usage: event.usage,
+          usage,
           ...(wokenBy !== undefined ? { wokenBy } : {}),
+          ...(event.usage ? {} : { observed: true as const }),
         });
       }
     }

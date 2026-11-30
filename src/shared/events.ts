@@ -122,14 +122,15 @@ export const usageSchema = usageCountsSchema.extend({
    * failed request it measured nothing for keeps its record, measuring none.
    */
   measured: usageMeasuredSchema,
-  /**
-   * Requests Settings never had a record for (one that went through with no
-   * counts, or a summary's calls when Pi gave no combined result): Observe
-   * counts them, and no accounting reader sees them.
-   */
-  observeOnly: z.literal(true).optional(),
 });
 export type FmUsage = z.infer<typeof usageSchema>;
+/**
+ * Requests no accounting reader ever had a record for (one that went through
+ * with no usage at all, or a summary's calls when Pi gave no combined result),
+ * with what the request was. Observe counts them; they ride beside `usage`,
+ * never in it, so a home that does not know them records nothing.
+ */
+const observedSchema = usageSchema.optional();
 export type FmModelUsage = NonNullable<FmUsage["models"]>[number];
 
 export const cutOffSchema = z.object({
@@ -192,8 +193,14 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     isError: z.boolean(),
     /** Usage reported by model-powered tool work, separate from a conversational turn. */
     usage: usageSchema.optional(),
+    observed: observedSchema,
   }),
-  z.object({ type: z.literal("turn_end"), taskId: z.string(), usage: usageSchema.optional() }),
+  z.object({
+    type: z.literal("turn_end"),
+    taskId: z.string(),
+    usage: usageSchema.optional(),
+    observed: observedSchema,
+  }),
   /**
    * A turn that ended in a provider error (Pi resolves these instead of
    * throwing, so without this event the failure would be invisible). The

@@ -53,6 +53,11 @@ export type UsageInput = {
    * (`wakeKindOf`); only on a run's first turn request.
    */
   wokenBy?: string;
+  /**
+   * A request no accounting reader had a record for (`FmEvent` `observed`):
+   * kept in `usage_requests` for Observe alone, never in the ledger.
+   */
+  observed?: true;
   at: number;
 };
 
@@ -327,16 +332,24 @@ export class UsageStore {
           measured: counts.measured ? counts.measured.join(",") : null,
         })),
       );
-    if (input.usage.observeOnly) {
+    if (input.observed) {
       // No accounting record: Settings, reporting and cost limits read only
       // usage_events, which had no row for these requests before.
       const each = requests.length ? requests : [{ measured: request?.measured }];
       this.db
         .prepare(
           // i18n-exempt: SQL, never shown to a person
-          "INSERT INTO usage_requests (task_id, request_kind, request_calls, at) VALUES (?, ?, ?, ?)",
+          `INSERT INTO usage_requests (task_id, request_kind, request_calls, pause_ms, woken_by, at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
         )
-        .run(input.taskId, request?.kind ?? null, callsOf(each), input.at);
+        .run(
+          input.taskId,
+          request?.kind ?? null,
+          callsOf(each),
+          turn?.pauseMs ?? null,
+          input.wokenBy ?? null,
+          input.at,
+        );
       return written;
     }
     if (served.length === 0) {

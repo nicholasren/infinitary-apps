@@ -248,13 +248,14 @@ export function startHomeFirstmate({
     selfSourceFactsAsync: () => readSelfSourceAsync(sourceLocation),
     noteCutOff,
     // The orchestrator's own burn is tracked under the conversation surface.
-    recordUsage: ({ accountId, model, usage, wokenBy }) =>
+    recordUsage: ({ accountId, model, usage, wokenBy, observed }) =>
       recordUsage({
         taskId: "firstmate",
         ...(accountId ? { accountId } : {}),
         ...(model ? { model } : {}),
         usage,
         ...(wokenBy !== undefined ? { wokenBy } : {}),
+        ...(observed ? { observed } : {}),
       }),
     supervisionLog: (limit) => ledger.recent(limit),
     flagMissedEscalation: (input) => ledger.flagMissedEscalation(input),

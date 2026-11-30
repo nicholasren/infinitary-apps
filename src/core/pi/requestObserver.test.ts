@@ -12,7 +12,7 @@ import { UsageStore } from "../storage/usageStore";
 import { customApiStream } from "./customApiStream";
 import type { CustomApiTransport } from "./customApiTransport";
 import { setCustomCacheRetention } from "./customCompaction";
-import { piSessionEvents } from "./piEvents";
+import { piSessionEvents, REQUEST_END_ENTRY } from "./piEvents";
 import { observeRequests } from "./requestObserver";
 import { holdingRecoverableAttempt, rewriteTimedOutTurn } from "./session";
 import type { ModelRuntime } from "./types";
@@ -195,7 +195,9 @@ describe("the requests a session's runtime sent", () => {
   it("records a reply that carried no counts as one turn, none of its counts measured", async () => {
     const silent = await turnAfterTwelveMinutes(server(undefined));
     expect(silent.request).toEqual({ kind: "turn", measured: [], pauseMs: 12 * MINUTE });
-    expect(silent.row).toMatchObject({ measured: "" });
+    // Pi's Chat Completions adapter starts usage at zero, so the record Settings
+    // always had stays, with its figures (a zero estimate is no price), beside no measured count.
+    expect(silent.row).toEqual({ input: 0, cacheRead: 0, cost: null, measured: "" });
     expect(silent.observe).toMatchObject({
       records: 1,
       reported: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -500,7 +502,7 @@ describe("the requests a session's runtime sent", () => {
      * before the next call or still running when the summary ends. Returns the
      * ledger's rows for the summary and the pause of the turn after it.
      */
-    async function summarize(calls: Call[], failed: boolean) {
+    async function summarize(calls: Call[], failed: boolean, options: { handoff?: true } = {}) {
       const queue = [...calls];
       const observed = observeRequests({
         streamSimple: () => {
@@ -510,12 +512,22 @@ describe("the requests a session's runtime sent", () => {
           return stream;
         },
       } as unknown as ModelRuntime);
-      const translate = piSessionEvents("task", () => model.provider, {
+      // The session's saved entries, and the summary its subscriptions share, as session.ts keeps them.
+      const saved: unknown[] = [];
+      const shared: { from?: number } = {};
+      const clock = {
         cacheLifetimeMs: () => 5 * MINUTE,
-        entries: () => [],
+        entries: () => saved,
         now: Date.now,
         requests: () => observed.requests,
-      });
+        summary: () => shared,
+        keepEnd: (endedAt: number) =>
+          saved.push({ type: "custom", customType: REQUEST_END_ENTRY, data: { endedAt } }),
+      };
+      const first = piSessionEvents("task", () => model.provider, clock);
+      // A disposed crewmate's closing listener subscribes while the summary runs.
+      const closing = piSessionEvents("task", () => model.provider, clock);
+      let translate = first;
       const before = {
         role: "assistant",
         timestamp: Date.now() - 20 * MINUTE,
@@ -534,6 +546,7 @@ describe("the requests a session's runtime sent", () => {
         await sent.result();
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
+      if (options.handoff) translate = closing;
       const ended = translate(
         failed
           ? { type: "compaction_end", reason: "threshold", aborted: false, errorMessage: "failed" }
@@ -551,6 +564,14 @@ describe("the requests a session's runtime sent", () => {
       const store = new UsageStore(db);
       if (toolEnd?.type === "tool_end" && toolEnd.usage)
         store.record({ taskId: "long-task", model, at: Date.now(), usage: toolEnd.usage });
+      if (toolEnd?.type === "tool_end" && toolEnd.observed)
+        store.record({
+          taskId: "long-task",
+          model,
+          at: Date.now(),
+          usage: toolEnd.observed,
+          observed: true,
+        });
       const rows = db
         .prepare("SELECT input, output, request_kind AS kind FROM usage_events ORDER BY id")
         .all();
@@ -582,7 +603,15 @@ describe("the requests a session's runtime sent", () => {
       translate({ type: "message_start", message: next });
       const turn = translate({ type: "turn_end", message: next, toolResults: [] });
       const request = turn.find((event) => event.type === "turn_end")?.usage?.request;
-      return { rows, parts, stored, calls: each, request };
+      // The same turn in the conversation reopened from its saved entries.
+      const reopened = piSessionEvents("task", () => model.provider, {
+        ...clock,
+        requests: () => [],
+      });
+      reopened({ type: "message_start", message: next });
+      const again = reopened({ type: "turn_end", message: next, toolResults: [] });
+      const reopenedRequest = again.find((event) => event.type === "turn_end")?.usage?.request;
+      return { rows, parts, stored, calls: each, request, reopenedRequest };
     }
 
     it("keeps Pi's combined result as the one record Settings counts, and each call for Observe", async () => {
@@ -617,6 +646,35 @@ describe("the requests a session's runtime sent", () => {
       const pauseMs = (request as { pauseMs?: number } | undefined)?.pauseMs;
       expect(pauseMs).toBeGreaterThanOrEqual(0);
       expect(pauseMs).toBeLessThan(MINUTE);
+    });
+
+    it("measures a reopened conversation's next pause from the first call's end when the second fails", async () => {
+      const { reopenedRequest } = await summarize(
+        [{ reply: reply(usage(90_000, 3_000), "stop") }, { reply: reply(usage(0, 0), "error") }],
+        true,
+      );
+      // Pi saved no compaction; without the kept end the turn 20 minutes earlier would be the last.
+      const pauseMs = (reopenedRequest as { pauseMs?: number } | undefined)?.pauseMs;
+      expect(pauseMs).toBeGreaterThanOrEqual(0);
+      expect(pauseMs).toBeLessThan(MINUTE);
+    });
+
+    it("records the summary once through a listener that subscribed while it ran", async () => {
+      const { rows, stored, calls } = await summarize(
+        [
+          { reply: reply(usage(90_000, 3_000), "stop", ["input", "output"]) },
+          { reply: reply(usage(12_000, 800), "stop", ["input", "output"]) },
+        ],
+        false,
+        { handoff: true },
+      );
+      expect(rows).toEqual([{ input: 102_000, output: 3_800, kind: "summary" }]);
+      expect(stored).toMatchObject([
+        { input: 90_000, output: 3_000 },
+        { input: 12_000, output: 800 },
+      ]);
+      expect(stored).toHaveLength(2);
+      expect(calls).toEqual([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
     });
 
     it("counts a failed call whose provider reported zero counts, never one it refused", async () => {

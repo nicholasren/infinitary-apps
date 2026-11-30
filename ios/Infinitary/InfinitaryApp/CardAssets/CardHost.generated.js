@@ -145245,14 +145245,9 @@ ${startersHtml()}`;
      * The counts the provider measured for a record with no request kind: a
      * failed request it measured nothing for keeps its record, measuring none.
      */
-    measured: usageMeasuredSchema,
-    /**
-     * Requests Settings never had a record for (one that went through with no
-     * counts, or a summary's calls when Pi gave no combined result): Observe
-     * counts them, and no accounting reader sees them.
-     */
-    observeOnly: literal(true).optional()
+    measured: usageMeasuredSchema
   });
+  const observedSchema = usageSchema.optional();
   const cutOffSchema = object({
     class: _enum(CUT_OFF_CLASSES),
     resetsAt: number().optional(),
@@ -145284,9 +145279,15 @@ ${startersHtml()}`;
       toolName: string(),
       isError: boolean(),
       /** Usage reported by model-powered tool work, separate from a conversational turn. */
-      usage: usageSchema.optional()
+      usage: usageSchema.optional(),
+      observed: observedSchema
     }),
-    object({ type: literal("turn_end"), taskId: string(), usage: usageSchema.optional() }),
+    object({
+      type: literal("turn_end"),
+      taskId: string(),
+      usage: usageSchema.optional(),
+      observed: observedSchema
+    }),
     /**
      * A turn that ended in a provider error (Pi resolves these instead of
      * throwing, so without this event the failure would be invisible). The
