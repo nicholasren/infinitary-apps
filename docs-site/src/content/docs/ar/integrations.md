@@ -1,5 +1,5 @@
 ---
-source: a37c6d44af11ef57
+source: 751eb379b9be8535
 title: التكاملات
 description: ربط GitHub وGitLab وBitbucket وGoogle وخوادم MCP كي يصل إليها نائب القبطان والطاقم، واختيار ما يجوز لكل منها فعله دون أن يسألك.
 ---

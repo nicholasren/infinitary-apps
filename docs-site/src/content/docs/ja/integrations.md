@@ -1,5 +1,5 @@
 ---
-source: a37c6d44af11ef57
+source: 751eb379b9be8535
 title: 連携
 description: GitHub、GitLab、Bitbucket、Google、MCP サーバーを接続して一等航海士と乗組員がアクセスできるようにし、それぞれがあなたに確認せずにできることを選びます。
 ---

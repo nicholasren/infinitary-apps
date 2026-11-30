@@ -1,5 +1,5 @@
 ---
-source: a37c6d44af11ef57
+source: 751eb379b9be8535
 title: Integrationen
 description: Verbinde GitHub, GitLab, Bitbucket, Google und MCP-Server, damit dein erster Offizier und deine Crew sie erreichen, und lege fest, was jede Integration ohne Rückfrage tun darf.
 ---

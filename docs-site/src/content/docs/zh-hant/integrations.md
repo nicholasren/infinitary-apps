@@ -1,5 +1,5 @@
 ---
-source: a37c6d44af11ef57
+source: 751eb379b9be8535
 title: 整合
 description: 連結 GitHub、GitLab、Bitbucket、Google 和 MCP 伺服器，讓你的大副和船員能使用它們，並選擇每一個可以不經詢問就做哪些事。
 ---
