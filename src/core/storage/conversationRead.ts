@@ -50,7 +50,9 @@ const BEFORE = "at <= ? AND (at < ? OR key < ?)";
 // i18n-exempt: SQL, never shown to a person
 const ASKS = `SELECT * FROM (
   SELECT 'a:' || printf('%019d', rowid) AS key, rowid AS seq, id AS ask_id, at, text, images_json, reply, delivery_facts, through, typed_card_id, typed_line, captain_text,
-    taken_back_at, (SELECT o.text FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced
+    taken_back_at, (SELECT o.text FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced,
+    (SELECT o.delivery_facts FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced_facts,
+    (SELECT o.images_json FROM captain_asks AS o WHERE o.id = q.correction_of) AS replaced_files
   FROM captain_asks AS q) WHERE ${BEFORE} ORDER BY at DESC, seq DESC LIMIT ?`;
 
 // i18n-exempt: SQL, never shown to a person
@@ -102,6 +104,8 @@ type AskRow = Keyed & {
   taken_back_at: number | null;
   /** The words of the message this one replaced, when it did. */
   replaced: string | null;
+  replaced_facts: string | null;
+  replaced_files: string | null;
 };
 type ActionRow = Keyed & { seq: number; card_id: string; payload_json: string };
 type LineRow = Keyed & {
@@ -192,6 +196,7 @@ function roundOf(
     const you = askReceipt({
       text: row.text,
       deliveryFacts: parseDeliveryFacts(row.delivery_facts),
+      messageFiles: askFiles(row.images_json),
     });
     const reply = replyOf(row.reply);
     const sent = sentPicturesOf({ kind: "ask", id: row.ask_id }, askPictures(row.images_json));
@@ -223,7 +228,15 @@ function roundOf(
       reply,
       ...(row.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),
       ...(row.taken_back_at !== null ? { takenBack: true as const } : {}),
-      ...(row.replaced !== null ? { replaces: row.replaced } : {}),
+      ...(row.replaced !== null
+        ? {
+            replaces: askReceipt({
+              text: row.replaced,
+              deliveryFacts: parseDeliveryFacts(row.replaced_facts),
+              messageFiles: askFiles(row.replaced_files),
+            }),
+          }
+        : {}),
       ...(sent ? { sent } : {}),
       ...files,
     };

@@ -144542,7 +144542,13 @@ ${FRAME_KEYBOARD_SCRIPT}
       /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
       askId: string().optional(),
       /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
-      sentAt: number().optional()
+      sentAt: number().optional(),
+      /**
+       * The text files it sent and the captain's own words, as the last turn
+       * reads them back (`LastTurn`'s `files` and `words`); `text` names the
+       * files for a view that draws no row. Absent from an older core.
+       */
+      ...sentLineFields
     }),
     /**
      * The Firstmate's reply line to the captain's last message, sent as the

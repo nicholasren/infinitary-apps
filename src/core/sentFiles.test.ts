@@ -123,22 +123,28 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     expect(last).toMatchObject({ words: "Here is the log", files: [PASTED] });
   });
 
-  it("shows a message with a pasted text as their words and a row, keeping its words for the phone to match", async () => {
+  it("shows a message with a pasted text as their words and a row, live and read back", async () => {
     prepared();
     const h = setupFirstmate();
     const turn = prepareComposerTurn({ text: "Why is this slow", files: [{ text: LOG }] });
     await h.agent.converse(turn);
     await drained(h.session, 1);
+    // A view that draws no row reads `you`: their words and the file's name.
+    const you = "Why is this slow\n[attached pasted-text.txt]";
+    const sent = h.events.find((event) => event.type === "user_turn");
+    expect(sent).toMatchObject({ text: you, words: "Why is this slow", files: [PASTED] });
     const [round] = h.tasks.capture.conversation().rounds;
     if (round?.kind !== "message") throw new Error("the message drew no round");
-    expect(round).toMatchObject({ words: "Why is this slow", files: [PASTED] });
-    // `you` stays the words the first mate read, which an older view and the phone's sent copy match.
-    expect(round.you).toBe(turn.text);
+    expect(round).toMatchObject({ you, words: "Why is this slow", files: [PASTED] });
     expect(h.tasks.capture.lastTurn()).toMatchObject({
-      you: turn.text,
+      you,
       words: "Why is this slow",
       files: [PASTED],
     });
+    expectNoPreview({ sent, round, last: h.tasks.capture.lastTurn() });
+    // The first mate still reads the preview.
+    const askId = sent?.type === "user_turn" ? sent.askId : undefined;
+    expect(askId && h.tasks.capture.getAsk(askId)?.text).toContain("vite: transformed module");
   });
 
   it("names a file the captain dropped by its own name", async () => {

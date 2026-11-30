@@ -94,9 +94,19 @@ export type AskRecord = {
   correctionOf?: string;
 };
 
-/** Captain-facing words; model readers keep the original text and its full target detail. */
-export function askReceipt(ask: Pick<AskRecord, "text" | "deliveryFacts">): string {
-  return ask.deliveryFacts.receipt ?? ask.text;
+/**
+ * Captain-facing words; model readers keep the original text and its full
+ * target detail. A message that sent text files names them after its
+ * receipt, never their previews, so a reader that draws no file row still
+ * shows what was sent (docs/composer.md, "Files you sent").
+ */
+export function askReceipt(
+  ask: Pick<AskRecord, "text" | "deliveryFacts"> & { messageFiles?: readonly { name: string }[] },
+): string {
+  const receipt = ask.deliveryFacts.receipt;
+  if (receipt === undefined || !ask.messageFiles?.length) return receipt ?? ask.text;
+  const names = `[attached ${ask.messageFiles.map((file) => file.name).join(", ")}]`;
+  return receipt ? `${receipt}\n${names}` : names;
 }
 
 type Row = {
@@ -481,7 +491,11 @@ export class AskStore {
         askId: saved.id,
         sentAt: saved.at,
         ...(typeof saved.taken_back_at === "number" ? { takenBack: true as const } : {}),
-        you: askReceipt({ text: saved.text, deliveryFacts }),
+        you: askReceipt({
+          text: saved.text,
+          deliveryFacts,
+          messageFiles: askFiles(saved.images_json),
+        }),
         ...(files && words !== undefined ? { files, words } : {}),
         reply: replyOf(saved.reply),
         ...(saved.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),

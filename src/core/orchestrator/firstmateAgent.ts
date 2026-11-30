@@ -462,9 +462,7 @@ export class FirstmateAgent {
     });
     // The feed line is the receipt: fire before session work so submit
     // is visible even when Firstmate is already mid-turn (steer path).
-    this.options.broadcastEvent(
-      receiptOf(typeof turn === "string" ? trimmed : (turn.receipt ?? trimmed), ask),
-    );
+    this.options.broadcastEvent(receiptOf(ask));
     this.asks.select([...this.turn.read].at(-1));
     this.takeBacks.handing(ask.id);
     if (correctionOf) this.takeBacks.replaced(correctionOf, trimmed);

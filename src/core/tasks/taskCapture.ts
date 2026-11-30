@@ -132,7 +132,7 @@ export class TaskCapture {
     if (event.kind !== "ask") return event.text;
     const id = typeof event.data?.askId === "string" ? event.data.askId : event.ref;
     const ask = id ? this.getAsk(id) : undefined;
-    return ask ? askReceipt({ text: event.text, deliveryFacts: ask.deliveryFacts }) : event.text;
+    return ask ? askReceipt({ ...ask, text: event.text }) : event.text;
   }
 
   /** Asks whose turn has not closed - the host's turn scope. */

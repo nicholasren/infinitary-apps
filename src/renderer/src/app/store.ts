@@ -638,6 +638,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
           ...(event.through ? { through: event.through } : {}),
           ...(event.askId !== undefined ? { askId: event.askId } : {}),
           ...(event.sentAt !== undefined ? { sentAt: event.sentAt } : {}),
+          ...(event.files && event.words !== undefined
+            ? { files: event.files, words: event.words }
+            : {}),
           previous: s.lastTurn ? olderRound(s.lastTurn) : null,
         },
         lastTurnSeq: s.lastTurnSeq + 1,

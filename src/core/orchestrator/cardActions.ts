@@ -269,16 +269,14 @@ export class CardActions {
       },
     );
     if (toFirstmate) {
-      const delivery: [messageFiles?: MessageFile[], receipt?: string] = notes?.length
-        ? [
-            messageFiles.length ? messageFiles : undefined,
-            [typed, ...noteTexts(notes)].filter(Boolean).join("\n"),
-          ]
-        : messageFiles.length
-          ? [messageFiles]
-          : [];
-      // The message keeps the line it was typed as (INF-6115 piece 3).
-      const [pasted, receipt] = delivery;
+      // The message keeps the line it was typed as (INF-6115 piece 3), and
+      // its receipt the captain's own words whenever the text the first mate
+      // reads carries notes or a cut file's preview.
+      const pasted = messageFiles.length ? messageFiles : undefined;
+      const receipt =
+        notes?.length || pasted
+          ? [typed, ...noteTexts(notes ?? [])].filter(Boolean).join("\n")
+          : undefined;
       this.core
         .hooks()
         .converseAboutCard?.(

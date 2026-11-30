@@ -27,8 +27,8 @@ struct PhoneSentTests {
         #expect(round.shown == "why is the build slow?")
         #expect(round.files.map(\.shownName) == [PhoneMessages.sentFilePasted(), "vite.config.ts"])
         #expect(round.files.map(\.bytes) == [2869, 19])
-        // `you` keeps what the first mate read, which the phone's held copy of a message it sent still matches.
-        #expect(round.you.contains("[First mate:"))
+        // `you`, which an older phone shows, names the files after the words and holds no preview either.
+        #expect(round.you == "why is the build slow?\n[attached pasted-text.txt, vite.config.ts]")
         #expect(!round.shown.contains("full text:"))
     }
 

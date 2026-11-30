@@ -25,6 +25,7 @@ try {
   const { CardStore } = await runner.import<typeof import("../src/core/storage/cardStore.ts")>(at("src/core/storage/cardStore.ts"));
   const { initOverflowDir, withPastedFiles } = await runner.import<typeof import("../src/core/overflow.ts")>(at("src/core/overflow.ts"));
   const { initAttachmentsDir, keepImages } = await runner.import<typeof import("../src/core/attachments.ts")>(at("src/core/attachments.ts"));
+  const { prepareComposerTurn } = await runner.import<typeof import("../src/core/composerTurn.ts")>(at("src/core/composerTurn.ts"));
   const { readConversation } = await runner.import<typeof import("../src/core/storage/conversationRead.ts")>(at("src/core/storage/conversationRead.ts"));
   const { inLanguage } = await runner.import<typeof import("../src/shared/i18n/current.ts")>(at("src/shared/i18n/current.ts"));
   const { SOURCE_LANGUAGE } = await runner.import<typeof import("../src/shared/i18n/languages.ts")>(at("src/shared/i18n/languages.ts"));
@@ -164,12 +165,17 @@ try {
       files: lineFiles,
       at: tick(),
     });
-    const askFiles: MessageFile[] = [];
+    // The message box's own turn, with the receipt it keeps for a message that sent a cut file.
+    const pasted = prepareComposerTurn({
+      text: "why is the build slow?",
+      files: [{ text: log }, { name: "vite.config.ts", text: "export default {};\n" }],
+    });
     sentTasks.capture.openAsk({
       id: "ask-paste",
-      text: withPastedFiles("why is the build slow?", [{ text: log }, { name: "vite.config.ts", text: "export default {};\n" }], askFiles, "firstmate"),
-      captainText: "why is the build slow?",
-      messageFiles: askFiles,
+      text: pasted.text,
+      ...(pasted.receipt !== undefined ? { receipt: pasted.receipt } : {}),
+      captainText: pasted.captainText,
+      messageFiles: pasted.messageFiles,
       at: tick(),
     });
     const sent = {

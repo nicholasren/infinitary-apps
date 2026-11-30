@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { machineLoginOutcomeSchema } from "./accounts";
+import { sentLineFields } from "./attachments";
 import { CUT_OFF_CLASSES } from "./authFailure";
 import { deviceKindSchema, foundToolsSchema } from "./devices";
 import { emoteWords, FIRSTMATE_EMOTES } from "./emotes";
@@ -505,6 +506,12 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     askId: z.string().optional(),
     /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
     sentAt: z.number().optional(),
+    /**
+     * The text files it sent and the captain's own words, as the last turn
+     * reads them back (`LastTurn`'s `files` and `words`); `text` names the
+     * files for a view that draws no row. Absent from an older core.
+     */
+    ...sentLineFields,
   }),
   /**
    * The Firstmate's reply line to the captain's last message, sent as the

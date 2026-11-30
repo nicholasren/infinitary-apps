@@ -55,13 +55,17 @@ function merged(kept: readonly ConversationRound[], page: readonly ConversationR
 /** The strip's two rounds, for a home that cannot answer the read. */
 function fallbackRounds(turn: LastTurn | null): ConversationRound[] {
   if (!turn) return [];
-  const round = (id: string, r: Pick<LastTurn, "you" | "reply" | "through">) => ({
+  const round = (
+    id: string,
+    r: Pick<LastTurn, "you" | "reply" | "through" | "files" | "words">,
+  ) => ({
     id,
     at: 0,
     kind: "message" as const,
     you: r.you,
     reply: r.reply ?? null,
     ...(r.through ? { through: r.through } : {}),
+    ...(r.files && r.words !== undefined ? { files: r.files, words: r.words } : {}),
   });
   return [round("last:1", turn), ...(turn.previous ? [round("last:0", turn.previous)] : [])];
 }

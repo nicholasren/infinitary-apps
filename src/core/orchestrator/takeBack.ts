@@ -1,3 +1,4 @@
+import { sentFilesOf } from "@shared/attachments";
 import type { FmEvent } from "@shared/events";
 import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
@@ -5,6 +6,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { frameServedInput } from "@shared/servedFrame";
 import { TAKE_BACK_WINDOW_MS, type TakeBackRefusal, type TakeBackResult } from "@shared/takeBack";
 import { throughNow } from "../askedFromTheCommand";
+import { type AskRecord, askReceipt } from "../storage/askStore";
 import { FIRSTMATE_RECIPIENT, type InboxRow, type InboxStore } from "../storage/inboxStore";
 import type { TaskService } from "../tasks/taskService";
 import { excerptOf } from "./answerDelivery";
@@ -24,11 +26,14 @@ import { renderWake, type TypedWake } from "./wakes";
  * The receipt of a message just saved (`user_turn`), sent after its ask
  * opens: its id and time let any window take it back without a reload.
  */
-export function receiptOf(text: string, ask: { id: string; at: number }): FmEvent {
+export function receiptOf(ask: AskRecord): FmEvent {
   const through = throughNow();
+  const words = ask.deliveryFacts.receipt;
+  const files = words === undefined ? undefined : sentFilesOf(ask.messageFiles);
   return {
     type: "user_turn",
-    text,
+    text: askReceipt(ask),
+    ...(files && words !== undefined ? { files, words } : {}),
     ...(through ? { through } : {}),
     askId: ask.id,
     sentAt: ask.at,
