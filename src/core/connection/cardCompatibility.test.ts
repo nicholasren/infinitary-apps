@@ -434,3 +434,66 @@ describe("sent pictures compatibility", () => {
     expect(pastCardFor("inf:cards:past", past, [])).not.toHaveProperty("carried");
   });
 });
+
+// INF-7521's approved plan, part 2 (`sent-files.md`): a captain's line that
+// sent a text file carries it by name and size and his words apart from its
+// preview, which an older desktop's strict decoder cannot read, so a view that
+// does not list the change gets the line as it was, its preview in its text.
+describe("sent files compatibility", () => {
+  const value = thread();
+  const message = value.messages[0];
+  if (!message) throw new Error("missing reply");
+  const withFile = cardThreadSchema.parse({
+    ...value,
+    messages: [
+      {
+        ...message,
+        text: "Here is the log\n\n2026-11-29 12:00:07 vite: transformed module",
+        words: "Here is the log",
+        files: [{ name: "pasted-text.txt", bytes: 4712, pasted: true }],
+      },
+    ],
+  });
+  const strictLine = cardMessageSchema.omit({ files: true, words: true }).strict();
+  const lineReads = {
+    sharing: true,
+    annotations: true,
+    through: true,
+    skipped: true,
+    places: true,
+    sent: true,
+  };
+
+  it("leaves a line's files and words out of a thread answer for a view without the change", () => {
+    const older = threadLinesFor(withFile, { ...lineReads, sentFiles: false }) as typeof withFile;
+    expect(strictLine.parse(older.messages[0])).toEqual(older.messages[0]);
+    expect(older.messages[0]?.text).toBe(withFile.messages[0]?.text);
+    expect(threadLinesFor(withFile, { ...lineReads, sentFiles: true })).toEqual(withFile);
+  });
+
+  it("does the same to a pushed thread", () => {
+    const channel = "inf:cards:thread";
+    const entry = {
+      seq: 1,
+      channel,
+      frame: JSON.stringify({ t: "push", seq: 1, channel, payload: withFile }),
+    };
+    const reads = {
+      updates: true,
+      ended: true,
+      annotations: true,
+      files: true,
+      through: true,
+      skipped: true,
+      places: true,
+      liveReads: true,
+      answeredByCrewmate: true,
+      sent: true,
+    };
+    const pushed = (sentFiles: boolean) =>
+      JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, sentFiles })).payload;
+    expect(pushed(false).messages[0]).not.toHaveProperty("files");
+    expect(pushed(false).messages[0]).not.toHaveProperty("words");
+    expect(pushed(true)).toEqual(withFile);
+  });
+});
