@@ -25,8 +25,8 @@ export type RowField = {
   labels: string[];
   /** It has a Something else row, whose words ride the answer as `written`. */
   writeIn: boolean;
-  /** A typed field's own `maxlength`. */
-  maxLength?: number;
+  /** How many typed controls share its name: the frame sends a value from each one filled. */
+  inputs: number;
 };
 
 export type RowForm = {
@@ -116,7 +116,7 @@ export function rowForm(card: Identity & { body: string }): RowForm {
       if (kind === "multiple" || known.kind === "multiple") known.kind = "multiple";
       return known;
     }
-    const made: RowField = { alias, kind, values: [], labels: [], writeIn: false };
+    const made: RowField = { alias, kind, values: [], labels: [], writeIn: false, inputs: 0 };
     fields.set(alias, made);
     return made;
   };
@@ -163,11 +163,9 @@ function read(
   label: string,
 ): void {
   const attribs = node.attribs ?? {};
-  const max = Number(attribs.maxlength);
-  const maxLength = Number.isInteger(max) && max >= 0 ? max : undefined;
+  // A typed control's `maxlength` binds neither a prefilled value nor a number field, so none is read.
   if (node.name === "textarea") {
-    const typed = field(name, "text");
-    if (maxLength !== undefined) typed.maxLength = Math.max(typed.maxLength ?? 0, maxLength);
+    field(name, "text").inputs++;
     return;
   }
   if (node.name === "select") {
@@ -209,8 +207,7 @@ function read(
     held.labels.push("");
     return;
   }
-  const typed = field(name, "text");
-  if (maxLength !== undefined) typed.maxLength = Math.max(typed.maxLength ?? 0, maxLength);
+  field(name, "text").inputs++;
 }
 
 /** A start tag written again from its parsed attributes, its names and ids under their aliases. */

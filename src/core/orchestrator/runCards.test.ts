@@ -491,6 +491,20 @@ describe("a run's card answering the rows it drew", () => {
     ]);
   });
 
+  // The review of this change (INF-7801): a question's own frame sends a value from each box alike.
+  it("sends boxes alike each value their frame sends", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN, {
+      ...question(0),
+      body: '<fieldset data-inf-options-only><legend>Which replies go out?</legend><label><input type="checkbox" name="send"> The short reply</label><label><input type="checkbox" name="send"> The long reply</label></fieldset>',
+    });
+    const row = drawnOf(h, one.cardId);
+    press(h, "send", { [aliasOf(row, "send")]: ["on", "on"] });
+    expect(h.supervisor.cards.resolutionOf(one.cardId)?.answers).toEqual([
+      { name: "send", values: ["on", "on"], changed: true },
+    ]);
+  });
+
   it("points a task waiting on a row at the run card that shows it", async () => {
     const h = await crew(1);
     const one = await h.ask(0, RUN);
@@ -588,6 +602,30 @@ describe("a run's card past what one card holds or sends", () => {
     const [second] = rest;
     expect(next?.body).toContain(`data-inf-run-row="${second?.cardId}"`);
     expect(next?.body).toContain('type="text"');
+  });
+
+  it("counts a typed field at the most one value holds, whatever length it names", async () => {
+    const h = await crew(3);
+    // A prefilled value is not held to the field's own length: the frame sends it whole.
+    const prefilled = "é".repeat(CARD_ANSWER_TEXT_MAX);
+    const noted = (n: number) => ({
+      ...question(n),
+      body: `<p>Issue #${130 + n}.</p><label>A note for the reporter <input type="text" name="note" maxlength="5" value="${prefilled}"></label>`,
+    });
+    const asked = [];
+    for (let n = 0; n < 3; n++) asked.push(await h.ask(n, RUN, noted(n)));
+    const card = runCardOf(h.cards());
+    const open = asked.filter(({ cardId }) => card?.body.includes(`data-inf-run-row="${cardId}"`));
+    expect(open.length).toBe(1);
+    const [first] = asked;
+    if (!first) throw new Error("three asks");
+    const note = aliasOf(drawnOf(h, first.cardId), "note");
+    const reading = readingOf(card, { [note]: [prefilled] });
+    expect(cardAnswersBytes(reading)).toBeLessThanOrEqual(CARD_ANSWERS_MAX_BYTES);
+    press(h, "send", { [note]: [prefilled] });
+    expect(h.supervisor.cards.resolutionOf(first.cardId)?.answers).toEqual([
+      { name: "note", values: [prefilled], changed: true },
+    ]);
   });
 
   it("folds rows whose bodies together would pass what one card may hold", async () => {
@@ -866,6 +904,8 @@ describe("a run's card listing an unsafe data reader's approval card", () => {
       // A Build row with no pick, and one with a pick it never offered.
       readingOf(card, { ...base, [own(buildRowFieldOf("row"))]: [] }),
       readingOf(card, { ...base, [own(buildRowFieldOf("row"))]: ["file-it"] }),
+      // A tick sending its one value twice.
+      readingOf(card, { ...base, [own(allowFieldOf("comment"))]: ["allow", "allow"] }),
       // A Build row's answer left out of the reading.
       readingOf(card, base).filter((answer) => answer.name !== own(buildRowFieldOf("row"))),
     ];

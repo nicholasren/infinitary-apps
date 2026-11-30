@@ -78,15 +78,21 @@ export function rowOwnAnswers(
 }
 
 /**
- * Whether one answer is a reading its field could send: its values among
- * the field's own, at most one for a single pick and exactly one on a held
- * pick, and words written only where the field has a Something else row.
+ * Whether one answer is a reading its field could send: a value from no
+ * more of its controls than carry it - one per filled typed control, one
+ * per ticked box, so boxes alike send a value twice - at most one for a
+ * single pick, and words written only where the field has a Something else
+ * row. A held pick says yes or no to held work: one value, each once.
  */
 export function validAnswer(field: RowField, answer: CardAnswer, held: boolean): boolean {
   if (answer.written !== undefined && !field.writeIn) return false;
-  if (field.kind === "text") return answer.values.length <= 1;
-  if (new Set(answer.values).size !== answer.values.length) return false;
-  if (!answer.values.every((value) => field.values.includes(value))) return false;
+  if (field.kind === "text") return answer.values.length <= (held ? 1 : field.inputs);
+  const offered = (values: readonly string[], value: string) =>
+    values.filter((each) => each === value).length;
+  const room = held
+    ? (value: string) => Math.min(1, offered(field.values, value))
+    : (value: string) => offered(field.values, value);
+  if (!answer.values.every((value) => offered(answer.values, value) <= room(value))) return false;
   if (field.kind !== "single") return true;
   return held ? answer.values.length + (answer.written ? 1 : 0) === 1 : answer.values.length <= 1;
 }
@@ -611,8 +617,8 @@ function answerBytes(name: string, more: number): number {
 /**
  * The longest answer each field of a row can send, one entry per field:
  * its choice among its card's actions, then each field of its own body
- * (`rowForm`). A typed field counts its own `maxlength`, else the most one
- * value holds (`CARD_ANSWER_TEXT_MAX`); any other counts every value it
+ * (`rowForm`). A typed field counts the most one value holds
+ * (`CARD_ANSWER_TEXT_MAX`) for each of its controls; any other counts every value it
  * may send with the label the frame sends beside it, all at once, since a
  * skipped field sends each value its author recommended; a Something else
  * row adds its words.
@@ -631,7 +637,7 @@ function mostAnswers(card: Card, drawn: DrawnRow | undefined): number[] {
   for (const field of drawn?.fields ?? []) {
     const most =
       field.kind === "text"
-        ? Math.min(field.maxLength ?? CARD_ANSWER_TEXT_MAX, CARD_ANSWER_TEXT_MAX) * UTF8_MOST + 3
+        ? field.inputs * (CARD_ANSWER_TEXT_MAX * UTF8_MOST + 3)
         : field.values.reduce(
             (sum, value, index) => sum + quoted(value) + quoted(field.labels[index] ?? value),
             0,
