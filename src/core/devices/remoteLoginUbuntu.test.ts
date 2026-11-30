@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { deviceLabel } from "@shared/devices";
 import { remoteLoginWords } from "@shared/remoteLogin";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   addChecked,
   closeEach,
@@ -131,6 +131,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         "/etc/os-release": there.osRelease,
         [UBUNTU_PACKAGE_BIN]: program,
         [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
+        [`${shellWord("sudo")} ${shellWord("-S")}`]: `${shellWord(there.sudo)} ${shellWord("-S")}`,
       },
     });
     const at = await home({ ssh, bundle: null, builds });
@@ -220,11 +221,16 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     const release = join(record, "rmdir-release");
     writeFileSync(
       join(there.bin, "rmdir"),
-      `#!/bin/sh\ntouch ${shellWord(held)}\nwhile [ ! -e ${shellWord(release)} ]; do sleep 0.05; done\nexit 1\n`,
+      `#!/bin/sh\ntouch ${shellWord(held)}\nn=0\nwhile [ ! -e ${shellWord(release)} ] && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done\nexit 1\n`,
       { mode: 0o755 },
     );
     const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // A failed check below still lets the held cleanup go and unmutes warnings.
+    onTestFinished(() => {
+      writeFileSync(release, "");
+      warned.mockRestore();
+    });
     await expect(
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(staged) }),
     ).rejects.toBe(caughtUp);
@@ -278,9 +284,13 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellWord(join(record, "apt-get"))}\nexit 1\n`,
     );
     const installerRan = caughtUpOnce(() => existsSync(join(record, "apt-get")));
-    await expect(
-      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: installerRan }),
-    ).rejects.toMatchObject({ refusal: "failed" });
+    heardNow = at.said.length;
+    const failed = await at.remote
+      .update(grant.deviceId, { ...confirmed, stillNeeded: installerRan })
+      .catch((error: unknown) => error);
+    expect(failed).toMatchObject({ refusal: "failed", lines: expect.any(Array) });
+    const failedLines = (failed as { lines: string[] }).lines;
+    expect(refusedSince(heardNow).map((event) => event.text)).toEqual(failedLines);
     writeFileSync(join(there.bin, "apt-get"), aptGet);
     rmSync(join(record, "apt-get"));
     // Brought there once its install could not keep its work running after

@@ -406,6 +406,32 @@ describe("a joined Linux computer answering its package route's question", () =>
     expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
   });
 
+  it("still installs when the run back during its save names no app version", async () => {
+    const save = deferred<"saved">();
+    const installs: string[] = [];
+    const at = await world({
+      fromAnotherMac: true,
+      pauseTasks: () => save.promise,
+      updateByAddress: async (deviceId, asked) => {
+        await asked?.pause?.(() => expect.fail("That computer is out of reach."));
+        installs.push(deviceId);
+        return at.view() as never;
+      },
+    });
+    const old = at.start({ appVersion: "0.1.20", system: LINUX, systemPackage: true });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId, { address: ADDRESS });
+    await expect.poll(() => at.crew).toEqual([`paused ${at.deviceId}`]);
+    await old.stop();
+    // Its hello speaks this Mac's connection version but names no app version.
+    const back = at.start({ system: LINUX, systemPackage: true });
+    await expect.poll(() => back.state().contact).toBe("in-reach");
+    save.resolve("saved");
+
+    await updating;
+    expect(installs).toEqual([at.deviceId]);
+  });
+
   it("pauses nothing once it is brought there while its host is confirmed", async () => {
     const confirmed = deferred<void>();
     const installs: string[] = [];

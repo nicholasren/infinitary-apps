@@ -168,9 +168,10 @@ describe("the Ubuntu address install's private copy", () => {
 });
 
 /** `DISCARD_DEB` run as the account would run it, against a cache folder of the test's own. */
-function discard(cache: string, path: string) {
+function discard(cache: string, path: string, bin?: string) {
+  const env = hostEnv();
   return spawnSync("/bin/sh", ["-c", DISCARD_DEB, "firstmate", path], {
-    env: { ...hostEnv(), XDG_CACHE_HOME: cache },
+    env: { ...env, XDG_CACHE_HOME: cache, ...(bin ? { PATH: `${bin}:${env.PATH}` } : {}) },
     encoding: "utf8",
   });
 }
@@ -204,5 +205,19 @@ describe("deleting a package whose install did not go ahead", () => {
     symlinkSync(elsewhere, join(cache, "firstmate-Link99"));
     expect(discard(cache, join(cache, "firstmate-Link99", "infinitary.deb")).status).toBe(2);
     expect(readFileSync(join(elsewhere, "infinitary.deb"), "utf8")).toBe("another installer");
+
+    // Nor is one put in its place once it was checked, just before the delete.
+    const swapped = join(cache, "firstmate-Swap77");
+    mkdirSync(swapped);
+    writeFileSync(join(swapped, "infinitary.deb"), "deb");
+    const bin = scratchDir("infinitary-discard-bin-");
+    writeFileSync(
+      join(bin, "rm"),
+      `#!/bin/sh\nmv ${shellWord(swapped)} ${shellWord(`${swapped}.moved`)}\nln -s ${shellWord(elsewhere)} ${shellWord(swapped)}\nexec /bin/rm "$@"\n`,
+      { mode: 0o755 },
+    );
+    expect(discard(cache, join(swapped, "infinitary.deb"), bin).status).not.toBe(0);
+    expect(readFileSync(join(elsewhere, "infinitary.deb"), "utf8")).toBe("another installer");
+    expect(existsSync(join(`${swapped}.moved`, "infinitary.deb"))).toBe(false);
   });
 });

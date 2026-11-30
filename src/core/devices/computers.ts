@@ -508,10 +508,9 @@ export class Computers {
     const doing = this.restarts.has(deviceId) ? "restarted" : "updated";
     if (this.updating.has(deviceId) || this.restarts.has(deviceId))
       throw new Error(`${deviceLabel(device)} is being ${doing} already.`);
-    // This Mac's commit, built there from its source over the connection
-    // (docs/devices.md, "Matching the home's build"), whichever way the
-    // computer was added: a home run from source has no release to send over
-    // Remote Login. Only an address the order names takes that route.
+    // This Mac's commit, built there from its source over the connection (docs/devices.md,
+    // "Matching the home's build"), whichever way it was added: a home run from source has
+    // no release for Remote Login. Only an address the order names takes that route.
     if (!options?.address) {
       const version = this.options.work.version(deviceId);
       const other = version ? compareOtherVersion(device, version, this.options) : undefined;
@@ -520,11 +519,12 @@ export class Computers {
     if (device.remoteLogin || options?.address) {
       const update = this.options.updateOverRemoteLogin;
       if (!update) throw new Error(`${deviceLabel(device)} cannot be reached over Remote Login.`);
-      // Its crew pauses only once the update goes ahead, past every refusal and the
-      // password question; a lost save refuses it. A joined computer brought to this
-      // Mac's version meanwhile is left alone: its save ends, nothing is installed there.
+      // Its crew pauses once the update goes ahead, past every refusal and the password
+      // question. A joined computer whose hello names this Mac's app version, as its return
+      // is read, is left alone: its save ends, nothing is installed there.
       const oneTime = !device.remoteLogin && options?.address !== undefined;
-      const caughtUp = () => oneTime && this.runsThisVersion(device);
+      const app = this.options.home?.app;
+      const caughtUp = () => oneTime && !!app && this.options.work.version(deviceId)?.app === app;
       if (caughtUp()) return this.ranThisVersion(device);
       const stillNeeded = () => {
         if (caughtUp()) throw new UpdateLetGo(true);
