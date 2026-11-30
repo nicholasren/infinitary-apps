@@ -721,14 +721,16 @@ export const deviceViewSchema = z.strictObject({
    */
   restarting: z.literal(true).optional(),
   /**
-   * Its work runs Infinitary from its Linux system package, with no copy of
-   * its own for the update order to replace (docs/devices.md, "Updating";
-   * `system-package-hello`): only the package route over Remote Login
-   * updates it, and that asks for the password of its account there. Said
-   * while its work is connected. A view that does not list
+   * The update order over its connection may meet a Linux system package
+   * with no copy of its own to replace (docs/devices.md, "Updating";
+   * `system-package-hello`). `true`: its work said so, so only the package
+   * route over Remote Login updates it, on Ubuntu, with the password of its
+   * account there. `"maybe"`: its Linux work is older than that hello and
+   * could run either, so nothing updates it before a click. Said while its
+   * work is connected over a joined connection. A view that does not list
    * `system-package-hello` is sent the list without it.
    */
-  systemPackage: z.literal(true).optional(),
+  systemPackage: z.union([z.literal(true), z.literal("maybe")]).optional(),
   /**
    * Out of reach, and this Mac's address changed since it was last in
    * reach: it still looks for this Mac where it found it then, until it
@@ -1428,9 +1430,13 @@ export const deviceWords = {
    * What Settings -> Devices says of a computer on another version of
    * Firstmate (design skill `components/devices/DevicesTab`, "Another
    * version"): which version it has, whether it still takes work, and for
-   * one on its system package, that Match asks for its account's password.
+   * one that may run its system package, the routes Match takes.
    */
-  otherVersion(other: DeviceOtherVersion, itself = false, systemPackage = false): string {
+  otherVersion(
+    other: DeviceOtherVersion,
+    itself = false,
+    systemPackage?: DeviceView["systemPackage"],
+  ): string {
     if (other.source) {
       const has = m.devicesSourceOtherBuild({ commit: shortCommit(other.source.commit) });
       return other.takesWork ? has : `${has} ${m.devicesSourceNoWorkUntilMatched()}`;
@@ -1446,7 +1452,8 @@ export const deviceWords = {
     const said = other.takesWork ? has : `${has} It takes no new work until it is updated.`;
     // One no home can update is updated by an install there.
     if (itself) return `${said} Install the newer Infinitary on that computer.`;
-    return systemPackage ? `${said} ${m.devicesPackageOnlyMatch()}` : said;
+    if (systemPackage === true) return `${said} ${m.devicesPackageOnlyMatch()}`;
+    return systemPackage === "maybe" ? `${said} ${m.devicesPackageMaybeMatch()}` : said;
   },
 
   /**

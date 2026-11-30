@@ -79,6 +79,7 @@ import {
 } from "./computerVersions";
 import type { DevicePairing } from "./pairing";
 import { RemoteLoginRefusedError, type SaveBeforeUpdate } from "./remoteLogin";
+import { packageOnly, systemPackageOf } from "./systemPackage";
 
 /**
  * Your devices as Settings -> Devices lists them, and Remove for a computer
@@ -249,16 +250,6 @@ class UpdateLetGo extends Error {
   }
 }
 
-/**
- * Its work said in its hello that it runs Infinitary from its Linux system
- * package, with no copy of its own to replace (`system-package-hello`), so
- * only the package route over Remote Login updates it. Another user on this
- * Mac runs this Mac's own app instead.
- */
-function packageOnly(device: DeviceView, version: WorkDeviceVersion | undefined): boolean {
-  return version?.systemPackage === true && !(device.onThisMac && device.user);
-}
-
 export class Computers {
   /** Removals under way, with the projects each computer ran when it began. */
   private readonly removing = new Map<string, Removing>();
@@ -406,7 +397,9 @@ export class Computers {
         ...(otherVersion ? { otherVersion } : {}),
         // On this computer's version, its work's version is said as it is.
         ...(version?.app && !otherVersion ? { workVersion: version.app } : {}),
-        ...(packageOnly(device, version) ? { systemPackage: true } : {}),
+        ...(systemPackageOf(device, version)
+          ? { systemPackage: systemPackageOf(device, version) }
+          : {}),
         ...(app ? { appVersion: app } : {}),
         ...(seenAt !== undefined ? { seenAt } : {}),
         ...(connectedAt !== undefined ? { connectedAt } : {}),
@@ -478,8 +471,10 @@ export class Computers {
    * home run from source has that computer build its commit over the
    * connection, whichever way it was added, unless the order names an
    * address. Otherwise it goes over Remote Login for one added by its
-   * address or one explicitly supplied, else over the connection first, with
-   * an opt-in package fallback if no copy changed. Answers it on the list
+   * address or one explicitly supplied, else over the connection: first for
+   * a computer whose work may keep a copy, with an opt-in package fallback
+   * if no copy changed, and straight to that fallback, with nothing saved,
+   * for one whose work said it keeps none. Answers it on the list
    * once it is back, or rejects with the refusal's two lines, which the feed
    * said too.
    */
@@ -563,8 +558,8 @@ export class Computers {
         if (paused) this.options.resumeTasks?.(deviceId);
       }
     }
-    // A Linux worker of its own may be a package that restarts unchanged; one
-    // whose hello said it runs its system package is one.
+    // A Linux worker of its own may keep no copy and restart unchanged; one
+    // whose hello said so keeps none.
     const packageWorker =
       (device.system === "linux" && !(device.onThisMac && device.user)) ||
       packageOnly(device, this.options.work.version(deviceId));
@@ -1006,7 +1001,7 @@ export class Computers {
       stage: DeviceUpdateEvent["stage"],
       text: string,
       tone: "info" | "warn" = "info",
-      extra: Pick<DeviceUpdateEvent, "copy" | "run"> = {},
+      extra: Pick<DeviceUpdateEvent, "copy" | "run" | "said"> = {},
     ) =>
       this.sayUpdate({
         type: "device_update",
@@ -1017,10 +1012,23 @@ export class Computers {
         tone,
         ...extra,
       });
-    const refused = (refusal: RemoteLoginRefusal, lines: readonly [string, string]): never => {
-      for (const line of lines) say("refused", line, "warn");
+    const refused = (
+      refusal: RemoteLoginRefusal,
+      lines: readonly [string, string],
+      facts?: readonly [Said, Said],
+    ): never => {
+      lines.forEach((line, at) => {
+        const fact = facts?.[at];
+        say("refused", fact ? englishOf(fact) : line, "warn", fact ? { said: fact } : {});
+      });
       throw new RemoteLoginRefusedError(refusal, lines, lines.join(" "));
     };
+    const packageMissing = (): never =>
+      refused(
+        "failed",
+        remoteLoginWords.packageCopyMissing(label),
+        remoteLoginWords.packageCopyMissingSaid(label),
+      );
     const refuse = (refusal: RemoteLoginRefusal): never =>
       refused(
         refusal,
@@ -1028,13 +1036,19 @@ export class Computers {
       );
     const version = work.version(device.id);
     if (!version) return refuse("out-of-reach");
+    // Brought to this Mac's version while its work was saved or its copy
+    // prepared, as by an install by hand there, it is not asked to update again.
+    const caughtUp = () => {
+      const now = work.version(device.id);
+      return now !== undefined && !compareOtherVersion(device, now, this.options);
+    };
     if (!compareOtherVersion(device, version, this.options)) return refuse("current");
     if (!takesUpdate(version.contract)) return refuse("not-updatable");
     // The update order cannot replace a system package there, so nothing is
     // saved or asked of it first: the package route, or the refusal that names it.
     if (packageWorker && version.systemPackage) {
       if (fallback) return "package-address";
-      return refused("failed", remoteLoginWords.packageCopyMissing(label));
+      return packageMissing();
     }
     // Another user on this Mac runs this Mac's own app; another Mac gets it from here.
     const runsThisApp = device.onThisMac === true && device.user !== undefined;
@@ -1057,6 +1071,10 @@ export class Computers {
       this.follow(device.id);
       if (!(await this.saveWork(device, () => refuse("out-of-reach")))) {
         this.sayLetGo(device);
+        return this.viewOf(device.id) ?? device;
+      }
+      if (caughtUp()) {
+        say("done", remoteLoginWords.updated(device, "running"));
         return this.viewOf(device.id) ?? device;
       }
       let starting = false;
@@ -1095,17 +1113,13 @@ export class Computers {
       if (!answer) {
         // A worker that may answer it needs the Ubuntu package is asked
         // without fetching its copy first: the copy it asks for is served when it asks.
-        if (!runsThisApp && !fallback) {
-          const unready = await this.options.prepare?.(device);
-          if (unready) return refuse(unready);
-        }
-        // Brought to this Mac's version while its work was saved, as by an
-        // install by hand there, it is not asked to update again.
-        const now = work.version(device.id);
-        if (now && !compareOtherVersion(device, now, this.options)) {
+        const unready =
+          !runsThisApp && !fallback ? await this.options.prepare?.(device) : undefined;
+        if (caughtUp()) {
           say("done", remoteLoginWords.updated(device, "running"));
           return this.viewOf(device.id) ?? device;
         }
+        if (unready) return refuse(unready);
         // What this Mac sends it, counted as it goes: only a computer that
         // keeps a copy gets one.
         const run = { id: `copy-${randomUUID()}` };
@@ -1143,7 +1157,7 @@ export class Computers {
       }
       if (answer.needsPackage) {
         if (fallback) return "package-address";
-        return refused("failed", remoteLoginWords.packageCopyMissing(label));
+        return packageMissing();
       }
       if (!answer.restarts) {
         say("done", remoteLoginWords.updatedByHand(device));
@@ -1153,7 +1167,7 @@ export class Computers {
       if (await back.came()) say("done", remoteLoginWords.updated(device, "running"));
       else if (legacyPackage && !sentBytes) {
         if (fallback) return "package-address";
-        return refused("failed", remoteLoginWords.packageCopyMissing(label));
+        return packageMissing();
       } else if (work.version(device.id)) say("done", this.updateNotConfirmed(device), "warn");
       else for (const line of remoteLoginWords.notBack(device)) say("done", line, "warn");
       return this.viewOf(device.id) ?? device;

@@ -200,13 +200,11 @@ type FirstCopy = {
 };
 
 /**
- * Whether this update keeps the first copy here ("Kept here first"): no copy
- * is kept, a Mac's agent starts this run, and the home is on another Mac.
- */
-/**
- * This Linux computer runs Infinitary from its system package, keeping no
- * copy of its own for the update order to replace: the order answers
- * `needsPackage`, and its hello says `systemPackage` (`system-package-hello`).
+ * This Linux computer keeps no copy of its own for the update order to
+ * replace: the order answers `needsPackage`, and its hello says
+ * `systemPackage` (`system-package-hello`). Ubuntu's system package is one
+ * such run, and only that one has a package route over Remote Login; an
+ * AppImage started by hand, or another system's package, is updated there.
  */
 export function runsSystemPackage(
   options: Pick<UpdateHereOptions, "dataDir" | "background" | "fromSource">,
@@ -215,6 +213,10 @@ export function runsSystemPackage(
   return hostPlatform() === "linux" && !installed.app && !keepsFirst(options, installed);
 }
 
+/**
+ * Whether this update keeps the first copy here ("Kept here first"): no copy
+ * is kept, a Mac's agent starts this run, and the home is on another Mac.
+ */
 function keepsFirst(
   options: Pick<UpdateHereOptions, "dataDir" | "background" | "fromSource">,
   installed: ReturnType<typeof readInstalled>,

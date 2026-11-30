@@ -336,6 +336,8 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     stage: z.enum(["updating", "done", "refused"]),
     text: z.string(),
     tone: z.enum(["info", "warn"]),
+    /** The line as a saved fact, worded in each reader's language (docs/i18n.md, "Saved facts"); `text` is its English. */
+    said: saidSchema.optional(),
     /**
      * How far Firstmate has gone there (docs/devices.md, "Downloading over
      * the connection"): its download's count, this computer's send's, or

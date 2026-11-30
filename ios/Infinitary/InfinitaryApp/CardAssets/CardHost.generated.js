@@ -37420,114 +37420,195 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Its SSH server, or Remote Login on a Mac, must be on.`;
   }
+  function devicesPackageByAddress() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `على Ubuntu، قد يطلب تثبيت حزمته كلمة مرور حسابه هناك.`;
+      case "de":
+        return `Unter Ubuntu kann das Installieren seines Pakets nach dem Passwort seines Kontos dort fragen.`;
+      case "es":
+        return `En Ubuntu, instalar su paquete puede pedir la contraseña de su cuenta allí.`;
+      case "fr":
+        return `Sous Ubuntu, l’installation de son paquet peut demander le mot de passe de son compte là-bas.`;
+      case "ja":
+        return `Ubuntu では、パッケージのインストール時にそのコンピューターのアカウントのパスワードを求められることがあります。`;
+      case "ko":
+        return `Ubuntu에서는 패키지를 설치할 때 그 컴퓨터 계정의 암호를 물어볼 수 있어요.`;
+      case "pt-BR":
+        return `No Ubuntu, instalar o pacote dele pode pedir a senha da conta dele lá.`;
+      case "zh-Hans":
+        return `在 Ubuntu 上，安装它的软件包时可能会要求输入它那边账户的密码。`;
+      case "zh-Hant":
+        return `在 Ubuntu 上，安裝它的套件時可能會要求輸入它那邊帳號的密碼。`;
+      case "en-XA":
+        return `[Öñ Ûƀûñţû, îñšţáļļîñĝ îţš þáçķáĝé ɱáý ášķ ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮On Ubuntu, installing its package may ask for the password of its account there.‬`;
+    }
+    return `On Ubuntu, installing its package may ask for the password of its account there.`;
+  }
+  function devicesPackageMaybeCard() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يذكر إصداره الأقدم من Infinitary كيف ثُبّت. يستبدل «تحديث» نسخته الخاصة عبر هذا الاتصال. إذا كان يشغّل حزمة نظام Ubuntu، فحدّثه من الأجهزة على الحاسوب الذي يقيم عليه نائب القبطان، وسيُطلب منك كلمة مرور حسابه هناك.`;
+      case "de":
+        return `Sein älteres Infinitary sagt nicht, wie es installiert wurde. „Aktualisieren“ ersetzt eine eigene Kopie über diese Verbindung. Führt er Ubuntus Systempaket aus, aktualisiere ihn unter Geräte auf dem Computer, auf dem dein erster Offizier lebt. Dabei wird nach dem Passwort seines Kontos dort gefragt.`;
+      case "es":
+        return `Su Infinitary anterior no dice cómo se instaló. Actualizar reemplaza una copia propia por esta conexión. Si ejecuta el paquete del sistema de Ubuntu, actualízala en Dispositivos, en la computadora donde vive tu primer oficial. Te pedirá la contraseña de su cuenta allí.`;
+      case "fr":
+        return `Son ancien Infinitary ne dit pas comment il a été installé. Mettre à jour remplace une copie à lui par cette connexion. S’il exécute le paquet système d’Ubuntu, mettez-le à jour dans Appareils, sur l’ordinateur où vit votre second. Le mot de passe de son compte là-bas vous sera demandé.`;
+      case "ja":
+        return `古い Infinitary のため、インストール方法がわかりません。「アップデート」はこの接続で独自のコピーを置き換えます。Ubuntu のシステムパッケージを実行している場合は、一等航海士がいるコンピューターの「デバイス」でアップデートしてください。そのコンピューターのアカウントのパスワードを求められます。`;
+      case "ko":
+        return `이전 Infinitary라서 어떻게 설치됐는지 알 수 없어요. 업데이트는 이 연결로 자체 사본을 바꿔요. Ubuntu 시스템 패키지를 실행한다면 일등항해사가 있는 컴퓨터의 기기에서 업데이트하세요. 그 컴퓨터 계정의 암호를 물어봐요.`;
+      case "pt-BR":
+        return `O Infinitary antigo dele não diz como foi instalado. Atualizar substitui uma cópia própria por esta conexão. Se ele executa o pacote do sistema do Ubuntu, atualize-o em Dispositivos, no computador onde seu imediato mora. Será pedida a senha da conta dele lá.`;
+      case "zh-Hans":
+        return `它的旧版 Infinitary 不会说明自己是如何安装的。“更新”会通过这个连接替换它自己的副本。如果它运行的是 Ubuntu 的系统软件包，请在你的大副所在电脑的“设备”中更新它，届时会要求输入它那边账户的密码。`;
+      case "zh-Hant":
+        return `它的舊版 Infinitary 不會說明自己是如何安裝的。「更新」會透過這個連線取代它自己的副本。如果它執行的是 Ubuntu 的系統套件，請在你的大副所在電腦的「裝置」中更新它，屆時會要求輸入它那邊帳號的密碼。`;
+      case "en-XA":
+        return `[Îţš öļðéŕ Îñƒîñîţáŕý ðöéš ñöţ šáý ĥöŵ îţ ŵáš îñšţáļļéð. Ûþðáţé ŕéþļáçéš á çöþý öƒ îţš öŵñ öṽéŕ ţĥîš çöññéçţîöñ. Îƒ îţ ŕûñš Ûƀûñţû'š šýšţéɱ þáçķáĝé, ûþðáţé îţ îñ Ðéṽîçéš öñ ţĥé çöɱþûţéŕ ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ļîṽéš, ŵĥîçĥ ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its older Infinitary does not say how it was installed. Update replaces a copy of its own over this connection. If it runs Ubuntu's system package, update it in Devices on the computer where your first mate lives, which asks for the password of its account there.‬`;
+    }
+    return `Its older Infinitary does not say how it was installed. Update replaces a copy of its own over this connection. If it runs Ubuntu's system package, update it in Devices on the computer where your first mate lives, which asks for the password of its account there.`;
+  }
+  function devicesPackageMaybeMatch() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يذكر إصداره الأقدم من Infinitary كيف ثُبّت. تستبدل «مطابقة» نسخته الخاصة عبر هذا الاتصال، أو تحدّث حزمة نظام Ubuntu عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك.`;
+      case "de":
+        return `Sein älteres Infinitary sagt nicht, wie es installiert wurde. Angleichen ersetzt eine eigene Kopie über diese Verbindung oder aktualisiert Ubuntus Systempaket über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort.`;
+      case "es":
+        return `Su Infinitary anterior no dice cómo se instaló. Igualar reemplaza una copia propia por esta conexión, o actualiza el paquete del sistema de Ubuntu por Sesión remota y pide la contraseña de su cuenta allí.`;
+      case "fr":
+        return `Son ancien Infinitary ne dit pas comment il a été installé. Aligner remplace une copie à lui par cette connexion, ou met à jour le paquet système d’Ubuntu par Session à distance et demande le mot de passe de son compte là-bas.`;
+      case "ja":
+        return `古い Infinitary のため、インストール方法がわかりません。「合わせる」はこの接続で独自のコピーを置き換えるか、「リモートログイン」経由で Ubuntu のシステムパッケージをアップデートし、そのコンピューターのアカウントのパスワードを求めます。`;
+      case "ko":
+        return `이전 Infinitary라서 어떻게 설치됐는지 알 수 없어요. 맞추기는 이 연결로 자체 사본을 바꾸거나, 원격 로그인으로 Ubuntu 시스템 패키지를 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요.`;
+      case "pt-BR":
+        return `O Infinitary antigo dele não diz como foi instalado. Igualar substitui uma cópia própria por esta conexão ou atualiza o pacote do sistema do Ubuntu por Login Remoto e pede a senha da conta dele lá.`;
+      case "zh-Hans":
+        return `它的旧版 Infinitary 不会说明自己是如何安装的。“对齐”会通过这个连接替换它自己的副本，或通过“远程登录”更新 Ubuntu 的系统软件包，并要求输入它那边账户的密码。`;
+      case "zh-Hant":
+        return `它的舊版 Infinitary 不會說明自己是如何安裝的。「對齊」會透過這個連線取代它自己的副本，或透過「遠端登入」更新 Ubuntu 的系統套件，並要求輸入它那邊帳號的密碼。`;
+      case "en-XA":
+        return `[Îţš öļðéŕ Îñƒîñîţáŕý ðöéš ñöţ šáý ĥöŵ îţ ŵáš îñšţáļļéð. Ṁáţçĥ ŕéþļáçéš á çöþý öƒ îţš öŵñ öṽéŕ ţĥîš çöññéçţîöñ, öŕ ûþðáţéš Ûƀûñţû'š šýšţéɱ þáçķáĝé öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Its older Infinitary does not say how it was installed. Match replaces a copy of its own over this connection, or updates Ubuntu's system package over Remote Login and asks for the password of its account there.‬`;
+    }
+    return `Its older Infinitary does not say how it was installed. Match replaces a copy of its own over this connection, or updates Ubuntu's system package over Remote Login and asks for the password of its account there.`;
+  }
   function devicesPackageOnly(input2) {
     const device = input2.device;
     switch (currentLanguage()) {
       case "ar":
-        return `يشغّل ${device} ‏Infinitary من حزمة النظام، ولا يستبدلها إلا تحديث عبر «تسجيل الدخول عن بُعد».`;
+        return `لا يحتفظ ${device} بأي نسخة من Infinitary يمكن لهذا الاتصال أن يستبدلها.`;
       case "de":
-        return `${device} führt Infinitary aus seinem Systempaket aus, das nur ein Update über „Entfernte Anmeldung“ ersetzt.`;
+        return `${device} hat keine eigene Kopie von Infinitary, die diese Verbindung ersetzen kann.`;
       case "es":
-        return `${device} ejecuta Infinitary desde su paquete del sistema, que solo reemplaza una actualización por Sesión remota.`;
+        return `${device} no guarda ninguna copia de Infinitary que esta conexión pueda reemplazar.`;
       case "fr":
-        return `${device} exécute Infinitary depuis son paquet système, que seule une mise à jour par Session à distance remplace.`;
+        return `${device} ne garde aucune copie d’Infinitary que cette connexion puisse remplacer.`;
       case "ja":
-        return `${device} はシステムパッケージの Infinitary を実行しています。これを置き換えられるのは「リモートログイン」経由のアップデートだけです。`;
+        return `${device} には、この接続で置き換えられる Infinitary のコピーがありません。`;
       case "ko":
-        return `${device}은 시스템 패키지의 Infinitary를 실행해요. 이 패키지는 원격 로그인으로 하는 업데이트만 바꿀 수 있어요.`;
+        return `${device}에는 이 연결로 바꿀 수 있는 Infinitary 사본이 없어요.`;
       case "pt-BR":
-        return `${device} executa o Infinitary a partir do pacote do sistema, que só uma atualização por Login Remoto substitui.`;
+        return `${device} não guarda nenhuma cópia do Infinitary que esta conexão possa substituir.`;
       case "zh-Hans":
-        return `${device} 运行的是系统软件包中的 Infinitary，只有通过“远程登录”进行的更新才能替换它。`;
+        return `${device} 上没有可供这个连接替换的 Infinitary 副本。`;
       case "zh-Hant":
-        return `${device} 執行的是系統套件中的 Infinitary，只有透過「遠端登入」進行的更新才能取代它。`;
+        return `${device} 上沒有可供這個連線取代的 Infinitary 副本。`;
       case "en-XA":
-        return `[${device} ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, ŵĥîçĥ öñļý áñ ûþðáţé öṽéŕ Ŕéɱöţé Ļöĝîñ ŕéþļáçéš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[${device} ķééþš ñö çöþý öƒ Îñƒîñîţáŕý ƒöŕ ţĥîš çöññéçţîöñ ţö ŕéþļáçé. ~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `${device}‮ runs Infinitary from its system package, which only an update over Remote Login replaces.‬`;
+        return `${device}‮ keeps no copy of Infinitary for this connection to replace.‬`;
     }
-    return `${device} runs Infinitary from its system package, which only an update over Remote Login replaces.`;
+    return `${device} keeps no copy of Infinitary for this connection to replace.`;
   }
   function devicesPackageOnlyCard() {
     switch (currentLanguage()) {
       case "ar":
-        return `يشغّل Infinitary من حزمة النظام، لذا تحدّثه الأجهزة عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك.`;
+        return `لا يحتفظ بأي نسخة من Infinitary يمكن لهذا الاتصال أن يستبدلها. على Ubuntu 24.04 أو 26.04، تحدّث الأجهزة حزمته عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك. على نظام آخر، حدّث Infinitary على ذلك الحاسوب.`;
       case "de":
-        return `Er führt Infinitary aus seinem Systempaket aus, daher aktualisiert Geräte ihn über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort.`;
+        return `Er hat keine eigene Kopie von Infinitary, die diese Verbindung ersetzen kann. Unter Ubuntu 24.04 oder 26.04 aktualisiert Geräte sein Paket über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort. Auf einem anderen System aktualisiere Infinitary auf diesem Computer.`;
       case "es":
-        return `Ejecuta Infinitary desde su paquete del sistema, así que Dispositivos la actualiza por Sesión remota y pide la contraseña de su cuenta allí.`;
+        return `No guarda ninguna copia de Infinitary que esta conexión pueda reemplazar. En Ubuntu 24.04 o 26.04, Dispositivos actualiza su paquete por Sesión remota y pide la contraseña de su cuenta allí. En otro sistema, actualiza Infinitary en esa computadora.`;
       case "fr":
-        return `Il exécute Infinitary depuis son paquet système : Appareils le met donc à jour par Session à distance et demande le mot de passe de son compte là-bas.`;
+        return `Il ne garde aucune copie d’Infinitary que cette connexion puisse remplacer. Sous Ubuntu 24.04 ou 26.04, Appareils met à jour son paquet par Session à distance et demande le mot de passe de son compte là-bas. Sur un autre système, mettez à jour Infinitary sur cet ordinateur.`;
       case "ja":
-        return `システムパッケージの Infinitary を実行しているため、「デバイス」が「リモートログイン」経由でアップデートし、そのコンピューターのアカウントのパスワードを求めます。`;
+        return `この接続で置き換えられる Infinitary のコピーがありません。Ubuntu 24.04 または 26.04 では、「デバイス」が「リモートログイン」経由でパッケージをアップデートし、そのコンピューターのアカウントのパスワードを求めます。それ以外のシステムでは、そのコンピューターで Infinitary をアップデートしてください。`;
       case "ko":
-        return `시스템 패키지의 Infinitary를 실행해서, 기기에서 원격 로그인으로 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요.`;
+        return `이 연결로 바꿀 수 있는 Infinitary 사본이 없어요. Ubuntu 24.04 또는 26.04에서는 기기에서 원격 로그인으로 패키지를 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요. 다른 시스템에서는 그 컴퓨터에서 Infinitary를 업데이트하세요.`;
       case "pt-BR":
-        return `Ele executa o Infinitary a partir do pacote do sistema, então Dispositivos o atualiza por Login Remoto e pede a senha da conta dele lá.`;
+        return `Ele não guarda nenhuma cópia do Infinitary que esta conexão possa substituir. No Ubuntu 24.04 ou 26.04, Dispositivos atualiza o pacote dele por Login Remoto e pede a senha da conta dele lá. Em outro sistema, atualize o Infinitary nesse computador.`;
       case "zh-Hans":
-        return `它运行的是系统软件包中的 Infinitary，因此“设备”会通过“远程登录”更新它，并要求输入它那边账户的密码。`;
+        return `它上面没有可供这个连接替换的 Infinitary 副本。在 Ubuntu 24.04 或 26.04 上，“设备”会通过“远程登录”更新它的软件包，并要求输入它那边账户的密码。在其他系统上，请在那台电脑上更新 Infinitary。`;
       case "zh-Hant":
-        return `它執行的是系統套件中的 Infinitary，因此「裝置」會透過「遠端登入」更新它，並要求輸入它那邊帳號的密碼。`;
+        return `它上面沒有可供這個連線取代的 Infinitary 副本。在 Ubuntu 24.04 或 26.04 上，「裝置」會透過「遠端登入」更新它的套件，並要求輸入它那邊帳號的密碼。在其他系統上，請在那台電腦上更新 Infinitary。`;
       case "en-XA":
-        return `[Îţ ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, šö Ðéṽîçéš ûþðáţéš îţ öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Îţ ķééþš ñö çöþý öƒ Îñƒîñîţáŕý ƒöŕ ţĥîš çöññéçţîöñ ţö ŕéþļáçé. Öñ Ûƀûñţû 24.04 öŕ 26.04, Ðéṽîçéš ûþðáţéš îţš þáçķáĝé öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. Öñ áñöţĥéŕ šýšţéɱ, ûþðáţé Îñƒîñîţáŕý öñ ţĥáţ çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮It runs Infinitary from its system package, so Devices updates it over Remote Login and asks for the password of its account there.‬`;
+        return `‮It keeps no copy of Infinitary for this connection to replace. On Ubuntu 24.04 or 26.04, Devices updates its package over Remote Login and asks for the password of its account there. On another system, update Infinitary on that computer.‬`;
     }
-    return `It runs Infinitary from its system package, so Devices updates it over Remote Login and asks for the password of its account there.`;
+    return `It keeps no copy of Infinitary for this connection to replace. On Ubuntu 24.04 or 26.04, Devices updates its package over Remote Login and asks for the password of its account there. On another system, update Infinitary on that computer.`;
   }
   function devicesPackageOnlyMatch() {
     switch (currentLanguage()) {
       case "ar":
-        return `يشغّل Infinitary من حزمة النظام، لذا تحدّثه «مطابقة» عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك.`;
+        return `لا يحتفظ بأي نسخة من Infinitary يمكن لهذا الاتصال أن يستبدلها. على Ubuntu 24.04 أو 26.04، تحدّث «مطابقة» حزمته عبر «تسجيل الدخول عن بُعد» وتطلب كلمة مرور حسابه هناك. على نظام آخر، حدّث Infinitary على ذلك الحاسوب.`;
       case "de":
-        return `Er führt Infinitary aus seinem Systempaket aus, daher aktualisiert Angleichen ihn über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort.`;
+        return `Er hat keine eigene Kopie von Infinitary, die diese Verbindung ersetzen kann. Unter Ubuntu 24.04 oder 26.04 aktualisiert Angleichen sein Paket über „Entfernte Anmeldung“ und fragt nach dem Passwort seines Kontos dort. Auf einem anderen System aktualisiere Infinitary auf diesem Computer.`;
       case "es":
-        return `Ejecuta Infinitary desde su paquete del sistema, así que Igualar la actualiza por Sesión remota y pide la contraseña de su cuenta allí.`;
+        return `No guarda ninguna copia de Infinitary que esta conexión pueda reemplazar. En Ubuntu 24.04 o 26.04, Igualar actualiza su paquete por Sesión remota y pide la contraseña de su cuenta allí. En otro sistema, actualiza Infinitary en esa computadora.`;
       case "fr":
-        return `Il exécute Infinitary depuis son paquet système : Aligner le met donc à jour par Session à distance et demande le mot de passe de son compte là-bas.`;
+        return `Il ne garde aucune copie d’Infinitary que cette connexion puisse remplacer. Sous Ubuntu 24.04 ou 26.04, Aligner met à jour son paquet par Session à distance et demande le mot de passe de son compte là-bas. Sur un autre système, mettez à jour Infinitary sur cet ordinateur.`;
       case "ja":
-        return `システムパッケージの Infinitary を実行しているため、「合わせる」は「リモートログイン」経由でアップデートし、そのコンピューターのアカウントのパスワードを求めます。`;
+        return `この接続で置き換えられる Infinitary のコピーがありません。Ubuntu 24.04 または 26.04 では、「合わせる」が「リモートログイン」経由でパッケージをアップデートし、そのコンピューターのアカウントのパスワードを求めます。それ以外のシステムでは、そのコンピューターで Infinitary をアップデートしてください。`;
       case "ko":
-        return `시스템 패키지의 Infinitary를 실행해서, 맞추기는 원격 로그인으로 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요.`;
+        return `이 연결로 바꿀 수 있는 Infinitary 사본이 없어요. Ubuntu 24.04 또는 26.04에서는 맞추기가 원격 로그인으로 패키지를 업데이트하고 그 컴퓨터 계정의 암호를 물어봐요. 다른 시스템에서는 그 컴퓨터에서 Infinitary를 업데이트하세요.`;
       case "pt-BR":
-        return `Ele executa o Infinitary a partir do pacote do sistema, então Igualar o atualiza por Login Remoto e pede a senha da conta dele lá.`;
+        return `Ele não guarda nenhuma cópia do Infinitary que esta conexão possa substituir. No Ubuntu 24.04 ou 26.04, Igualar atualiza o pacote dele por Login Remoto e pede a senha da conta dele lá. Em outro sistema, atualize o Infinitary nesse computador.`;
       case "zh-Hans":
-        return `它运行的是系统软件包中的 Infinitary，因此“对齐”会通过“远程登录”更新它，并要求输入它那边账户的密码。`;
+        return `它上面没有可供这个连接替换的 Infinitary 副本。在 Ubuntu 24.04 或 26.04 上，“对齐”会通过“远程登录”更新它的软件包，并要求输入它那边账户的密码。在其他系统上，请在那台电脑上更新 Infinitary。`;
       case "zh-Hant":
-        return `它執行的是系統套件中的 Infinitary，因此「對齊」會透過「遠端登入」更新它，並要求輸入它那邊帳號的密碼。`;
+        return `它上面沒有可供這個連線取代的 Infinitary 副本。在 Ubuntu 24.04 或 26.04 上，「對齊」會透過「遠端登入」更新它的套件，並要求輸入它那邊帳號的密碼。在其他系統上，請在那台電腦上更新 Infinitary。`;
       case "en-XA":
-        return `[Îţ ŕûñš Îñƒîñîţáŕý ƒŕöɱ îţš šýšţéɱ þáçķáĝé, šö Ṁáţçĥ ûþðáţéš îţ öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Îţ ķééþš ñö çöþý öƒ Îñƒîñîţáŕý ƒöŕ ţĥîš çöññéçţîöñ ţö ŕéþļáçé. Öñ Ûƀûñţû 24.04 öŕ 26.04, Ṁáţçĥ ûþðáţéš îţš þáçķáĝé öṽéŕ Ŕéɱöţé Ļöĝîñ áñð ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. Öñ áñöţĥéŕ šýšţéɱ, ûþðáţé Îñƒîñîţáŕý öñ ţĥáţ çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there.‬`;
+        return `‮It keeps no copy of Infinitary for this connection to replace. On Ubuntu 24.04 or 26.04, Match updates its package over Remote Login and asks for the password of its account there. On another system, update Infinitary on that computer.‬`;
     }
-    return `It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there.`;
+    return `It keeps no copy of Infinitary for this connection to replace. On Ubuntu 24.04 or 26.04, Match updates its package over Remote Login and asks for the password of its account there. On another system, update Infinitary on that computer.`;
   }
   function devicesPackageOnlyUpdate() {
     switch (currentLanguage()) {
       case "ar":
-        return `حدّثه من الأجهزة على الحاسوب الذي يقيم عليه نائب القبطان، وسيُطلب منك كلمة مرور حسابه هناك.`;
+        return `على Ubuntu 24.04 أو 26.04، حدّثه من الأجهزة على الحاسوب الذي يقيم عليه نائب القبطان، وسيُطلب منك كلمة مرور حسابه هناك. على نظام آخر، حدّث Infinitary على ذلك الحاسوب.`;
       case "de":
-        return `Aktualisiere ihn unter Geräte auf dem Computer, auf dem dein erster Offizier lebt. Dabei wird nach dem Passwort seines Kontos dort gefragt.`;
+        return `Unter Ubuntu 24.04 oder 26.04 aktualisiere ihn unter Geräte auf dem Computer, auf dem dein erster Offizier lebt. Dabei wird nach dem Passwort seines Kontos dort gefragt. Auf einem anderen System aktualisiere Infinitary auf diesem Computer.`;
       case "es":
-        return `Actualízala en Dispositivos, en la computadora donde vive tu primer oficial. Te pedirá la contraseña de su cuenta allí.`;
+        return `En Ubuntu 24.04 o 26.04, actualízala en Dispositivos, en la computadora donde vive tu primer oficial. Te pedirá la contraseña de su cuenta allí. En otro sistema, actualiza Infinitary en esa computadora.`;
       case "fr":
-        return `Mettez-le à jour dans Appareils, sur l’ordinateur où vit votre second. Le mot de passe de son compte là-bas vous sera demandé.`;
+        return `Sous Ubuntu 24.04 ou 26.04, mettez-le à jour dans Appareils, sur l’ordinateur où vit votre second. Le mot de passe de son compte là-bas vous sera demandé. Sur un autre système, mettez à jour Infinitary sur cet ordinateur.`;
       case "ja":
-        return `一等航海士がいるコンピューターの「デバイス」でアップデートしてください。そのコンピューターのアカウントのパスワードを求められます。`;
+        return `Ubuntu 24.04 または 26.04 では、一等航海士がいるコンピューターの「デバイス」でアップデートしてください。そのコンピューターのアカウントのパスワードを求められます。それ以外のシステムでは、そのコンピューターで Infinitary をアップデートしてください。`;
       case "ko":
-        return `일등항해사가 있는 컴퓨터의 기기에서 업데이트하세요. 그 컴퓨터 계정의 암호를 물어봐요.`;
+        return `Ubuntu 24.04 또는 26.04에서는 일등항해사가 있는 컴퓨터의 기기에서 업데이트하세요. 그 컴퓨터 계정의 암호를 물어봐요. 다른 시스템에서는 그 컴퓨터에서 Infinitary를 업데이트하세요.`;
       case "pt-BR":
-        return `Atualize-o em Dispositivos, no computador onde seu imediato mora. Será pedida a senha da conta dele lá.`;
+        return `No Ubuntu 24.04 ou 26.04, atualize-o em Dispositivos, no computador onde seu imediato mora. Será pedida a senha da conta dele lá. Em outro sistema, atualize o Infinitary nesse computador.`;
       case "zh-Hans":
-        return `请在你的大副所在电脑的“设备”中更新它，届时会要求输入它那边账户的密码。`;
+        return `在 Ubuntu 24.04 或 26.04 上，请在你的大副所在电脑的“设备”中更新它，届时会要求输入它那边账户的密码。在其他系统上，请在那台电脑上更新 Infinitary。`;
       case "zh-Hant":
-        return `請在你的大副所在電腦的「裝置」中更新它，屆時會要求輸入它那邊帳號的密碼。`;
+        return `在 Ubuntu 24.04 或 26.04 上，請在你的大副所在電腦的「裝置」中更新它，屆時會要求輸入它那邊帳號的密碼。在其他系統上，請在那台電腦上更新 Infinitary。`;
       case "en-XA":
-        return `[Ûþðáţé îţ îñ Ðéṽîçéš öñ ţĥé çöɱþûţéŕ ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ļîṽéš, ŵĥîçĥ ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Öñ Ûƀûñţû 24.04 öŕ 26.04, ûþðáţé îţ îñ Ðéṽîçéš öñ ţĥé çöɱþûţéŕ ŵĥéŕé ýöûŕ ƒîŕšţ ɱáţé ļîṽéš, ŵĥîçĥ ášķš ƒöŕ ţĥé þáššŵöŕð öƒ îţš áççöûñţ ţĥéŕé. Öñ áñöţĥéŕ šýšţéɱ, ûþðáţé Îñƒîñîţáŕý öñ ţĥáţ çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Update it in Devices on the computer where your first mate lives, which asks for the password of its account there.‬`;
+        return `‮On Ubuntu 24.04 or 26.04, update it in Devices on the computer where your first mate lives, which asks for the password of its account there. On another system, update Infinitary on that computer.‬`;
     }
-    return `Update it in Devices on the computer where your first mate lives, which asks for the password of its account there.`;
+    return `On Ubuntu 24.04 or 26.04, update it in Devices on the computer where your first mate lives, which asks for the password of its account there. On another system, update Infinitary on that computer.`;
   }
   function devicesReachAskAgain() {
     switch (currentLanguage()) {
@@ -126052,6 +126133,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     devicesNearbyPortPlaceholder,
     devicesNearbyRemoteLoginOn,
     devicesNearbySshOn,
+    devicesPackageByAddress,
+    devicesPackageMaybeCard,
+    devicesPackageMaybeMatch,
     devicesPackageOnly,
     devicesPackageOnlyCard,
     devicesPackageOnlyMatch,
@@ -130081,6 +130165,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "devicesNearbyPortPlaceholder": [],
     "devicesNearbyRemoteLoginOn": [],
     "devicesNearbySshOn": [],
+    "devicesPackageByAddress": [],
+    "devicesPackageMaybeCard": [],
+    "devicesPackageMaybeMatch": [],
     "devicesPackageOnly": ["device"],
     "devicesPackageOnlyCard": [],
     "devicesPackageOnlyMatch": [],
@@ -145332,14 +145419,16 @@ ${startersHtml()}`;
      */
     restarting: literal(true).optional(),
     /**
-     * Its work runs Infinitary from its Linux system package, with no copy of
-     * its own for the update order to replace (docs/devices.md, "Updating";
-     * `system-package-hello`): only the package route over Remote Login
-     * updates it, and that asks for the password of its account there. Said
-     * while its work is connected. A view that does not list
+     * The update order over its connection may meet a Linux system package
+     * with no copy of its own to replace (docs/devices.md, "Updating";
+     * `system-package-hello`). `true`: its work said so, so only the package
+     * route over Remote Login updates it, on Ubuntu, with the password of its
+     * account there. `"maybe"`: its Linux work is older than that hello and
+     * could run either, so nothing updates it before a click. Said while its
+     * work is connected over a joined connection. A view that does not list
      * `system-package-hello` is sent the list without it.
      */
-    systemPackage: literal(true).optional(),
+    systemPackage: union([literal(true), literal("maybe")]).optional(),
     /**
      * Out of reach, and this Mac's address changed since it was last in
      * reach: it still looks for this Mac where it found it then, until it
@@ -148636,6 +148725,8 @@ ${startersHtml()}`;
       stage: _enum(["updating", "done", "refused"]),
       text: string(),
       tone: _enum(["info", "warn"]),
+      /** The line as a saved fact, worded in each reader's language (docs/i18n.md, "Saved facts"); `text` is its English. */
+      said: saidSchema.optional(),
       /**
        * How far Firstmate has gone there (docs/devices.md, "Downloading over
        * the connection"): its download's count, this computer's send's, or
@@ -150437,10 +150528,9 @@ ${startersHtml()}`;
          */
         failedUpdate: literal(true).optional(),
         /**
-         * A Linux computer that runs work from its system package, keeping no
-         * copy of its own for the update order to replace
-         * (`system-package-hello`; docs/devices.md, "Updating"): only the
-         * package route over Remote Login updates it. Absent from any other.
+         * A Linux computer that runs work keeping no copy of its own for the
+         * update order to replace, such as Ubuntu's system package
+         * (`system-package-hello`; docs/devices.md, "Updating"). Absent from any other.
          */
         systemPackage: literal(true).optional(),
         /**
@@ -152057,8 +152147,9 @@ ${startersHtml()}`;
         );
       case "device_joined":
         return { kind: "info", text: deviceJoinedLine(event) };
-      case "device_setup":
       case "device_update":
+        return { kind: event.tone, text: event.text, ...event.said ? { said: event.said } : {} };
+      case "device_setup":
       case "device_connection":
         return { kind: event.tone, text: event.text };
       case "device_left":

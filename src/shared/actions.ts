@@ -721,7 +721,7 @@ const actionLines = {
     change: null,
     current: "inf:devices:list",
     value: z.strictObject({ deviceId: z.string().min(1) }),
-    line: `Update Infinitary on a computer that runs work when the captain asks: app_change offers them one card whose button brings it to ${HERE.this}'s version - over Remote Login for a ${COMPUTER.one} added by its address, otherwise over the network - or, for one too old to update from here, makes the command to run there once. Its running work stops for a moment and goes on after. When this computer runs Infinitary from its code, otherVersion names a source commit instead: that card has a Mac get this computer's committed code, build it and start from it, asks once for each computer and then matches it by itself, keeps that computer's running work paused through the whole download, install and build, which takes minutes, and refuses a computer that is not a Mac. A computer in reach on another version says so as otherVersion in app_state; the app updates an older one by itself as it connects, and raises the same card itself when it cannot, so offering it then finds that card standing. Name it by its id from app_state.`,
+    line: `Update Infinitary on a computer that runs work when the captain asks: app_change offers them one card whose button brings it to ${HERE.this}'s version - over Remote Login for a ${COMPUTER.one} added by its address, over Remote Login with the password of its account there for a Linux ${COMPUTER.one} on Ubuntu's system package, otherwise over the network - or, for one too old to update from here, makes the command to run there once. Its running work stops for a moment and goes on after. When this computer runs Infinitary from its code, otherVersion names a source commit instead: that card has a Mac get this computer's committed code, build it and start from it, asks once for each computer and then matches it by itself, keeps that computer's running work paused through the whole download, install and build, which takes minutes, and refuses a computer that is not a Mac. A computer in reach on another version says so as otherVersion in app_state; the app updates an older one by itself as it connects, and raises the same card itself when it cannot, so offering it then finds that card standing. Name it by its id from app_state.`,
     toRequest: () => [],
     readValue: (c) => ({
       devices: (c as DeviceView[]).map(
@@ -777,7 +777,7 @@ const actionLines = {
             device.onThisMac
               ? remoteLoginWords.updateLocalCopyOffer()
               : device.system === "linux"
-                ? `I copy ${HERE.this}'s Infinitary there over Remote Login, with your own SSH key, and start it again.`
+                ? `I copy ${HERE.this}'s Infinitary there over Remote Login, with your own SSH key, and start it again. ${m.devicesPackageByAddress()}`
                 : remoteLoginWords.updateDownloadOffer(),
             stops,
           ],
@@ -814,9 +814,13 @@ const actionLines = {
         paragraphs: [
           hereAsUser
             ? `I start it again on ${HERE.this}'s own Infinitary.`
-            : other.downloads
-              ? remoteLoginWords.updateConnectionDownloadOffer()
-              : `I send ${HERE.this}'s Infinitary to it over your network, and it starts again.`,
+            : device.systemPackage === true
+              ? m.devicesPackageOnlyCard()
+              : device.systemPackage === "maybe"
+                ? m.devicesPackageMaybeCard()
+                : other.downloads
+                  ? remoteLoginWords.updateConnectionDownloadOffer()
+                  : `I send ${HERE.this}'s Infinitary to it over your network, and it starts again.`,
           stops,
         ],
         label: "Update it",

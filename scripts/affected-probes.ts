@@ -49,6 +49,7 @@ export const PROBES = [
     why: "work on another Mac: SSH, Remote Login and dns-sd stand-ins, the relay and the connection listener",
     files: [
       "src/core/devices/computerUpdate.test.ts",
+      "src/core/devices/packageWorkerUpdate.test.ts",
       "src/core/devices/dnsSd.test.ts",
       "src/core/devices/hostKey.test.ts",
       "src/core/devices/joinCommand.test.ts",

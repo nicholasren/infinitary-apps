@@ -3,6 +3,7 @@ import { fileSizeWords } from "./attachments";
 import { COMPUTER, HERE } from "./deviceNames";
 import { type DeviceView, deviceLabel, deviceViewSchema, userDisplayName } from "./devices";
 import * as m from "./i18n/messages.generated.ts";
+import { type Said, said } from "./i18n/said";
 
 /**
  * Adding a Mac or a Linux computer by its address over SSH (docs/devices.md,
@@ -729,10 +730,19 @@ export const remoteLoginWords = {
     `To install the Ubuntu package on ${deviceLabel(device)}, enter the address you use for Remote Login there.`,
   packageUpdateThere: (device: Named) =>
     `If Remote Login is not available, update Infinitary on ${deviceLabel(device)} and restart it there. You do not need to add it again.`,
-  /** A Linux computer on its system package, which the update order cannot replace: the package route and its password. */
+  /**
+   * A Linux computer with no copy of its own for the update order to
+   * replace: the package route where the package is Ubuntu's, with its
+   * password, or an update there.
+   */
   packageCopyMissing: (name: string): [string, string] => [
     m.devicesPackageOnly({ device: name }),
     m.devicesPackageOnlyUpdate(),
+  ],
+  /** `packageCopyMissing` as saved facts, for the feed and the card to word in each reader's language. */
+  packageCopyMissingSaid: (name: string): [Said, Said] => [
+    said("devicesPackageOnly", { device: name }),
+    said("devicesPackageOnlyUpdate"),
   ],
 
   stillOnVersion: (device: Named, app?: string) =>

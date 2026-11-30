@@ -273,6 +273,8 @@ export async function world(
       | "downloadIdleSeconds"
       | "update"
       | "systemPackage"
+      | "changes"
+      | "system"
       | "trialSeconds"
       | "sourceRun"
       | "build"
@@ -287,6 +289,9 @@ export async function world(
       retryMs: [20],
       log: () => {},
       moveDeps,
+      // A computer that keeps its own copy unless a case says otherwise,
+      // whatever system runs the test.
+      systemPackage: false,
       ...versions,
       ...(background ? { background: { context: background, env: {} } } : {}),
     });

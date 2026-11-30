@@ -55,7 +55,7 @@ import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { offeredAddresses } from "../connection/addresses";
 import { computerName } from "../devices/computerName";
 import { dialHome } from "../devices/dial";
-import { HomeLink, type HomeLinkState } from "../devices/homeLink";
+import { HomeLink, type HomeLinkOptions, type HomeLinkState } from "../devices/homeLink";
 import { JoinedHome } from "../devices/joinedHome";
 import { FileReach, protectedPlaces } from "../files/fileReach";
 import type { MoveDeps } from "../folderMove/move";
@@ -199,6 +199,8 @@ export type StartHelperOptions = {
    * test stands in a computer from before one (`HomeLinkOptions.changes`).
    */
   changes?: readonly string[];
+  /** What its hello says it is; this computer's own system and chip unless a test stands in another (`HomeLinkOptions.system`). */
+  system?: HomeLinkOptions["system"];
   /** The version of Firstmate it runs, which its hello tells the home; unsaid when absent. */
   appVersion?: string;
   /** Which build it runs (`buildIdentityOf`, ./sourceBuild.ts), which its hello tells the home; unsaid when absent. */
@@ -291,8 +293,8 @@ export type StartHelperOptions = {
    */
   update?: (grant: DeviceGrant, signal: AbortSignal) => Promise<UpdatedHere>;
   /**
-   * This Linux computer runs Infinitary from its system package, keeping no
-   * copy of its own for an update to replace, which its hello tells the home
+   * This Linux computer keeps no copy of its own for an update to replace,
+   * as on Ubuntu's system package, which its hello tells the home
    * (`system-package-hello.md`); read from the work folder unless a test says.
    */
   systemPackage?: boolean;
@@ -893,6 +895,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     ...(automaticStartup ? { automaticStartup } : {}),
     ...(options.protocolVersion ? { protocolVersion: options.protocolVersion } : {}),
     ...(options.changes ? { changes: options.changes } : {}),
+    ...(options.system ? { system: options.system } : {}),
     ...(options.appVersion ? { appVersion: options.appVersion } : {}),
     ...(options.build ? { build: options.build } : {}),
     // A copy an update brought that did not reach the home, which this one

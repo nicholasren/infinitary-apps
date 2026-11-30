@@ -335,7 +335,12 @@ One that takes no new work adds "It takes no new work until it is updated." and 
 The strip's button is a small secondary "Match", older or newer, since it brings that computer to whatever this computer runs; its accessible name is "Match Mac mini to this computer".
 When this computer runs Infinitary from its code, the strip reads "Runs another build than this computer, which runs its code at commit 1a2b3c4.", and Match has that Mac get the committed code, build it and start from it, the row following each step: "Mac mini is getting this computer's code.", "Mac mini is installing what this computer's code needs.", "Mac mini is building this computer's code."
 On Match from the row or the card, try the connection update first, then the saved address or current connection’s candidate if the worker needs a package update.
-The app's update by itself tries only the connection, and raises the card as soon as the worker comes back unchanged from that update without being sent a copy.
+A joined Linux worker whose work says it keeps no copy of its own skips the connection update and goes to that package route at once; its strip adds "It keeps no copy of Infinitary for this connection to replace.
+On Ubuntu 24.04 or 26.04, Match updates its package over Remote Login and asks for the password of its account there.
+On another system, update Infinitary on that computer."
+An older joined Linux worker that does not say adds "Its older Infinitary does not say how it was installed.
+Match replaces a copy of its own over this connection, or updates Ubuntu's system package over Remote Login and asks for the password of its account there."
+The app's update by itself tries only the connection, never for either of those two, and raises the card as soon as the worker comes back unchanged from that update without being sent a copy.
 Show any address, confirmation or approval question in an inset directly under that worker’s row.
 Keep that worker selected while the request is in progress or has an unanswered question, including when Match came from a card.
 Answering the last question or canceling the update question releases selection.

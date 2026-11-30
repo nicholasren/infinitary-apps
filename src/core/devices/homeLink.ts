@@ -186,8 +186,8 @@ export type HomeLinkOptions = {
    */
   failedUpdate?: () => boolean;
   /**
-   * A Linux computer that runs work from its system package, with no copy of
-   * its own for an update to replace (`system-package-hello`): read at each
+   * A Linux computer that runs work with no copy of its own for an update to
+   * replace, as on Ubuntu's system package (`system-package-hello`): read at each
    * hello, which then says it. Unsaid when absent or false.
    */
   systemPackage?: () => boolean;

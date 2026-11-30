@@ -1053,8 +1053,9 @@ describe("Settings -> Devices", () => {
     expect(during).not.toContain(`>${m.devicesUpdateLater()}<`);
   });
 
-  // INF-7685: a Linux computer on its system package never said that Match needs its account's password.
-  it("says that Match asks for the account's password on a Linux computer on its system package", () => {
+  // A joined Linux computer that keeps no copy of its own, or may not
+  // (docs/devices.md, "Updating"): its row names the routes Match takes.
+  it("says which routes Match takes on a Linux computer that keeps no copy, or may not", () => {
     const linux: DeviceView = {
       ...MINI,
       inReach: true,
@@ -1064,11 +1065,14 @@ describe("Settings -> Devices", () => {
     };
     const html = render({ devices: [linux] });
     expect(html).toContain(
-      "Has Infinitary 0.1.20, older than this computer&#x27;s. It runs Infinitary from its system package, so Match updates it over Remote Login and asks for the password of its account there.",
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. It keeps no copy of Infinitary for this connection to replace. On Ubuntu 24.04 or 26.04, Match updates its package over Remote Login and asks for the password of its account there. On another system, update Infinitary on that computer.",
     );
     expect(html).toContain(`>${m.settingsDevicesMatch()}<`);
+    expect(render({ devices: [{ ...linux, systemPackage: "maybe" }] })).toContain(
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. Its older Infinitary does not say how it was installed. Match replaces a copy of its own over this connection, or updates Ubuntu&#x27;s system package over Remote Login and asks for the password of its account there.",
+    );
     expect(render({ devices: [{ ...linux, systemPackage: undefined }] })).not.toContain(
-      m.devicesPackageOnlyMatch(),
+      "Remote Login",
     );
   });
 

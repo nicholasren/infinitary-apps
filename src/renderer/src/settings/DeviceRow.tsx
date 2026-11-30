@@ -526,9 +526,7 @@ function computerNotices({
   if (other && !updatingHere)
     notices.push({
       id: "version",
-      text: here(
-        deviceWords.otherVersion(other, installedThere(device), device.systemPackage === true),
-      ),
+      text: here(deviceWords.otherVersion(other, installedThere(device), device.systemPackage)),
       tone: other.takesWork ? undefined : "warn",
       act:
         !settling && device.removal !== "when-back" && !installedThere(device)

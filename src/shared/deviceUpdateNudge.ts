@@ -5,12 +5,14 @@ import { HERE } from "./deviceNames";
 import {
   type DeviceOtherVersion,
   type DeviceSystem,
+  type DeviceView,
   deviceLabel,
   installedThere,
   installItThereWords,
   userDisplayName,
 } from "./devices";
 import * as m from "./i18n/messages.generated.ts";
+import { englishOf, type Said, said, saidMark } from "./i18n/said";
 import { remoteLoginWords } from "./remoteLogin";
 
 /**
@@ -31,14 +33,16 @@ export type DeviceUpdateNudgeFacts = {
   onThisMac?: boolean | undefined;
   remoteLogin?: string | undefined;
   system?: DeviceSystem | undefined;
-  /** It runs its Linux system package, which only the package route over Remote Login updates (`DeviceView.systemPackage`). */
-  systemPackage?: boolean | undefined;
+  /** The update order may meet its Linux system package (`DeviceView.systemPackage`). */
+  systemPackage?: DeviceView["systemPackage"] | undefined;
   other: DeviceOtherVersion;
   /** This computer's Firstmate version. */
   homeApp?: string | undefined;
-  /** What a refused update said, once one was. */
-  refusal?: readonly string[] | undefined;
+  /** What a refused update said, once one was: each line, as a saved fact where the app's catalog words it. */
+  refusal?: readonly DeviceUpdateRefusalLine[] | undefined;
 };
+
+export type DeviceUpdateRefusalLine = { text: string; said?: Said | undefined };
 
 function slug(id: string): string {
   return id
@@ -86,9 +90,10 @@ export function deviceUpdateActionId(action: string, gap: string): string {
  * older version, with no card to click (docs/devices.md, "Updating by
  * itself"): every computer but a Windows PC, which a newer Infinitary
  * installed there updates, and one too old to take the update order, which
- * a new command run there updates, and one on its system package, which
- * only the package route updates, with that account's password. A password
- * asked there, or an update that did not go through, puts the card up instead.
+ * a new command run there updates, and one whose connection may meet its
+ * system package, which waits for a click before its crew's work is saved.
+ * A password asked there, or an update that did not go through, puts the
+ * card up instead.
  */
 export function deviceUpdatesItself(
   facts: Pick<DeviceUpdateNudgeFacts, "system" | "systemPackage" | "other">,
@@ -122,23 +127,56 @@ function cost(facts: DeviceUpdateNudgeFacts): string {
     : "It takes no new work until it is updated. Tasks for projects set to run there wait, and Automatic skips it. Work already running there goes on.";
 }
 
-/** What Update it does, by how this computer reaches that one. */
-function how(facts: DeviceUpdateNudgeFacts): string {
+/** Words in a card body: legacy English prose, or a saved fact each reader words in its own language. */
+type BodyWords = string | Said;
+
+function bodyHtml(words: readonly BodyWords[]): string {
+  return words
+    .map((part) => (typeof part === "string" ? escapeHtml(part) : saidMark(part)))
+    .join(" ");
+}
+
+/**
+ * What Update it does, by how this computer reaches that one. The offer the
+ * Firstmate makes for the same computer says the same (`actions.ts`,
+ * "device-update").
+ */
+export function deviceUpdateHow(facts: DeviceUpdateNudgeFacts): readonly BodyWords[] {
   const stops = "Its running work stops for a moment and goes on after.";
-  if (installedThere(facts)) return installItThereWords(deviceLabel(facts));
+  if (installedThere(facts)) return [installItThereWords(deviceLabel(facts))];
   if (facts.other.updateBy === "command")
-    return "Its version of Infinitary is too old to update from here, so it needs a new command. Make the command here, then run it once in Terminal there.";
+    return [
+      "Its version of Infinitary is too old to update from here, so it needs a new command. Make the command here, then run it once in Terminal there.",
+    ];
   if (facts.onThisMac === true && facts.remoteLogin)
-    return `${remoteLoginWords.updateLocalCopyOffer()} ${stops}`;
+    return [remoteLoginWords.updateLocalCopyOffer(), stops];
   if (facts.onThisMac === true)
-    return `Update it starts it again on ${HERE.this}'s own Infinitary${facts.user !== undefined ? `, as ${userDisplayName(facts.user)}` : ""}. ${stops}`;
+    return [
+      `Update it starts it again on ${HERE.this}'s own Infinitary${facts.user !== undefined ? `, as ${userDisplayName(facts.user)}` : ""}.`,
+      stops,
+    ];
   if (facts.other.updateBy === "remote-login")
     return facts.system === "linux"
-      ? `Update it gets ${HERE.this}'s version of Infinitary there over Remote Login, with your own SSH key, and starts it again. ${stops}`
-      : `${remoteLoginWords.updateDownloadOffer()} ${stops}`;
-  if (facts.systemPackage) return `${m.devicesPackageOnlyCard()} ${stops}`;
-  if (facts.other.downloads) return `${remoteLoginWords.updateConnectionDownloadOffer()} ${stops}`;
-  return `Update it sends ${HERE.this}'s Infinitary to it over your network, and it starts again. ${stops}`;
+      ? [
+          `Update it gets ${HERE.this}'s version of Infinitary there over Remote Login, with your own SSH key, and starts it again.`,
+          said("devicesPackageByAddress"),
+          stops,
+        ]
+      : [remoteLoginWords.updateDownloadOffer(), stops];
+  if (facts.systemPackage === true) return [said("devicesPackageOnlyCard"), stops];
+  if (facts.systemPackage === "maybe") return [said("devicesPackageMaybeCard"), stops];
+  if (facts.other.downloads) return [remoteLoginWords.updateConnectionDownloadOffer(), stops];
+  return [
+    `Update it sends ${HERE.this}'s Infinitary to it over your network, and it starts again.`,
+    stops,
+  ];
+}
+
+/** `deviceUpdateHow` as one English line, for a reader that words nothing itself. */
+export function deviceUpdateHowLine(facts: DeviceUpdateNudgeFacts): string {
+  return deviceUpdateHow(facts)
+    .map((part) => (typeof part === "string" ? part : englishOf(part)))
+    .join(" ");
 }
 
 export function deviceUpdateBody(facts: DeviceUpdateNudgeFacts): string {
@@ -147,9 +185,14 @@ export function deviceUpdateBody(facts: DeviceUpdateNudgeFacts): string {
     ? `${label} has ${escapeHtml(versionWords(facts.other.app))}.`
     : `${label} has an older Infinitary.`;
   const here = facts.homeApp ? ` ${HERE.This} has ${escapeHtml(versionWords(facts.homeApp))}.` : "";
-  const paragraphs = [`${has}${here} ${escapeHtml(cost(facts))}`, escapeHtml(how(facts))];
+  const paragraphs = [`${has}${here} ${escapeHtml(cost(facts))}`, bodyHtml(deviceUpdateHow(facts))];
   if (facts.refusal && facts.refusal.length > 0)
-    paragraphs.push(escapeHtml(`The last update was refused. ${facts.refusal.join(" ")}`));
+    paragraphs.push(
+      bodyHtml([
+        "The last update was refused.",
+        ...facts.refusal.map((line) => line.said ?? line.text),
+      ]),
+    );
   return paragraphs.map((text) => `<p>${text}</p>`).join("\n");
 }
 

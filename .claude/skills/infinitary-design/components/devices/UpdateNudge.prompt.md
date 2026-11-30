@@ -19,10 +19,15 @@ Work already running there goes on."
 While it still takes work it says "It still takes work.
 Updating keeps the two in step."
 Second paragraph: how Update it reaches it, over Remote Login with your own SSH key, over your network, or on this computer's own Infinitary for another user on this computer; its running work stops for a moment and goes on after.
+A Linux computer added by its address adds "On Ubuntu, installing its package may ask for the password of its account there."
+A joined Linux computer that keeps no copy of its own reads "It keeps no copy of Infinitary for this connection to replace.
+On Ubuntu 24.04 or 26.04, Devices updates its package over Remote Login and asks for the password of its account there.
+On another system, update Infinitary on that computer."; an older joined Linux computer that does not say reads "Its older Infinitary does not say how it was installed." and names both routes.
+Those sentences and a package refusal's lines are saved facts, worded in each reader's language.
 A Mac a command added that downloads its update itself reads "It downloads this computer's version of Infinitary, or this computer sends its own copy over your network, with a count."
 (`AddAMac.prompt.md`, "Updating any other computer").
 A computer too old to update from here says "Its version of Infinitary is too old to update from here, so it needs a new command.", and its button reads Make the command.
-After a refused update, the person's own or the one the app tried by itself, the card returns once with a third paragraph carrying the refusal.
+After a refused update, the person's own or the one the app tried by itself, the card returns once with a third paragraph carrying the refusal; a later refusal replaces it whole.
 
 **Buttons.**
 Update it (default) opens Settings → Devices and the update runs on arrival, so the row reads "Updating Infinitary on Mac mini…".

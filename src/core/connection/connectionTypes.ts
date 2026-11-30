@@ -156,7 +156,7 @@ export type WorkDeviceVersion = {
    * (docs/helper.md, "A copy that does not start").
    */
   failedUpdate?: true;
-  /** It runs from its Linux system package, with no copy of its own to replace (`system-package-hello`). */
+  /** It runs on Linux with no copy of its own for the update order to replace, such as Ubuntu's system package (`system-package-hello`). */
   systemPackage?: true;
   /** Which build it runs, when its hello said (docs/devices.md, "Matching the home's build"). */
   build?: BuildIdentity;

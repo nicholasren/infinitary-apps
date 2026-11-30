@@ -255,8 +255,9 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
       );
     case "device_joined":
       return { kind: "info", text: deviceJoinedLine(event) };
-    case "device_setup":
     case "device_update":
+      return { kind: event.tone, text: event.text, ...(event.said ? { said: event.said } : {}) };
+    case "device_setup":
     case "device_connection":
       return { kind: event.tone, text: event.text };
     case "device_left":
