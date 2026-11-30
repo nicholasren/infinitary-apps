@@ -158,9 +158,15 @@ export function lingerOff(stdout: string): boolean {
 
 /**
  * The prompt `sudo -S` writes before each password it reads: this app's own,
- * so sudo asking again is known in any language.
+ * so sudo asking again is known in any language. sudo is given it as
+ * `SUDO_PROMPT_ARGUMENT`, whose `%%` it writes as `%`, so SSH's own note of
+ * the command it sent never reads as a prompt.
  */
-export const SUDO_PROMPT = "infinitary:password:";
+export const SUDO_PROMPT = "infinitary%password:";
+const SUDO_PROMPT_ARGUMENT = "infinitary%%password:";
+
+/** What `STAGE_AS_ROOT` says, on its way out, when it could not remove its folder. */
+export const STAGE_KEPT_LINE = "infinitary:kept";
 
 /** What `STAGE_AS_ROOT` says once sudo let it run, before anything is sent. */
 export const STAGE_READY_LINE = "infinitary:ready";
@@ -181,8 +187,9 @@ export const STAGE_INSTALL_LINE = "install";
  * byte of the deb is ever read as a password; a password line sudo did not
  * read is skipped up to `STAGE_DEB_LINE`. Once the deb arrived whole it says
  * `STAGE_RECEIVED_LINE` and installs only on `STAGE_INSTALL_LINE`.
- * Exit 4: it did not arrive whole; exit 6: it was let go; exit 7: its folder
- * could not be removed.
+ * Exit 4: it did not arrive whole; exit 6: it was let go. A folder it could
+ * not remove is said with `STAGE_KEPT_LINE`, whatever its exit, so the
+ * install's own outcome stands.
  */
 // i18n-exempt: a shell script run on that computer, never shown to a person.
 export const STAGE_AS_ROOT = [
@@ -190,7 +197,7 @@ export const STAGE_AS_ROOT = [
   'size="$1"',
   'sum="$2"',
   'd="$(mktemp -d /tmp/infinitary-stage-XXXXXX)"',
-  "trap 'rm -rf \"$d\" || exit 7' EXIT",
+  `trap 'rm -rf "$d" || printf "%s\\n" ${STAGE_KEPT_LINE}' EXIT`,
   "trap 'exit 1' HUP INT TERM",
   `printf '%s\\n' ${STAGE_READY_LINE}`,
   'line=""',
@@ -215,7 +222,9 @@ export function sudoStageCommand(
   sha256: string,
   needsPassword: boolean,
 ): readonly string[] {
-  const sudo = needsPassword ? ["sudo", "-S", "-p", SUDO_PROMPT, "--"] : ["sudo", "-n", "--"];
+  const sudo = needsPassword
+    ? ["sudo", "-S", "-p", SUDO_PROMPT_ARGUMENT, "--"]
+    : ["sudo", "-n", "--"];
   return [
     ...sudo,
     "/bin/sh",

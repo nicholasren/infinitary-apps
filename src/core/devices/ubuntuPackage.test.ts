@@ -20,6 +20,7 @@ import {
   LINGER_OFF_LINE,
   STAGE_AS_ROOT,
   STAGE_DEB_LINE,
+  STAGE_KEPT_LINE,
   STAGE_READY_LINE,
   STAGE_RECEIVED_LINE,
 } from "./ubuntuPackage";
@@ -213,7 +214,12 @@ async function stage(
     ]);
   tool("apt-get", ['for arg in "$@"; do deb="$arg"; done', `cp "$deb" ${file("installed.deb")}`]);
   tool("loginctl", ["exit 0"]);
-  if (options.rmFails) tool("rm", ["exit 1"]);
+  // Only root's staging folder, the first one made, cannot be removed.
+  if (options.rmFails)
+    tool("rm", [
+      `if [ "$2" = "$(/usr/bin/head -n 1 ${file("staged")})" ]; then exit 1; fi`,
+      'exec /bin/rm "$@"',
+    ]);
   const child = spawn(
     "/bin/sh",
     ["-c", STAGE_AS_ROOT, "firstmate", String(deb.length), sum, INSTALL_AS_ROOT],
@@ -227,10 +233,6 @@ async function stage(
       },
     },
   );
-  // A failed check below still ends the step, which would otherwise wait on its input.
-  onTestFinished(() => {
-    child.kill("SIGKILL");
-  });
   let stdout = "";
   const lines: string[] = [];
   let ended = false;
@@ -240,18 +242,21 @@ async function stage(
       resolve(code);
     }),
   );
+  // A failed check below still ends the step's input and waits for it to go.
+  onTestFinished(async () => {
+    child.stdin.end();
+    if (!ended) child.kill("SIGKILL");
+    await exited;
+  });
   /** Waits for root's step to say `line`; it fails once the step ended, or after five seconds, without it. */
   const said = (line: string) =>
     new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`No ${line} within five seconds.`)), 5_000);
+      const until = Date.now() + 5_000;
       const look = () => {
-        if (stdout.split("\n").includes(line)) {
-          clearTimeout(timer);
-          resolve();
-        } else if (ended) {
-          clearTimeout(timer);
-          reject(new Error(`The step ended without ${line}.`));
-        } else setTimeout(look, 10);
+        if (stdout.split("\n").includes(line)) resolve();
+        else if (ended) reject(new Error(`The step ended without ${line}.`));
+        else if (Date.now() > until) reject(new Error(`No ${line} within five seconds.`));
+        else setTimeout(look, 10);
       };
       look();
     });
@@ -334,9 +339,16 @@ describe("root's step that receives the package", () => {
     expect(ran.cache()).toEqual(CACHE_BEFORE);
   });
 
-  it("says so when it could not remove its folder", async () => {
-    const ran = await stage("received", { rmFails: true });
-    expect(ran.status).toBe(7);
-    expect(ran.wasInstalled()).toBe(false);
-  });
+  it.each([
+    ["once let go", "received", 6, false],
+    ["after an install, keeping its exit", "install", 0, true],
+  ] as const)(
+    "says so when it could not remove its folder %s",
+    async (_, upTo, code, installed) => {
+      const ran = await stage(upTo, { rmFails: true });
+      expect(ran.status).toBe(code);
+      expect(ran.wasInstalled()).toBe(installed);
+      expect(ran.stdout.split("\n")).toContain(STAGE_KEPT_LINE);
+    },
+  );
 });

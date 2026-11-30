@@ -8,7 +8,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { deviceLabel } from "@shared/devices";
 import { remoteLoginWords } from "@shared/remoteLogin";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -30,6 +32,7 @@ import { claimLink } from "./dial";
 import { FarBuilds } from "./farBuilds";
 import { JoinedHome } from "./joinedHome";
 import { PublishedBuilds, publishedAssetName, standInTapFetch } from "./publishedBuilds";
+import { sendBounded } from "./remoteLoginUbuntu";
 import { shellWord } from "./shellWord";
 import { UBUNTU_PACKAGE_BIN } from "./ubuntuPackage";
 
@@ -44,6 +47,28 @@ import { UBUNTU_PACKAGE_BIN } from "./ubuntuPackage";
 vi.setConfig({ testTimeout: 15_000 });
 
 afterEach(closeEach);
+
+// The size root's step reads is the size sent: a file that grew or shrank
+// after its size was read never sends more, and says when it sent less.
+describe("sending the package's bytes", () => {
+  it.each([
+    ["grew", 10, 10],
+    ["shrank", 30, 20],
+  ] as const)("sends no more than the size named when the file %s", async (_, size, sent) => {
+    const path = join(scratchDir("infinitary-send-bounded-"), "infinitary.deb");
+    writeFileSync(path, Buffer.alloc(20, 7));
+    const file = await open(path);
+    const sink = new PassThrough();
+    const received: Buffer[] = [];
+    sink.on("data", (chunk: Buffer) => received.push(chunk));
+    try {
+      expect(await sendBounded(file, size, sink, () => {})).toBe(sent);
+    } finally {
+      await file.close();
+    }
+    expect(Buffer.concat(received).length).toBe(sent);
+  });
+});
 
 describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address", () => {
   /** What `loginctl` says where systemd is not PID 1, as on INF-1194's Ubuntu 24.04 container. */
@@ -308,6 +333,10 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     writeFileSync(made, "");
     // A staging folder root's step could not remove is logged, after the update let go.
     writeFileSync(join(there.bin, "rm"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    // The folder left behind is removed here, even after a failed check below.
+    onTestFinished(() => {
+      for (const dir of stagingFolders()) rmSync(dir, { recursive: true, force: true });
+    });
     await expect(
       at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(stagedNow) }),
     ).rejects.toBe(caughtUp);
@@ -316,6 +345,8 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     rmSync(join(there.bin, "rm"));
     for (const dir of stagingFolders()) rmSync(dir, { recursive: true, force: true });
     writeFileSync(made, "");
+    /** sudo's prompt as the real one writes it from `-p`, with `%%` as `%`. */
+    const prompt = `printf '%s' "$(printf '%s' "$3" | sed 's/%%/%/g')" >&2`;
     // Brought there once sudo refused its password: nothing was sent or
     // installed, so no wrong password is said or asked again. sudo asks again
     // on its input, as the real one does, here in another language, and is
@@ -328,7 +359,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         "#!/bin/sh",
         'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
         "n=0",
-        `while [ "$n" -lt 3 ]; do printf '%s' "$3" >&2; IFS= read -r _ || break; printf 'tried\\n' >> ${shellWord(rejected)}; echo "Désolé, essayez de nouveau." >&2; n=$((n + 1)); done`,
+        `while [ "$n" -lt 3 ]; do ${prompt}; IFS= read -r _ || break; printf 'tried\\n' >> ${shellWord(rejected)}; echo "Désolé, essayez de nouveau." >&2; n=$((n + 1)); done`,
         'echo "sudo: $n saisies de mots de passe incorrectes" >&2',
         "exit 1",
         "",
@@ -391,6 +422,97 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(at.pairing.list()).toEqual([expect.objectContaining({ id: grant.deviceId })]);
     expect(at.pairing.list()[0]?.remoteLogin).toBeUndefined();
     expect(at.pairing.list()[0]?.packageUpdateAt).toBe(sshd.address);
+    // A password sudo takes at its first prompt, with SSH's own notes beside
+    // it, installs: one prompt is never read as sudo asking again.
+    const typed = join(record, "typed");
+    writeFileSync(
+      there.sudo,
+      [
+        "#!/bin/sh",
+        'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
+        prompt,
+        `IFS= read -r p; printf '%s\\n' "$p" >> ${shellWord(typed)}`,
+        'while [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done',
+        "shift",
+        'SUDO_USER="$(id -un)"; export SUDO_USER',
+        'exec "$@"',
+        "",
+      ].join("\n"),
+    );
+    rmSync(join(record, "installed.deb"));
+    expect(
+      await at.remote.update(grant.deviceId, { ...confirmed, password: "the-password" }),
+    ).toMatchObject({ id: grant.deviceId });
+    expect(readFileSync(typed, "utf8")).toBe("the-password\n");
+    expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
+  });
+
+  it("gives the send and the install each the time limit", { timeout: 40_000 }, async () => {
+    const sshd = await server();
+    const them = otherUser();
+    const record = scratchDir("infinitary-ubuntu-limits-record-");
+    const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
+    const there = ubuntu(record, "on");
+    writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
+    // Root's receive of the package, and the installer, each take as long as their file says.
+    const sendFor = join(record, "send-seconds");
+    const installFor = join(record, "install-seconds");
+    writeFileSync(
+      join(there.bin, "head"),
+      `#!/bin/sh\nif [ "$1" = -c ]; then sleep "$(cat ${shellWord(sendFor)})"; fi\nexec /usr/bin/head "$@"\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(there.bin, "apt-get"),
+      `#!/bin/sh\nsleep "$(cat ${shellWord(installFor)})"\nprintf ran > ${shellWord(join(record, "apt-ran"))}\n`,
+      { mode: 0o755 },
+    );
+    const deb = randomBytes(64_000);
+    const builds = new FarBuilds({
+      own: () => null,
+      chip: "arm64",
+      published: new PublishedBuilds({
+        version: "0.13.0",
+        dir: scratchDir("infinitary-ubuntu-limits-builds-"),
+        fetchImpl: standInTapFetch(debRelease(deb, "0.13.0")),
+      }),
+    });
+    const ssh = sshd.ssh({
+      remote: { ...them.env, PATH: there.path },
+      programs: {
+        "/etc/os-release": there.osRelease,
+        [UBUNTU_PACKAGE_BIN]: program,
+        [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
+      },
+    });
+    const at = await home({ ssh, bundle: null, builds, sendTimeoutMs: 3_000 });
+    const { link } = at.pairing.invite({ kind: "work", at: `127.0.0.1:${at.port}` });
+    await at.settled();
+    const grant = await claimLink(link, {
+      kind: "work",
+      name: "Ubuntu worker",
+      user: { name: "builder", uid: THEIR_UID },
+    });
+    new JoinedHome(them.work, () => {}).join(grant, Date.now());
+    const options = { address: sshd.address, pause: async () => {} };
+    const check = await at.remote.update(grant.deviceId, options);
+    if (!("asks" in check) || check.asks !== "confirm")
+      throw new Error("Expected the address check before installing.");
+    const confirmed = { ...options, confirm: check.line };
+    // A send past the limit stops before the installer starts: nothing may have changed there.
+    writeFileSync(sendFor, "4");
+    writeFileSync(installFor, "0");
+    const stopped = await at.remote
+      .update(grant.deviceId, confirmed)
+      .catch((error: unknown) => error);
+    expect(stopped).toMatchObject({ lines: expect.any(Array) });
+    expect(stopped).not.toMatchObject({ uncertain: true });
+    expect(existsSync(join(record, "apt-ran"))).toBe(false);
+    // A send and an install each within the limit, together past it, finish.
+    writeFileSync(sendFor, "2");
+    writeFileSync(installFor, "2");
+    expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
+    expect(existsSync(join(record, "apt-ran"))).toBe(true);
   });
 
   it("says an update whose installer ran past the time limit may already have installed it, never that nothing changed", async () => {

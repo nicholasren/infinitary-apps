@@ -16,7 +16,7 @@ import {
 } from "@shared/remoteLogin";
 import { copyCount } from "./appArchive";
 import type { FarBuild, FarBuilds } from "./farBuilds";
-import { farSystemOf, onHomeMacWord, REMOTE_PATH } from "./farSystems";
+import { farSystemOf, onHomeMacWord } from "./farSystems";
 import type { DevicePairing } from "./pairing";
 import { runSsh, SSH_FAILED, type SshProgram, type SshResult } from "./ssh";
 import { sshRefusal } from "./sshRefusal";
@@ -35,6 +35,7 @@ import {
   lingerOff,
   STAGE_DEB_LINE,
   STAGE_INSTALL_LINE,
+  STAGE_KEPT_LINE,
   STAGE_READY_LINE,
   STAGE_RECEIVED_LINE,
   SUDO_PROMPT,
@@ -264,9 +265,13 @@ export class RemoteLoginUbuntu {
     const ready = heard();
     const received = heard();
     let installing = false;
+    let lettingGoSeen = false;
     let letGo: (caught: unknown) => void = () => {};
     const lettingGo = new Promise<{ letGo: unknown }>((resolve) => {
-      letGo = (caught) => resolve({ letGo: caught });
+      letGo = (caught) => {
+        lettingGoSeen = true;
+        resolve({ letGo: caught });
+      };
     });
     const stillNeeded = () => {
       try {
@@ -294,15 +299,17 @@ export class RemoteLoginUbuntu {
           ready.hear(false);
           received.hear(false);
         });
+        let sent = 0;
         try {
           if (secret) await writeSecret(secret, sink);
           if (!(await ready.said) || !stillNeeded()) return;
           sink.write(`${STAGE_DEB_LINE}\n`);
-          const sent = await sendBounded(file, size, sink, copy.add).finally(copy.end);
-          if (sent < size || !(await received.said) || !stillNeeded()) return;
+          sent = await sendBounded(file, size, sink, copy.add).finally(copy.end);
         } finally {
           await file.close().catch(() => {});
         }
+        // Nothing is awaited between the last check and the install line.
+        if (sent < size || !(await received.said) || !stillNeeded()) return;
         at.step.say(stage, remoteLoginWords.installing(at.name), named);
         installing = true;
         activity.end();
@@ -312,14 +319,15 @@ export class RemoteLoginUbuntu {
       idleTimeoutMs: limit,
       timeoutMs: limit,
     });
+    // Whatever the outcome, a folder root's step could not confirm it removed is logged on its own.
+    void ran.then((after) => {
+      const kept = after.stdout.split("\n").includes(STAGE_KEPT_LINE);
+      const unknown = lettingGoSeen && (after.stopped || after.code !== LET_GO_EXIT);
+      if (kept || unknown)
+        console.warn(`[devices] could not confirm the package sent to ${at.name} was removed.`);
+    });
     const ended = await Promise.race([ran, lettingGo]);
-    if ("letGo" in ended) {
-      void ran.then((after) => {
-        if (after.stopped || after.code !== LET_GO_EXIT)
-          console.warn(`[devices] could not confirm the package sent to ${at.name} was removed.`);
-      });
-      return ended;
-    }
+    if ("letGo" in ended) return ended;
     if (!installing) {
       if (secret && askedAgain(ended.stderr)) return "wrong";
       return ended.stopped ? "stopped-sending" : "failed-sending";
@@ -459,7 +467,7 @@ function askedAgain(stderr: string): boolean {
  * Writes the first `size` bytes of `file` to `sink`, and answers how many it
  * wrote: fewer when the file ended early or the sink closed.
  */
-async function sendBounded(
+export async function sendBounded(
   file: FileHandle,
   size: number,
   sink: Writable,
@@ -473,8 +481,13 @@ async function sendBounded(
     sent(bytes.length);
     if (!sink.write(bytes))
       await new Promise<void>((resolve) => {
-        sink.once("drain", resolve);
-        sink.once("close", resolve);
+        const done = () => {
+          sink.off("drain", done);
+          sink.off("close", done);
+          resolve();
+        };
+        sink.once("drain", done);
+        sink.once("close", done);
       });
   }
   return written;
