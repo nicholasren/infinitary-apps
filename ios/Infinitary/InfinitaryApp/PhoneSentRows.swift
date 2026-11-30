@@ -1,3 +1,4 @@
+import ImageIO
 import InfinitaryKit
 import SwiftUI
 
@@ -43,8 +44,9 @@ struct PhoneSentPictureRow: View {
         .task(id: Reading(sent: sent, inReach: session?.contact == "in-reach")) { await read() }
         .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
             if let open, let session {
-                PhoneSentPictureViewer(sent: sent, session: session, ready: readyIndices, showing: open,
-                                       onShowing: { self.open = $0 })
+                PhoneSentPictureViewer(sent: sent, session: session, small: shown, showing: open,
+                                       onShowing: { self.open = $0 },
+                                       onGone: { gone.formUnion($0); for index in $0 { shown[index] = nil } })
             }
         }
     }
@@ -89,22 +91,34 @@ struct PhoneSentPictureRow: View {
             // Only the computer's word that a copy is gone or changed draws it gone; a read that failed stays unread,
             // read again the next time the row appears or the computer comes back in reach.
             guard let read else { continue }
-            if let data = read.image, let image = UIImage(data: data) { shown[index] = Self.small(image) } else { gone.insert(index) }
+            // A picture that cannot be drawn small draws gone too: the row never keeps the picture sent.
+            if let data = read.image, let image = Self.small(data) { shown[index] = image } else { gone.insert(index) }
         }
     }
 
-    /// A picture at the tile's height on this screen, so the row holds a few kilobytes, never the picture sent.
-    private static func small(_ image: UIImage) -> UIImage {
-        let scale = UITraitCollection.current.displayScale
-        let tall = height * max(scale, 1)
-        guard image.size.height > tall, image.size.height > 0 else { return image }
-        let size = CGSize(width: image.size.width * tall / image.size.height, height: tall)
-        return image.preparingThumbnail(of: size) ?? image
+    /// The widest a tile draws, in points: a wide picture fits within it and the tile's height.
+    private static let widest: CGFloat = height * 4
+
+    /// A picture fitted within the tile on this screen, decoded straight to that size, so the row holds a few
+    /// hundred kilobytes at most, never the picture sent; nil when it cannot be read as a picture.
+    static func small(_ data: Data) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let wide = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let tall = properties[kCGImagePropertyPixelHeight] as? CGFloat, wide > 0, tall > 0 else { return nil }
+        let scale = max(UITraitCollection.current.displayScale, 1)
+        let fit = min(1, widest * scale / wide, height * scale / tall)
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, (max(wide, tall) * fit).rounded(.up)),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image, scale: scale, orientation: .up)
     }
 
     private struct Reading: Equatable { let sent: PhoneSentPictures; let inReach: Bool }
-
-    private var readyIndices: [Int] { sent.pictures.indices.filter { shown[$0] != nil } }
 
     static func name(_ name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -112,51 +126,70 @@ struct PhoneSentPictureRow: View {
     }
 }
 
-/// The viewer a press on a sent picture opens: it reads the full pictures the row drew, holds them only while open,
-/// and pages them in the order sent.
+/// The viewer a press on a sent picture opens: it pages the pictures the row drew, in the order sent, opened at the
+/// one pressed, and reads each in full only while open, the pressed one first. A picture whose full read fails stays
+/// on its page drawn from its thumbnail, and one the computer says is gone or changed says so there; the row draws
+/// it gone once the viewer closes, so the pages never move under the one shown.
 private struct PhoneSentPictureViewer: View {
     let sent: PhoneSentPictures
     let session: ReadOnlySession
-    let ready: [Int]
+    let small: [Int: UIImage]
     let showing: Int
     let onShowing: (Int) -> Void
+    let onGone: (Set<Int>) -> Void
+    /// The pages, fixed when the viewer opens.
+    private let pages: [Int]
     @State private var full: [Int: Data] = [:]
-    @State private var read = false
+    @State private var gone: Set<Int> = []
+
+    init(sent: PhoneSentPictures, session: ReadOnlySession, small: [Int: UIImage], showing: Int,
+         onShowing: @escaping (Int) -> Void, onGone: @escaping (Set<Int>) -> Void) {
+        self.sent = sent
+        self.session = session
+        self.small = small
+        self.showing = showing
+        self.onShowing = onShowing
+        self.onGone = onGone
+        pages = small.keys.sorted()
+    }
 
     var body: some View {
-        Group {
-            if read, !pages.isEmpty {
-                CardMediaView(presentation: presentation, session: session,
-                              title: PhoneMessages.sentPicturesViewerTitle(),
-                              onIndex: { at in if pages.indices.contains(at) { onShowing(pages[at]) } })
-                    .id(pages)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The pages draw at once from the thumbnails, each taking its full picture as it is read.
+        CardMediaView(presentation: presentation, session: session,
+                      title: PhoneMessages.sentPicturesViewerTitle(),
+                      onIndex: { at in let shown = drawn; if shown.indices.contains(at) { onShowing(shown[at].index) } })
+            .id(pages)
+            .task(id: pages) {
+                for index in [showing] + pages.filter({ $0 != showing }) where full[index] == nil && !gone.contains(index) {
+                    guard let answer = await session.sentPicture(sent, number: index + 1) else { continue }
+                    if Task.isCancelled { return }
+                    if let data = answer.image { full[index] = data } else { gone.insert(index) }
+                }
             }
-        }
-        .task(id: ready) {
-            for index in ready where full[index] == nil {
-                guard let data = await session.sentPicture(sent, number: index + 1)?.image else { continue }
-                if Task.isCancelled { return }
-                full[index] = data
-            }
-            read = true
+            .onDisappear { if !gone.isEmpty { onGone(gone) } }
+    }
+
+    /// Each page's picture: the full one once read, else the thumbnail the row drew.
+    private var drawn: [(index: Int, src: String)] {
+        pages.compactMap { index in
+            let picture = sent.pictures[index]
+            if let data = full[index] { return (index, "data:\(picture.mimeType);base64,\(data.base64EncodedString())") }
+            guard let png = small[index]?.pngData() else { return nil }
+            return (index, "data:image/png;base64,\(png.base64EncodedString())")
         }
     }
 
-    /// The pictures read in full, in the order sent; one whose full read failed is left out of the pages.
-    private var pages: [Int] { ready.filter { full[$0] != nil } }
-
     private var presentation: PhoneJSON {
-        let pictures: [PhoneJSON] = pages.map { index in
-            let picture = sent.pictures[index]
+        let shown = drawn
+        let pictures: [PhoneJSON] = shown.map { page in
+            let name = PhoneSentPictureRow.name(sent.pictures[page.index].name)
             return .object([
-                "src": .string("data:\(picture.mimeType);base64,\(full[index]!.base64EncodedString())"),
-                "alt": .string(PhoneSentPictureRow.name(picture.name)),
+                "src": .string(page.src),
+                "alt": .string(gone.contains(page.index) ? "\(name). \(PhoneMessages.sentPictureGone())" : name),
             ])
         }
         return .object(["type": .string("pictures"), "pictures": .array(pictures),
-                        "index": .number(Double(pages.firstIndex(of: showing) ?? 0))])
+                        "index": .number(Double(shown.firstIndex { $0.index == showing } ?? 0))])
     }
 }
 
