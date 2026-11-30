@@ -4,7 +4,7 @@ import type { IntegrationAllowance, IntegrationAsk, IntegrationDecline } from "@
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { githubIntegration, IntegrationSettingsStore, IntegrationsService } from ".";
-import { type InsideJobModels, screenInsideJob } from "./insideJob";
+import { type InsideJobModels, ordinaryChange, screenInsideJob } from "./insideJob";
 
 /**
  * INF-7339 piece 6, the captain's words "it should be a toggle in the
@@ -209,6 +209,15 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
       ["POST", "/repos/octo-org/scratch/pulls/1/reviews"],
       ["POST", "/repos/octo-org/scratch/dispatches"],
       ["PUT", "/repos/octo-org/scratch/releases/1"],
+      // Review finding bound-forge-screening, second round: a child of a known
+      // route, a spelling the gateway decodes, a query, and a tree or ref
+      // move that can remove files.
+      ["PUT", "/repos/octo-org/scratch/issues/1/lock"],
+      ["PUT", "/repos/octo-org/scratch/pulls/1/m%65rge"],
+      ["PUT", "/repos/octo-org/scratch/contents/a?branch=main"],
+      ["POST", "/repos/octo-org/scratch/git/trees"],
+      ["PATCH", "/repos/octo-org/scratch/git/refs/heads/main"],
+      ["POST", "/repos/octo-org/scratch/statuses/abc"],
       ["POST", "/user/repos"],
     ] as const)
       expect((await f.write("task-1", method, path)).refused).toBe("refused");
@@ -217,6 +226,21 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     );
     expect(asked).toEqual([]);
     expect(f.writes).toHaveLength(1);
+  });
+
+  it("names on the timeline the shared card the captain clicked, and keeps its row apart (review finding audit-joined-card)", async () => {
+    const { stand } = models({ value: "inside" }, () => true);
+    const f = fixture(stand);
+    await f.write("task-1", "POST", "/repos/octo/scratch/forks", "Fork the scratch repository.");
+    const row = [...f.kept.values()].at(-1)!;
+    // A row that joined an earlier ask's card, as a grouped card's second row does.
+    row.card = "integration-ask-first";
+    await f.service.sendAsk("task-1", row.id, "task");
+    const yes = f.allowances.get("task-1")?.[0];
+    expect(yes?.card).toBe("integration-ask-first");
+    expect(yes?.ask).toBe(row.id);
+    await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/a");
+    expect(f.notes[0]).toContain("allowed on card integration-ask-first for");
   });
 
   it("raises the card and ignores the late answer when the use is switched off while the model thinks", async () => {
@@ -339,10 +363,10 @@ describe("a request inside a job the captain allowed (INF-7339 piece 6)", () => 
     const { stand } = models({ value: "inside" }, () => true);
     const f = fixture(stand);
     await f.allowScratch();
-    const result = await f.write("task-1", "POST", "/repos/octo-org/scratch/issues/refused");
+    const result = await f.write("task-1", "PUT", "/repos/octo-org/scratch/contents/refused");
     expect(result.refused).toBe("refused");
     expect(f.notes).toHaveLength(1);
-    expect(f.notes[0]).toMatch(/; it was sent once without a card and GitHub refused it\.$/);
+    expect(f.notes[0]).toMatch(/; it was refused and nothing ran\.$/);
   });
 });
 
@@ -398,5 +422,67 @@ describe("one screening's deadline and switch (INF-7339 piece 6, review finding 
       decide: async () => inside,
     };
     expect(await screenInsideJob(prompt, "t", "GitHub", "write", request, [yes])).toBe(yes);
+  });
+});
+
+describe("which forge calls are screened (review finding bound-forge-screening)", () => {
+  it("knows each forge's ordinary routes by method and route, and a GitLab commit by its actions", () => {
+    const gitlab = "/projects/octo%2Fmeter/repository/commits";
+    const commit = (actions: string[]) =>
+      JSON.stringify({
+        branch: "b",
+        actions: actions.map((action) => ({ action, file_path: "a" })),
+      });
+    expect(
+      ordinaryChange(
+        { method: "POST", path: gitlab, body: commit(["create", "update"]) },
+        "repository/commits",
+      ),
+    ).toBe(true);
+    expect(
+      ordinaryChange(
+        { method: "POST", path: gitlab, body: commit(["create", "delete"]) },
+        "repository/commits",
+      ),
+    ).toBe(false);
+    expect(
+      ordinaryChange(
+        { method: "POST", path: gitlab, body: commit(["move"]) },
+        "repository/commits",
+      ),
+    ).toBe(false);
+    expect(
+      ordinaryChange({ method: "POST", path: gitlab, body: "not json" }, "repository/commits"),
+    ).toBe(false);
+    expect(
+      ordinaryChange(
+        { method: "PUT", path: "/projects/7/merge_requests/3/merge" },
+        "merge_requests/3/merge",
+      ),
+    ).toBe(false);
+    expect(
+      ordinaryChange(
+        { method: "POST", path: "/repositories/w/r/pullrequests/3/comments" },
+        "pullrequests/3/comments",
+      ),
+    ).toBe(true);
+    expect(
+      ordinaryChange(
+        { method: "POST", path: "/repositories/w/r/pullrequests/3/approve" },
+        "pullrequests/3/approve",
+      ),
+    ).toBe(false);
+    expect(
+      ordinaryChange(
+        { method: "POST", path: "/rest/api/latest/projects/K/repos/s/pull-requests" },
+        "pull-requests",
+      ),
+    ).toBe(true);
+    expect(
+      ordinaryChange(
+        { method: "POST", path: "/rest/branch-permissions/2.0/projects/K/repos/s/pull-requests" },
+        "pull-requests",
+      ),
+    ).toBe(false);
   });
 });

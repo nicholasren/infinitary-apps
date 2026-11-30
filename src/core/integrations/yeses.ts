@@ -159,7 +159,9 @@ export class IntegrationYeses {
       ...(ask.scope.forge ? { forge: ask.scope.forge } : {}),
       mark: this.ruleMark(ref, spec),
       at: this.now(),
-      card: `integration-ask-${ask.id}`,
+      // The card the captain clicked, which a grouped or asked-ahead row shares, and the row itself.
+      card: ask.card ?? `integration-ask-${ask.id}`,
+      ask: ask.id,
       ...(ask.reason ? { reason: ask.reason } : {}),
     };
     allow(taskId, allowance);

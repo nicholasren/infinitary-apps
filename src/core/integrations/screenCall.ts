@@ -5,6 +5,7 @@ import {
   INSIDE_JOB_USE,
   type InsideJobInput,
   type InsideJobModels,
+  type ScreenedCall,
   jobYeses,
   screenedRequest,
   screenInsideJob,
@@ -49,11 +50,7 @@ export async function screenCall(
   if (!host.asks || !models.allowsUse(INSIDE_JOB_USE)) return undefined;
   if (typeof reason !== "string" || !reason.trim()) return undefined;
   if (declined(host.asks, taskId, ref, spec.name)) return undefined;
-  const method = (input as { method?: unknown }).method;
-  const request = screenedRequest(
-    scopeOf(spec, input),
-    typeof method === "string" ? method : undefined,
-  );
+  const request = screenedRequest(scopeOf(spec, input), input as ScreenedCall);
   if (!request) return undefined;
   const yeses = jobYeses(host.yeses.taskYeses(taskId, ref, spec));
   if (yeses.length === 0) return undefined;
@@ -109,7 +106,7 @@ export function placedLine(
     : answer.confirm
       ? `${name} stopped to ask first, so it waits for the captain's card.`
       : answer.refused
-        ? `it was sent once without a card and ${name} refused it.`
+        ? "it was refused and nothing ran."
         : "it ran once without a card.";
   // i18n-exempt: a timeline line in the record's English, as the allowance's own line is
   return `A decision model placed ${action} on ${name} (${request.method} ${request.project} ${request.path}) inside the job the captain allowed on card ${yes.card} for ${yes.words}; ${ended}`;

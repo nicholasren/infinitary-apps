@@ -292,7 +292,10 @@ export type IntegrationAllowance = {
   /** The action's rule mark when it was chosen (`IntegrationSettingsStore.ruleMarks`). */
   mark: string;
   at: number;
+  /** The approval card the captain said yes on, shared by every row a grouped or asked-ahead card lists. */
   card: string;
+  /** The ask whose row that yes answered; absent on older allowances, whose card named the row. */
+  ask?: string;
   /**
    * The crewmate's reason on the card the captain said yes on, which a
    * decision model reads as the job's reason (INF-7339 piece 6); absent on

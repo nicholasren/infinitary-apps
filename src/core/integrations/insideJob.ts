@@ -80,79 +80,135 @@ export function insideJobState(input: InsideJobInput): DecisionState {
   };
 }
 
-/**
- * The first path segment, inside a project, of an ordinary add or change on
- * each forge: files, commits and branches, issues, pull and merge requests,
- * their comments and labels, commit statuses and a fork. Only these are
- * screened; any other path, a project's settings among them, asks the
- * captain, so an operation this list does not know never runs on a model's
- * word.
- */
-const ORDINARY_FIRST = new Set([
-  // GitHub and GitHub Enterprise
-  "contents",
-  "git",
-  "issues",
-  "pulls",
-  "labels",
-  "milestones",
-  "statuses",
-  "check-runs",
-  "comments",
-  "forks",
-  // GitLab
-  "repository",
-  "merge_requests",
-  "fork",
-  // Bitbucket
-  "src",
-  "pullrequests",
-  "refs",
-  "commit",
-  // Bitbucket Data Center
-  "pull-requests",
-  "commits",
-]);
+/** A forge's REST dialect, read from the first segment of the call's path. */
+type Dialect = "github" | "gitlab" | "bitbucket" | "bitbucket-data-center";
+
+const DIALECT_ROOT: Record<string, Dialect> = {
+  repos: "github",
+  projects: "gitlab",
+  repositories: "bitbucket",
+  rest: "bitbucket-data-center",
+};
 
 /**
- * A segment anywhere in the path that merges, approves or reaches who and
- * what may change the project; a path holding one always asks, even under an
- * ordinary first segment, such as `pulls/1/merge` or `merge_requests/1/approve`.
+ * One ordinary add or change inside a project: the method and the route
+ * after the project, where `*` is one id segment and a trailing `**` any
+ * number; `body` checks the typed input where the route alone cannot tell an
+ * add or change from a removal.
  */
-const NEVER_SEGMENTS = new Set([
-  "merge",
-  "merges",
-  "protection",
-  "protect",
-  "approve",
-  "unapprove",
-  "approval",
-  "approvals",
-  "approval_rules",
-  "reviews",
-  "permissions",
-  "settings",
-  "hooks",
-  "keys",
-  "members",
-  "variables",
-  "secrets",
-  "runners",
-  "environments",
-  "deploy_keys",
-  "deploy-keys",
-  "restrictions",
-]);
+type Route = { method: string; route: string; body?: (body: unknown) => boolean };
 
-/** Whether a path inside a project is an ordinary add or change, the only kind a model may place in a job. */
-export function ordinaryChange(path: string): boolean {
-  const parts = path.split("/").filter((part) => part !== "");
-  const first = parts[0];
-  if (!first || !ORDINARY_FIRST.has(first)) return false;
-  return !parts.some((part) => NEVER_SEGMENTS.has(part.toLowerCase()));
+/** A GitLab commit that only creates or updates files; a `delete` or `move` action removes one. */
+const ADDS_FILES = (body: unknown) => {
+  const actions = (body as { actions?: unknown } | null)?.actions;
+  return (
+    Array.isArray(actions) &&
+    actions.length > 0 &&
+    actions.every((each) =>
+      ["create", "update"].includes((each as { action?: unknown })?.action as string),
+    )
+  );
+};
+
+/**
+ * Each forge's ordinary adds and changes, the only calls a model may place in
+ * a job: files and branches, issues, pull and merge requests, their comments
+ * and labels, milestones and a fork. Every other route, a child operation of
+ * one of these (a merge, a review, a lock) and anything this list does not
+ * know, asks the captain.
+ */
+const ORDINARY: Record<Dialect, readonly Route[]> = {
+  github: [
+    { method: "POST", route: "issues" },
+    { method: "PATCH", route: "issues/*" },
+    { method: "POST", route: "issues/*/comments" },
+    { method: "PATCH", route: "issues/comments/*" },
+    { method: "POST", route: "issues/*/labels" },
+    { method: "POST", route: "pulls" },
+    { method: "PATCH", route: "pulls/*" },
+    { method: "POST", route: "pulls/*/comments" },
+    { method: "PATCH", route: "pulls/comments/*" },
+    { method: "PUT", route: "contents/**" },
+    { method: "POST", route: "git/refs" },
+    { method: "POST", route: "forks" },
+    { method: "POST", route: "labels" },
+    { method: "POST", route: "milestones" },
+  ],
+  gitlab: [
+    { method: "POST", route: "issues" },
+    { method: "PUT", route: "issues/*" },
+    { method: "POST", route: "issues/*/notes" },
+    { method: "POST", route: "merge_requests" },
+    { method: "PUT", route: "merge_requests/*" },
+    { method: "POST", route: "merge_requests/*/notes" },
+    { method: "POST", route: "repository/branches" },
+    { method: "POST", route: "repository/commits", body: ADDS_FILES },
+    { method: "POST", route: "fork" },
+    { method: "POST", route: "labels" },
+  ],
+  bitbucket: [
+    { method: "POST", route: "pullrequests" },
+    { method: "PUT", route: "pullrequests/*" },
+    { method: "POST", route: "pullrequests/*/comments" },
+    { method: "POST", route: "issues" },
+    { method: "PUT", route: "issues/*" },
+    { method: "POST", route: "issues/*/comments" },
+    { method: "POST", route: "refs/branches" },
+    { method: "POST", route: "forks" },
+  ],
+  "bitbucket-data-center": [
+    { method: "POST", route: "pull-requests" },
+    { method: "PUT", route: "pull-requests/*" },
+    { method: "POST", route: "pull-requests/*/comments" },
+    { method: "POST", route: "branches" },
+  ],
+};
+
+function matches(route: string, parts: readonly string[]): boolean {
+  const want = route.split("/");
+  for (const [index, segment] of want.entries()) {
+    if (segment === "**") return parts.length > index;
+    const part = parts[index];
+    if (part === undefined || (segment !== "*" && segment !== part)) return false;
+  }
+  return parts.length === want.length;
 }
 
-const CHANGE_METHODS = new Set(["POST", "PATCH", "PUT"]);
+/** The call as the gateway sends it: method, the whole path and the JSON body text. */
+export type ScreenedCall = { method?: unknown; path?: unknown; body?: unknown };
+
+/**
+ * Whether a call inside a project is an ordinary add or change by its forge,
+ * method, route and, where needed, typed body. The route is read exactly as
+ * the gateway sends it: a path with an escape (`%`) outside a GitLab
+ * project's id, a query, or a body a route needs that is not JSON is never
+ * screened, so no spelling of a merge or a setting can pass as one of these.
+ */
+export function ordinaryChange(call: ScreenedCall, inside: string): boolean {
+  const { method, path, body } = call;
+  if (typeof method !== "string" || typeof path !== "string") return false;
+  if (/[?#\\]/.test(path)) return false;
+  const whole = path.split("/").filter((part) => part !== "");
+  const dialect = whole[0] ? DIALECT_ROOT[whole[0]] : undefined;
+  if (!dialect) return false;
+  // Only a GitLab project's id may be escaped, as its encoded path; forgeScope reads that one segment.
+  if (whole.some((part, index) => part.includes("%") && !(dialect === "gitlab" && index === 1)))
+    return false;
+  // Bitbucket Data Center serves other APIs under the same project path; only its core API is known here.
+  if (dialect === "bitbucket-data-center" && whole[1] !== "api") return false;
+  const parts = inside.split("/").filter((part) => part !== "");
+  const route = ORDINARY[dialect].find(
+    (each) => each.method === method && matches(each.route, parts),
+  );
+  if (!route) return false;
+  if (!route.body) return true;
+  if (typeof body !== "string") return false;
+  try {
+    return route.body(JSON.parse(body));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The request a crewmate's uncovered call makes, or undefined when it is never
@@ -160,12 +216,12 @@ const CHANGE_METHODS = new Set(["POST", "PATCH", "PUT"]);
  */
 export function screenedRequest(
   scope: IntegrationScope,
-  method: string | undefined,
+  call: ScreenedCall,
 ): InsideJobInput["request"] | undefined {
   const forge = scope.forge;
   if (!forge || forge.size !== "changes" || forge.removes || !forge.project) return;
-  if (!method || !CHANGE_METHODS.has(method) || !ordinaryChange(forge.path)) return;
-  return { method, project: forge.project, path: forge.path };
+  if (!ordinaryChange(call, forge.path)) return;
+  return { method: call.method as string, project: forge.project, path: forge.path };
 }
 
 /**
