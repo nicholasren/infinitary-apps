@@ -423,7 +423,8 @@ export class CrewBrief {
         ),
       );
     }
-    // A rule's notes, handed as a file to the crewmate its run started.
+    // A rule's notes: a file for a crewmate its run led to, words fenced as
+    // data for an unsafe data reader, which can read no hand-over file.
     const notes = await this.host.ruleNotesSection?.(taskId);
     if (notes) sections.push([notes]);
     const knowledge = this.host.knowledgeFor(taskId);
