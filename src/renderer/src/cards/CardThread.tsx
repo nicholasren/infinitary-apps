@@ -71,6 +71,7 @@ import {
 import { useReplyDoing } from "./useReplyDoing";
 import { type ThreadWaitLine, useThreadWait } from "./useThreadWait";
 import "./cardThread.css";
+import { SentRows } from "./SentRows";
 
 /** Shared empty list so the reply-image selector is referentially stable. */
 const NO_REPLY_PASTES: PastedText[] = [];
@@ -781,7 +782,7 @@ export function LatestLine({
         data-thread-cue-said=""
         data-quiet={waitingText !== undefined || last.who === "host" ? "" : undefined}
       >
-        {waitingText ?? last.text}
+        {waitingText ?? (shownText(last) || pictureOnly(last))}
       </span>
       <span data-thread-cue-state="">{working ? m.cardThreadWorking() : count}</span>
       {openIcon}
@@ -1229,6 +1230,22 @@ function WorkingRow({ entrance, doing }: { entrance: boolean; doing?: string | u
 }
 
 /**
+ * A line's words as the thread shows them: a captain's line that sent
+ * pictures or files shows his own words, its pictures and files drawn
+ * apart, never the line naming them or a file's preview.
+ */
+function shownText(message: CardMessage): string {
+  return message.who === "captain" && message.words !== undefined ? message.words : message.text;
+}
+
+/** A collapsed thread's cue for a line that sent only pictures or files. */
+function pictureOnly(message: CardMessage): string {
+  if (message.sent) return m.shellLastTurnPictureOnly();
+  const file = message.files?.[0];
+  return !file ? "" : file.pasted ? m.sentFilePasted() : file.name;
+}
+
+/**
  * One line of the thread, from any author: its words, with every recorded
  * task's key in them a link to that task, the card's own task's included
  * (FI3-1271), and every address the opener takes a link to that address.
@@ -1272,7 +1289,7 @@ function Message({ message }: { message: CardMessage }) {
       >
         {/* Line breaks kept: a multi-line reply reads the way it was typed. */}
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
-          <LinkedText text={message.text} />
+          <LinkedText text={shownText(message)} />
           <span
             style={{
               fontFamily: "var(--font-mono)",
@@ -1315,6 +1332,7 @@ function Message({ message }: { message: CardMessage }) {
             <span>{note.comment || m.cardThreadNoComment()}</span>
           </div>
         ))}
+        {message.who === "captain" && <SentRows sent={message.sent} files={message.files} />}
         {message.who === "host" && <RevisionLinks message={message} />}
         {message.who === "captain" && message.answers?.length ? (
           <ReplySettings answers={message.answers} at={message.at} />

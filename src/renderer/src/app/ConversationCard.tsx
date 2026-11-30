@@ -1,3 +1,4 @@
+import type { SentFile, SentPictures } from "@shared/attachments";
 import { type Card, cardPresentation, onStage } from "@shared/cards";
 import type {
   ConversationPage,
@@ -11,6 +12,7 @@ import type { LastTurn } from "@shared/lastTurn";
 import { CAPTAIN_COMMAND } from "@shared/through";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCardReadingPlace } from "../cards/cardReadingPlace";
+import { SentRows } from "../cards/SentRows";
 import { ResponseCard } from "../design/cards/ResponseCard";
 import { Badge, type BadgeTone } from "../design/core/Badge";
 import { GroupedPills } from "../design/core/GroupedPills";
@@ -137,6 +139,8 @@ function You({
   through,
   takenBack = false,
   replaces,
+  sent,
+  files,
 }: {
   words: string;
   through?: boolean;
@@ -144,7 +148,11 @@ function You({
   takenBack?: boolean;
   /** The words of the message it replaced, folded under an Edited mark. */
   replaces?: string | undefined;
+  /** What it sent beside the words, drawn under them. */
+  sent?: SentPictures | undefined;
+  files?: readonly SentFile[] | undefined;
 }) {
+  const rows = Boolean(sent || files?.length);
   return (
     <>
       <div className="conversation-you">
@@ -163,7 +171,8 @@ function You({
           data-conversation-you=""
           data-taken-back={takenBack ? "" : undefined}
         >
-          {words.trim() || m.shellLastTurnPictureOnly()}
+          {words.trim() || (rows ? null : m.shellLastTurnPictureOnly())}
+          <SentRows sent={sent} files={files} />
         </div>
       </div>
       {replaces !== undefined && (
@@ -222,10 +231,12 @@ function RoundView({
     return (
       <>
         <You
-          words={round.you}
+          words={round.words ?? round.you}
           through={round.through !== undefined}
           takenBack={round.takenBack === true}
           replaces={round.replaces}
+          sent={round.sent}
+          files={round.files}
         />
         {reply ? (
           <Mate
@@ -243,7 +254,7 @@ function RoundView({
     return (
       <>
         <CardTile card={round.card} onOpen={onOpen} />
-        <You words={m.shellConversationChose({ label: round.label })} />
+        <You words={m.shellConversationChose({ label: round.label })} sent={round.sent} />
       </>
     );
   }
@@ -252,7 +263,7 @@ function RoundView({
   return (
     <>
       <CardTile card={round.card} onOpen={onOpen} />
-      <You words={round.you} />
+      <You words={round.words ?? round.you} sent={round.sent} files={round.files} />
       {answer ? (
         <Mate words={answer.text} who={answer.who} />
       ) : reply ? (
@@ -325,7 +336,7 @@ function answeredCards(rounds: readonly ConversationRound[], waiting: ReadonlySe
       words:
         round.kind === "choice"
           ? m.shellConversationYouChose({ label: round.label })
-          : m.shellConversationYouReplied({ words: round.you }),
+          : m.shellConversationYouReplied({ words: round.words ?? round.you }),
     });
   }
   return answered;

@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../design";
 import { FactDot, PlanMark } from "../design/core/TaskFacts";
 import { cardOfBlock } from "./crewmateState";
+import { SentRows } from "./SentRows";
 
 /**
  * The Crewmate tab's lines (docs/task-card-tabs.md, "The Crewmate tab"), in
@@ -271,6 +272,7 @@ function SentLine({
           </span>
         )}
       </span>
+      {captain && <SentRows sent={line.sent} files={line.files} />}
     </Line>
   );
 }

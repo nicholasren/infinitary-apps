@@ -448,8 +448,10 @@ export function LastTurnRound({
   /** The newest message may still be taken back: the revert control stands beside it. */
   onRevert?: () => void;
 }) {
-  const said = round.you.trim();
-  const you = said || m.shellLastTurnPictureOnly();
+  const said = (round.words ?? round.you).trim();
+  const file = round.files?.[0];
+  const you =
+    said || (file ? (file.pasted ? m.sentFilePasted() : file.name) : m.shellLastTurnPictureOnly());
   const youFit = useOverflowTitle(leaving ? undefined : you);
   const youCut = useWholeWords(you, LANE);
   const youRef = useCuttingRef(youFit.ref, youCut);
@@ -587,7 +589,11 @@ function StripRoundView({
     );
   return (
     <LastTurnRound
-      round={{ you: strip.kind === "choice" ? strip.label : strip.you, reply: null }}
+      round={
+        strip.kind === "choice"
+          ? { you: strip.label, reply: null }
+          : { you: strip.you, reply: null, ...(strip.files ? { files: strip.files } : {}) }
+      }
       busy={busy}
       act={strip.kind}
       {...common}
