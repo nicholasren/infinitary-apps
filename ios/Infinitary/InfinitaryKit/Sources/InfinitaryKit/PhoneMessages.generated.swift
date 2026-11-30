@@ -3397,6 +3397,11 @@ public enum PhoneMessages {
     public static func `settingsCostLimitDescriptionUnread`() -> String { PhoneWords.format("settingsCostLimitDescriptionUnread", []) }
     public static func `settingsCostLimitSwitchLabel`() -> String { PhoneWords.format("settingsCostLimitSwitchLabel", []) }
     public static func `settingsCostLimitTitle`() -> String { PhoneWords.format("settingsCostLimitTitle", []) }
+    public static func `settingsDecisionUseInsideJobChoice`() -> String { PhoneWords.format("settingsDecisionUseInsideJobChoice", []) }
+    public static func `settingsDecisionUseInsideJobCost`() -> String { PhoneWords.format("settingsDecisionUseInsideJobCost", []) }
+    public static func `settingsDecisionUseInsideJobName`() -> String { PhoneWords.format("settingsDecisionUseInsideJobName", []) }
+    public static func `settingsDecisionUseInsideJobReads`() -> String { PhoneWords.format("settingsDecisionUseInsideJobReads", []) }
+    public static func `settingsDecisionUseInsideJobShared`() -> String { PhoneWords.format("settingsDecisionUseInsideJobShared", []) }
     public static func `settingsDecisionUseKindReads`() -> String { PhoneWords.format("settingsDecisionUseKindReads", []) }
     public static func `settingsDecisionUseSavedResetName`() -> String { PhoneWords.format("settingsDecisionUseSavedResetName", []) }
     public static func `settingsDecisionUseSavedResetReads`() -> String { PhoneWords.format("settingsDecisionUseSavedResetReads", []) }
@@ -8549,6 +8554,11 @@ extension PhoneWords {
         "settingsCostLimitDescriptionUnread": [],
         "settingsCostLimitSwitchLabel": [],
         "settingsCostLimitTitle": [],
+        "settingsDecisionUseInsideJobChoice": [],
+        "settingsDecisionUseInsideJobCost": [],
+        "settingsDecisionUseInsideJobName": [],
+        "settingsDecisionUseInsideJobReads": [],
+        "settingsDecisionUseInsideJobShared": [],
         "settingsDecisionUseKindReads": [],
         "settingsDecisionUseSavedResetName": [],
         "settingsDecisionUseSavedResetReads": [],

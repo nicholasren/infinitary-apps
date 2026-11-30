@@ -341,7 +341,7 @@ export function DecisionsGroup({
         }
         facts={[
           ...(approval ? rows(approval.consent) : []),
-          ...(use.disclosure ? rows(use.disclosure.text) : []),
+          ...(use.disclosure ? rows(disclosureOf(use, use.disclosure.text)) : []),
         ]}
         act={approval ? DECISION_USES_WORDS.allow : DECISION_USES_WORDS.turnOn}
         onClose={closeConsent}
@@ -621,6 +621,7 @@ function DecisionAnswerer({
 function nameOf(use: Pick<DecisionUseView, "id" | "name">): string {
   if (use.id === "saved-reset") return m.settingsDecisionUseSavedResetName();
   if (use.id === "tags") return m.settingsDecisionUseTagsName();
+  if (use.id === "inside-job") return m.settingsDecisionUseInsideJobName();
   return use.name;
 }
 
@@ -629,5 +630,20 @@ function readsOf(use: Pick<DecisionUseView, "id" | "reads">): string {
   if (use.id === "kind") return m.settingsDecisionUseKindReads();
   if (use.id === "saved-reset") return m.settingsDecisionUseSavedResetReads();
   if (use.id === "tags") return m.settingsDecisionUseTagsReads();
+  if (use.id === "inside-job") return m.settingsDecisionUseInsideJobReads();
   return use.reads;
+}
+
+/** A use's disclosure, in the person's language where the catalog holds it. */
+function disclosureOf(
+  use: Pick<DecisionUseView, "id">,
+  text: readonly string[],
+): readonly string[] {
+  if (use.id === "inside-job")
+    return [
+      m.settingsDecisionUseInsideJobShared(),
+      m.settingsDecisionUseInsideJobChoice(),
+      m.settingsDecisionUseInsideJobCost(),
+    ];
+  return text;
 }

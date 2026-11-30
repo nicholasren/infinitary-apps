@@ -73184,6 +73184,141 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Ask before a task spends more than`;
   }
+  function settingsDecisionUseInsideJobChoice() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يعمل دون ردك إلا طلب جزء من ذلك العمل بوضوح، ومرة واحدة، ويذكره سجل المهمة. وتبقى عمليات الحذف وإعدادات المشروع وكل ما هو غير مؤكد تسألك. يمكنك إيقاف هذا في أي وقت.`;
+      case "de":
+        return `Nur eine Anfrage, die eindeutig zu diesem Auftrag gehört, läuft ohne deine Antwort, einmal, und das Protokoll der Aufgabe nennt sie. Löschungen, die Einstellungen eines Projekts und alles Unsichere fragen dich weiterhin. Du kannst das jederzeit ausschalten.`;
+      case "es":
+        return `Solo una solicitud que claramente pertenece a ese trabajo se ejecuta sin tu respuesta, una vez, y el registro de la tarea la nombra. Las eliminaciones, los ajustes de un proyecto y todo lo dudoso te siguen preguntando. Puedes desactivarlo en cualquier momento.`;
+      case "fr":
+        return `Seule une demande qui fait clairement partie de ce travail s’exécute sans votre réponse, une fois, et l’historique de la tâche la mentionne. Les suppressions, les réglages d’un projet et tout ce qui est incertain vous sont toujours demandés. Vous pouvez désactiver ceci à tout moment.`;
+      case "ja":
+        return `その作業にはっきり含まれるリクエストだけが、あなたの返事なしに一度だけ実行され、タスクの記録に残ります。削除、プロジェクトの設定、確信の持てないものは引き続きあなたに確認します。いつでもオフにできます。`;
+      case "ko":
+        return `그 일에 분명히 속하는 요청만 내 답 없이 한 번 실행되고, 작업 기록에 남아요. 삭제, 프로젝트 설정, 확실하지 않은 요청은 계속 물어봐요. 언제든 끌 수 있어요.`;
+      case "pt-BR":
+        return `Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.`;
+      case "zh-Hans":
+        return `只有明确属于那项工作的请求才会不经你答复运行一次，并记在任务记录里。删除、项目设置以及任何不确定的请求仍会问你。你可以随时关闭。`;
+      case "zh-Hant":
+        return `只有明確屬於那項工作的請求才會不經你答覆執行一次，並記在任務記錄裡。刪除、專案設定以及任何不確定的請求仍會詢問你。你可以隨時關閉。`;
+      case "en-XA":
+        return `[Öñļý á ŕéǫûéšţ ţĥáţ þļáîñļý ƀéļöñĝš ţö ţĥáţ ĵöƀ ŕûñš ŵîţĥöûţ ýöûŕ áñšŵéŕ, öñçé, áñð ţĥé ţášķ'š ŕéçöŕð ñáɱéš îţ. Ŕéɱöṽáļš, á þŕöĵéçţ'š šéţţîñĝš áñð áñýţĥîñĝ ûñšûŕé šţîļļ ášķ ýöû. Ţûŕñ ţĥîš öƒƒ áţ áñý ţîɱé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Only a request that plainly belongs to that job runs without your answer, once, and the task's record names it. Removals, a project's settings and anything unsure still ask you. Turn this off at any time.‬`;
+    }
+    return `Only a request that plainly belongs to that job runs without your answer, once, and the task's record names it. Removals, a project's settings and anything unsure still ask you. Turn this off at any time.`;
+  }
+  function settingsDecisionUseInsideJobCost() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `سؤال قصير لكل طلب كان سينتظر ردك. وحين تجيب نماذجك أنت، يستغرق كل سؤال بضع ثوانٍ وقدرًا قليلًا من رصيد باقتك.`;
+      case "de":
+        return `Eine kurze Frage für jede Anfrage, die sonst auf deine Antwort warten würde. Wenn deine eigenen Modelle antworten, dauert jede ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.`;
+      case "es":
+        return `Una pregunta breve por cada solicitud que de otro modo esperaría tu respuesta. Si responden tus propios modelos, cada una tarda unos segundos y gasta un poco de la asignación de tu plan.`;
+      case "fr":
+        return `Une courte question pour chaque demande qui attendrait sinon votre réponse. Si vos propres modèles répondent, chacune prend quelques secondes et un peu de l’allocation de votre forfait.`;
+      case "ja":
+        return `返事を待つことになるリクエストごとに短い質問を1つ。あなた自身のモデルが答える場合、それぞれ数秒とプランの利用枠を少し使います。`;
+      case "ko":
+        return `내 답을 기다리게 될 요청마다 짧은 질문 하나. 내 모델이 답하면 매번 몇 초와 사용 한도를 조금 써요.`;
+      case "pt-BR":
+        return `Uma pergunta curta para cada solicitação que de outro modo esperaria sua resposta. Com seus próprios modelos respondendo, cada uma leva alguns segundos e um pouco da franquia do seu plano.`;
+      case "zh-Hans":
+        return `每个原本要等你答复的请求问一个简短问题。由你自己的模型回答时，每次需要几秒钟和少量套餐额度。`;
+      case "zh-Hant":
+        return `每個原本要等你答覆的請求問一個簡短問題。由你自己的模型回答時，每次需要幾秒鐘和少量方案額度。`;
+      case "en-XA":
+        return `[Öñé šĥöŕţ ǫûéšţîöñ ƒöŕ éáçĥ ŕéǫûéšţ ţĥáţ ŵöûļð öţĥéŕŵîšé ŵáîţ ƒöŕ ýöûŕ áñšŵéŕ. Ŵîţĥ ýöûŕ öŵñ ɱöðéļš áñšŵéŕîñĝ, éáçĥ ţáķéš á ƒéŵ šéçöñðš áñð á ļîţţļé öƒ ýöûŕ þļáñ'š áļļöŵáñçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮One short question for each request that would otherwise wait for your answer. With your own models answering, each takes a few seconds and a little of your plan's allowance.‬`;
+    }
+    return `One short question for each request that would otherwise wait for your answer. With your own models answering, each takes a few seconds and a little of your plan's allowance.`;
+  }
+  function settingsDecisionUseInsideJobName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `السماح بالطلبات داخل عمل سمحت به`;
+      case "de":
+        return `Anfragen innerhalb eines erlaubten Auftrags zulassen`;
+      case "es":
+        return `Permitir solicitudes dentro de un trabajo que permitiste`;
+      case "fr":
+        return `Autoriser les demandes d’un travail déjà autorisé`;
+      case "ja":
+        return `許可した作業内のリクエストを通す`;
+      case "ko":
+        return `허용한 일 안의 요청 통과시키기`;
+      case "pt-BR":
+        return `Permitir solicitações dentro de um trabalho que você permitiu`;
+      case "zh-Hans":
+        return `放行已允许工作内的请求`;
+      case "zh-Hant":
+        return `放行已允許工作內的請求`;
+      case "en-XA":
+        return `[Åļļöŵ ŕéǫûéšţš îñšîðé á ĵöƀ ýöû áļļöŵéð ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Allow requests inside a job you allowed‬`;
+    }
+    return `Allow requests inside a job you allowed`;
+  }
+  function settingsDecisionUseInsideJobReads() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حين ينتظر طلب من فرد الطاقم ردك، يتحقق مما إذا كان الطلب جزءًا من عمل سمحت به لتلك المهمة من قبل، ويتركه يعمل مرة واحدة إن كان جزءًا منه بوضوح. ويقرأ لذلك ذلك العمل ومشروع الطلب الجديد ومساره.`;
+      case "de":
+        return `Wenn eine Anfrage eines Crewmitglieds auf deine Antwort warten würde, prüft es, ob sie zu einem Auftrag gehört, den du dieser Aufgabe schon erlaubt hast, und lässt sie einmal laufen, wenn das eindeutig so ist. Gelesen werden dieser Auftrag sowie Projekt und Pfad der neuen Anfrage.`;
+      case "es":
+        return `Cuando una solicitud de un tripulante quedaría esperando tu respuesta, comprueba si pertenece a un trabajo que ya permitiste a esa tarea y la deja ejecutarse una vez si claramente pertenece. Lee ese trabajo y el proyecto y la ruta de la nueva solicitud.`;
+      case "fr":
+        return `Quand une demande d’un équipier attendrait votre réponse, elle vérifie si la demande fait partie d’un travail que vous avez déjà autorisé pour cette tâche, et la laisse s’exécuter une fois si c’est clairement le cas. Elle lit ce travail ainsi que le projet et le chemin de la nouvelle demande.`;
+      case "ja":
+        return `乗組員のリクエストがあなたの返事を待つことになるとき、そのリクエストがこのタスクにすでに許可した作業に含まれるかを確かめ、はっきり含まれるなら一度だけ実行します。その作業と、新しいリクエストのプロジェクトとパスを読み取ります。`;
+      case "ko":
+        return `선원의 요청이 내 답을 기다리게 될 때, 그 요청이 이 작업에 이미 허용한 일에 속하는지 확인하고, 분명히 속하면 한 번 실행해요. 그 일과 새 요청의 프로젝트와 경로를 읽어요.`;
+      case "pt-BR":
+        return `Quando uma solicitação de um tripulante ficaria esperando sua resposta, verifica se ela pertence a um trabalho que você já permitiu para essa tarefa e a deixa rodar uma vez se claramente pertencer. Lê esse trabalho e o projeto e o caminho da nova solicitação.`;
+      case "zh-Hans":
+        return `当船员的请求需要等你答复时，它会先检查这个请求是否属于你已允许该任务做的工作，明确属于时就让它运行一次。它会读取那项工作，以及新请求的项目和路径。`;
+      case "zh-Hant":
+        return `當船員的請求需要等你答覆時，它會先檢查這個請求是否屬於你已允許該任務做的工作，明確屬於時就讓它執行一次。它會讀取那項工作，以及新請求的專案和路徑。`;
+      case "en-XA":
+        return `[Ŵĥéñ á çŕéŵɱáţé'š ŕéǫûéšţ ŵöûļð ŵáîţ ƒöŕ ýöûŕ áñšŵéŕ, îţ çĥéçķš ŵĥéţĥéŕ ţĥé ŕéǫûéšţ ƀéļöñĝš ţö á ĵöƀ ýöû áļŕéáðý áļļöŵéð ţĥáţ ţášķ, áñð ļéţš îţ ŕûñ öñçé îƒ îţ þļáîñļý ðöéš. Îţ ŕéáðš ţĥáţ ĵöƀ áñð ţĥé ñéŵ ŕéǫûéšţ'š þŕöĵéçţ áñð þáţĥ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When a crewmate's request would wait for your answer, it checks whether the request belongs to a job you already allowed that task, and lets it run once if it plainly does. It reads that job and the new request's project and path.‬`;
+    }
+    return `When a crewmate's request would wait for your answer, it checks whether the request belongs to a job you already allowed that task, and lets it run once if it plainly does. It reads that job and the new request's project and path.`;
+  }
+  function settingsDecisionUseInsideJobShared() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تذهب أسطر عمل سمحت به لمهمة وسببه، وطريقة طلب تلك المهمة الجديد ومشروعه ومساره، إلى النموذج الذي يجيب عن القرارات. أما سبب الطلب الجديد نفسه فلا يذهب.`;
+      case "de":
+        return `Die Zeilen und der Grund eines Auftrags, den du einer Aufgabe erlaubt hast, sowie Methode, Projekt und Pfad der neuen Anfrage dieser Aufgabe gehen an das Modell, das Entscheidungen beantwortet. Der eigene Grund der neuen Anfrage nicht.`;
+      case "es":
+        return `Las líneas y el motivo de un trabajo que permitiste a una tarea, y el método, el proyecto y la ruta de la nueva solicitud de esa tarea, van al modelo que responde las decisiones. El motivo propio de la nueva solicitud no.`;
+      case "fr":
+        return `Les lignes et la raison d’un travail que vous avez autorisé pour une tâche, ainsi que la méthode, le projet et le chemin de la nouvelle demande de cette tâche, vont au modèle qui répond aux décisions. La raison propre à la nouvelle demande, non.`;
+      case "ja":
+        return `タスクに許可した作業の各行と理由、そしてそのタスクの新しいリクエストのメソッド、プロジェクト、パスが、判断に答えるモデルに送られます。新しいリクエスト自体の理由は送られません。`;
+      case "ko":
+        return `작업에 허용한 일의 줄과 이유, 그리고 그 작업의 새 요청의 메서드, 프로젝트, 경로가 결정에 답하는 모델로 가요. 새 요청 자체의 이유는 가지 않아요.`;
+      case "pt-BR":
+        return `As linhas e o motivo de um trabalho que você permitiu para uma tarefa, e o método, o projeto e o caminho da nova solicitação dessa tarefa, vão para o modelo que responde às decisões. O motivo da própria nova solicitação, não.`;
+      case "zh-Hans":
+        return `你允许某个任务做的工作的各行和理由，以及该任务新请求的方法、项目和路径，会发送给回答判断的模型。新请求自己的理由不会发送。`;
+      case "zh-Hant":
+        return `你允許某項任務做的工作的各行和理由，以及該任務新請求的方法、專案和路徑，會傳送給回答判斷的模型。新請求本身的理由不會傳送。`;
+      case "en-XA":
+        return `[Ţĥé ļîñéš áñð ŕéášöñ öƒ á ĵöƀ ýöû áļļöŵéð á ţášķ, áñð ţĥé ɱéţĥöð, þŕöĵéçţ áñð þáţĥ öƒ ţĥáţ ţášķ'š ñéŵ ŕéǫûéšţ, ĝö ţö ţĥé ɱöðéļ áñšŵéŕîñĝ ðéçîšîöñš. Ţĥé ñéŵ ŕéǫûéšţ'š öŵñ ŕéášöñ ðöéš ñöţ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The lines and reason of a job you allowed a task, and the method, project and path of that task's new request, go to the model answering decisions. The new request's own reason does not.‬`;
+    }
+    return `The lines and reason of a job you allowed a task, and the method, project and path of that task's new request, go to the model answering decisions. The new request's own reason does not.`;
+  }
   function settingsDecisionUseKindReads() {
     switch (currentLanguage()) {
       case "ar":
@@ -126142,6 +126277,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsCostLimitDescriptionUnread,
     settingsCostLimitSwitchLabel,
     settingsCostLimitTitle,
+    settingsDecisionUseInsideJobChoice,
+    settingsDecisionUseInsideJobCost,
+    settingsDecisionUseInsideJobName,
+    settingsDecisionUseInsideJobReads,
+    settingsDecisionUseInsideJobShared,
     settingsDecisionUseKindReads,
     settingsDecisionUseSavedResetName,
     settingsDecisionUseSavedResetReads,
@@ -130131,6 +130271,11 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsCostLimitDescriptionUnread": [],
     "settingsCostLimitSwitchLabel": [],
     "settingsCostLimitTitle": [],
+    "settingsDecisionUseInsideJobChoice": [],
+    "settingsDecisionUseInsideJobCost": [],
+    "settingsDecisionUseInsideJobName": [],
+    "settingsDecisionUseInsideJobReads": [],
+    "settingsDecisionUseInsideJobShared": [],
     "settingsDecisionUseKindReads": [],
     "settingsDecisionUseSavedResetName": [],
     "settingsDecisionUseSavedResetReads": [],

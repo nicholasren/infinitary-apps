@@ -46,6 +46,7 @@ export const DECISION_USE_IDS = [
   "card-reader",
   "saved-reset",
   "tags",
+  "inside-job",
 ] as const;
 export type DecisionUseId = (typeof DECISION_USE_IDS)[number];
 
@@ -157,6 +158,25 @@ export const DECISION_USES: readonly DecisionUse[] = [
     // (docs/task-tags.md, "Automatic tagging").
     kind: "default-on",
     approval: DECISION_APPROVAL_VERSION,
+  },
+  {
+    id: "inside-job",
+    // The window shows the catalog's words in the person's language (DecisionsGroup).
+    name: englishOf(said("settingsDecisionUseInsideJobName")),
+    reads: englishOf(said("settingsDecisionUseInsideJobReads")),
+    // An answer lets a request run without the person's click, so the use
+    // waits for their OK, as the captain asked (INF-7339 piece 6: "it should
+    // be a toggle in the decision model settings").
+    kind: "needs-ok",
+    approval: DECISION_APPROVAL_VERSION,
+    disclosure: {
+      version: 1,
+      text: [
+        englishOf(said("settingsDecisionUseInsideJobShared")),
+        englishOf(said("settingsDecisionUseInsideJobChoice")),
+        englishOf(said("settingsDecisionUseInsideJobCost")),
+      ],
+    },
   },
 ];
 
