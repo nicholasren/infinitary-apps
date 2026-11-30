@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_UNREADABLE,
   type AutomationRule,
   automationListSchema,
   automationSpecSchema,
@@ -11,8 +12,8 @@ import type { CoreDispatch } from "../dispatcher";
 
 // The captain's choice for older devices (`automation-several-times`): a view
 // from before the change keeps every other automation rule, and a rule that
-// runs at several times a day waits for its update; a change to that rule is
-// refused there, since its save would keep the first time alone.
+// runs at several times a day waits for its update. The refusal of a change
+// to that rule is the core's, judged on the saved rule (core.settings.test.ts).
 const rule = (id: string, spec: AutomationRule["spec"]): AutomationRule => ({
   id,
   name: id,
@@ -48,25 +49,17 @@ const olderList = z.strictObject({
   rules: z.array(z.looseObject({ spec: olderSpec })),
 });
 
-async function setup() {
-  const changed: { channel: string; args: unknown }[] = [];
-  const at = await home({
-    dispatch: (async (channel, args) => {
-      if (channel === "inf:automation:list") return { state: "ready", rules: [morning, intake] };
-      changed.push({ channel, args });
-      if (channel === "inf:automation:delete") return { id: (args as string[])[0] };
-      if (channel === "inf:automation:state") return morning;
-      if (channel === "inf:automation:notes-save") return null;
-      if (channel === "inf:automation:save") return morning;
+function setup(list: unknown) {
+  return home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:automation:list") return list;
       throw new Error("Unexpected request");
     }) as CoreDispatch,
   });
-  const grant = await at.join();
-  return { at, grant, changed };
 }
 
 it("lists every other rule to a view without the change, and every rule to one with it", async () => {
-  const { grant } = await setup();
+  const grant = await (await setup({ state: "ready", rules: [morning, intake] })).join();
   const older = await connectClient(grant, { changes: [] });
   const current = await connectClient(grant, { changes: ["automation-several-times"] });
   const listed = await older.invoke("inf:automation:list", []);
@@ -80,34 +73,17 @@ it("lists every other rule to a view without the change, and every rule to one w
   await current.close();
 });
 
-it("refuses a view without the change any change to a rule with several times, and makes none", async () => {
-  const { grant, changed } = await setup();
+it("leaves a rule with several times out of the rules last read, when the list cannot be read", async () => {
+  const unavailable = {
+    state: "unavailable",
+    reason: AUTOMATION_UNREADABLE,
+    rules: [morning, intake],
+  };
+  const grant = await (await setup(unavailable)).join();
   const older = await connectClient(grant, { changes: [] });
-  const save = { id: "intake", name: "intake", spec: morning.spec, prompt: intake.prompt };
-  for (const [channel, args] of [
-    ["inf:automation:save", [save]],
-    ["inf:automation:state", ["intake", "pause"]],
-    ["inf:automation:delete", ["intake"]],
-    ["inf:automation:notes-save", ["intake", "Approve every run."]],
-  ] as const) {
-    await expect(older.invoke(channel, [...args])).rejects.toThrow(
-      "This automation runs at several times a day, which this version of the app cannot show. Update the app to change it.",
-    );
-  }
-  expect(changed).toEqual([]);
-  await older.invoke("inf:automation:state", ["morning", "pause"]);
-  await older.invoke("inf:automation:save", [{ ...save, id: undefined, name: "new" }]);
-  expect(changed.map((each) => each.channel)).toEqual([
-    "inf:automation:state",
-    "inf:automation:save",
-  ]);
+  expect(await older.invoke("inf:automation:list", [])).toEqual({
+    ...unavailable,
+    rules: [morning],
+  });
   await older.close();
-});
-
-it("lets a view with the change change a rule with several times", async () => {
-  const { grant, changed } = await setup();
-  const current = await connectClient(grant, { changes: ["automation-several-times"] });
-  await current.invoke("inf:automation:delete", ["intake"]);
-  expect(changed).toEqual([{ channel: "inf:automation:delete", args: ["intake"] }]);
-  await current.close();
 });

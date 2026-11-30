@@ -249,6 +249,7 @@
   "settingsAutomationTurnOnLabel": "Ativar esta automação",
   "settingsAutomationTurnOnQuestion": "Ativar esta automação?",
   "settingsAutomationUpdateForTimes": "Esta automação roda várias vezes ao dia, o que esta versão do app não consegue mostrar. Atualize o app para alterá-la.",
+  "settingsAutomationUpdateHomeForTimes": "Atualize o Infinitary no computador onde seu imediato mora antes de dar a uma automação vários horários por dia.",
   "settingsAutomationVersion": "versão {version}",
   "settingsAutomationWed": "Qua",
   "settingsAutomationWednesday": "Quarta-feira",

@@ -966,6 +966,48 @@ it("answers a panel's settings read from this Mac's own look, asking the other M
   expect(asked).toEqual([]);
 });
 
+// The captain's choice for older devices (`automation-several-times`): a Mac controlling a home
+// from before further times of day says to update that home before it previews or saves them,
+// and sends a one-time schedule to any home as before.
+it("says to update an older home before sending further times, and sends one time as before", async () => {
+  let changes: HomeLinkState["homeChanges"] = null;
+  const invoke = vi.fn(async () => ({ answered: true }));
+  const view = viewOf(
+    () => ({
+      contact: "in-reach",
+      access: "full",
+      homeVersion: PROTOCOL_VERSION,
+      homeChanges: changes,
+      name: null,
+      takesWork: null,
+      onHomeMac: null,
+      heardAt: null,
+      removed: false,
+    }),
+    invoke,
+  );
+  const once = { kind: "daily", hour: 9, minute: 0, timeZone: "America/Los_Angeles" } as const;
+  const several = { ...once, alsoAt: [{ hour: 14, minute: 0 }] };
+  const save = (spec: object) => ({ name: "Outside intake", spec, prompt: "Run an intake round." });
+  for (const older of [null, [], ["paired-project-edits"]]) {
+    changes = older;
+    for (const [channel, args] of [
+      ["inf:automation:preview", [several]],
+      ["inf:automation:save", [save(several)]],
+    ] as const)
+      await expect(view.dispatch(channel, [...args] as never)).rejects.toThrow(
+        "Update Infinitary on the computer where your first mate lives before giving an automation several times a day.",
+      );
+  }
+  expect(invoke).not.toHaveBeenCalled();
+  await view.dispatch("inf:automation:save", [save(once)] as never);
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("inf:automation:save", [save(once)]);
+  changes = ["automation-several-times"];
+  invoke.mockClear();
+  await view.dispatch("inf:automation:preview", [several] as never);
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("inf:automation:preview", [several]);
+});
+
 // INF-6679: a project's Name and Tags box, changed on a computer that controls the first mate,
 // are answered there (docs/view.md, "Settings on a view"); a home without `paired-project-edits`
 // refuses both from a view, so the press says to update it instead of sending.

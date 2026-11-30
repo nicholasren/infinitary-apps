@@ -3365,6 +3365,7 @@ public enum PhoneMessages {
     public static func `settingsAutomationTurnOnLabel`() -> String { PhoneWords.format("settingsAutomationTurnOnLabel", []) }
     public static func `settingsAutomationTurnOnQuestion`() -> String { PhoneWords.format("settingsAutomationTurnOnQuestion", []) }
     public static func `settingsAutomationUpdateForTimes`() -> String { PhoneWords.format("settingsAutomationUpdateForTimes", []) }
+    public static func `settingsAutomationUpdateHomeForTimes`() -> String { PhoneWords.format("settingsAutomationUpdateHomeForTimes", []) }
     public static func `settingsAutomationVersion`(`version`: String) -> String { PhoneWords.format("settingsAutomationVersion", [`version`]) }
     public static func `settingsAutomationWed`() -> String { PhoneWords.format("settingsAutomationWed", []) }
     public static func `settingsAutomationWednesday`() -> String { PhoneWords.format("settingsAutomationWednesday", []) }
@@ -8522,6 +8523,7 @@ extension PhoneWords {
         "settingsAutomationTurnOnLabel": [],
         "settingsAutomationTurnOnQuestion": [],
         "settingsAutomationUpdateForTimes": [],
+        "settingsAutomationUpdateHomeForTimes": [],
         "settingsAutomationVersion": ["version"],
         "settingsAutomationWed": [],
         "settingsAutomationWednesday": [],

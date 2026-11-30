@@ -239,6 +239,7 @@
   "settingsAutomationTurnOnLabel": "打开这项自动化",
   "settingsAutomationTurnOnQuestion": "打开这项自动化？",
   "settingsAutomationUpdateForTimes": "此自动化每天运行多次，此版本的应用无法显示。请更新应用后再更改它。",
+  "settingsAutomationUpdateHomeForTimes": "在为自动化设置每天多个时间之前，请先更新你的大副所在的电脑上的 Infinitary。",
   "settingsAutomationVersion": "版本 {version}",
   "settingsAutomationWed": "周三",
   "settingsAutomationWednesday": "星期三",

@@ -106,11 +106,14 @@ test("an automation saved by keys runs at each of its times a day", async () => 
   const turnOn = sheet.locator("[data-automation-turn-on]");
   await untilFocused(turnOn);
   const reviewTo = await page.evaluate(() => Date.now());
-  const reviewText = (await sheet.locator("[data-automation-review]").textContent()) ?? "";
-  const shown = [reviewFrom, reviewTo].map((from) =>
-    nextThree(from).every((at) => reviewText.includes(automationDateWords(at))),
-  );
-  expect(shown).toContain(true);
+  // The Next runs lines themselves, in order, so a reversed, repeated or extra date fails.
+  const nextRuns = await sheet
+    .locator("[data-automation-review] dt", { hasText: m.settingsAutomationNextRuns() })
+    .locator("xpath=following-sibling::dd[1]/div")
+    .allTextContents();
+  expect(
+    [reviewFrom, reviewTo].map((from) => nextThree(from).map((at) => automationDateWords(at))),
+  ).toContainEqual(nextRuns);
   const three = [
     { hour: 14, minute: 0 },
     { hour: 20, minute: 0 },

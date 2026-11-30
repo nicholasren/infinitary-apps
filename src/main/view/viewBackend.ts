@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { BrowserViewer } from "@core/browser/browserViews";
+import { AUTOMATION_SEVERAL_TIMES } from "@core/connection/automationCompatibility";
 import { contractChange, listsChange } from "@core/connection/contractChanges";
 import {
   BROWSER_FROM_ANY_VIEW,
@@ -30,6 +31,7 @@ import { HERE, HOME } from "@shared/deviceNames";
 import { type DeviceFold, splitDialAddress, type ThisMac } from "@shared/devices";
 import { replayedPointing } from "@shared/events";
 import { HOME_UPDATE_STATUS, homeUpdateSchema } from "@shared/homeUpdate";
+import * as m from "@shared/i18n/messages.generated";
 import {
   type CoreInvokeChannel,
   type InvokeResponse,
@@ -70,6 +72,14 @@ import { type TakeOverOutcome, ViewTakeOver, viewTakeOverWords } from "./viewTak
 const HOME_RESET = contractChange("home-reset");
 /** A project's name and tags changed from here (`paired-project-edits.md`). */
 const PAIRED_PROJECT_EDITS = contractChange("paired-project-edits");
+
+/** Whether a preview or save sends a schedule with further times of day. */
+function timesSent(channel: string, args: readonly unknown[]): boolean {
+  const first = args[0] as { alsoAt?: unknown; spec?: { alsoAt?: unknown } } | undefined;
+  if (channel === "inf:automation:preview") return first?.alsoAt !== undefined;
+  if (channel === "inf:automation:save") return first?.spec?.alsoAt !== undefined;
+  return false;
+}
 
 /**
  * The app as a view of another Mac (docs/view.md): the main process's
@@ -669,6 +679,12 @@ export class ViewBackend {
       throw new Error(
         `Update Infinitary on ${HOME.the} before changing a project's name or tags here.`,
       );
+    // An older home reads a schedule strictly, and would refuse further times in its own words.
+    if (
+      timesSent(channel, rawArgs) &&
+      !listsChange(this.link.state().homeChanges, AUTOMATION_SEVERAL_TIMES)
+    )
+      throw new Error(m.settingsAutomationUpdateHomeForTimes());
     if (noteWordsUnheard(channel, rawArgs, this.link.state().homeChanges))
       throw new Error(
         `Update Infinitary on ${HOME.the} before words go with this button. Send them with Chat first.`,

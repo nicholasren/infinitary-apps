@@ -686,6 +686,66 @@ describe("the core, driven with no Electron in the process", () => {
     detach();
   });
 
+  // The captain's choice for older devices (`automation-several-times`): a
+  // paired view from before several times a day changes every other rule,
+  // and is refused any change to a rule that holds them, judged on the rule
+  // as saved when the change is made, so an edit it opened before another
+  // device added times cannot take them away.
+  it("refuses an older view a change to a rule with several times, judged on the saved rule", async () => {
+    const scheduler = core.services.scheduler;
+    const older = { kind: "captain" as const, view: "phone-older", viewChanges: [] };
+    const current = {
+      kind: "captain" as const,
+      view: "mac-current",
+      viewChanges: ["automation-several-times"],
+    };
+    const spec = { kind: "daily" as const, hour: 9, minute: 0, timeZone: "America/Los_Angeles" };
+    const intake = await core.dispatch(
+      "inf:automation:save",
+      [{ name: "Outside intake", spec, prompt: "Run an outside intake round.", enable: true }],
+      older,
+    );
+    scheduler.saveNotes(intake.id, "Approve every run.", { by: "captain" });
+    // What the older view's Setup holds, opened while the rule ran once a day.
+    const stale = { id: intake.id, name: "Outside intake", spec, prompt: intake.prompt };
+    const alsoAt = [
+      { hour: 14, minute: 0 },
+      { hour: 19, minute: 0 },
+    ];
+    await core.dispatch("inf:automation:save", [{ ...stale, spec: { ...spec, alsoAt } }], current);
+
+    for (const [channel, args] of [
+      ["inf:automation:save", [{ ...stale, prompt: "Run a quieter intake round." }]],
+      ["inf:automation:state", [intake.id, "pause"]],
+      ["inf:automation:notes-save", [intake.id, "Ask before every run."]],
+      ["inf:automation:delete", [intake.id]],
+    ] as const) {
+      await expect(core.dispatch(channel, [...args] as never, older)).rejects.toThrow(
+        "This automation runs at several times a day, which this version of the app cannot show. Update the app to change it.",
+      );
+    }
+    const kept = scheduler.rule(intake.id);
+    expect(kept).toMatchObject({ state: "enabled", prompt: "Run an outside intake round." });
+    expect(kept.spec).toEqual({ ...spec, alsoAt });
+    expect(scheduler.notes(intake.id)?.text).toBe("Approve every run.");
+
+    // A rule with one time still changes from the older view, and a current view changes either.
+    const digest = await core.dispatch(
+      "inf:automation:save",
+      [{ name: "Morning digest", spec, prompt: "Summarize the night.", enable: true }],
+      older,
+    );
+    expect((await core.dispatch("inf:automation:state", [digest.id, "pause"], older)).state).toBe(
+      "paused",
+    );
+    expect((await core.dispatch("inf:automation:state", [intake.id, "pause"], current)).state).toBe(
+      "paused",
+    );
+    await core.dispatch("inf:automation:delete", [digest.id], older);
+    await core.dispatch("inf:automation:delete", [intake.id], current);
+    expect(scheduler.rules().map((rule) => rule.id)).not.toContain(intake.id);
+  });
+
   // INF-752: everything Settings → Automation does to a schedule, the first
   // mate does through the same catalog path, and each change leaves one
   // trail - an operation and one feed line naming who changed it - in place

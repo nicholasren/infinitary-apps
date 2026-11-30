@@ -239,6 +239,7 @@
   "settingsAutomationTurnOnLabel": "이 자동화 켜기",
   "settingsAutomationTurnOnQuestion": "이 자동화를 켤까요?",
   "settingsAutomationUpdateForTimes": "이 자동화는 하루에 여러 번 실행되며, 이 버전의 앱에서는 표시할 수 없습니다. 변경하려면 앱을 업데이트하세요.",
+  "settingsAutomationUpdateHomeForTimes": "자동화에 하루 여러 시간을 지정하기 전에 일등항해사가 있는 컴퓨터의 Infinitary를 업데이트하세요.",
   "settingsAutomationVersion": "버전 {version}",
   "settingsAutomationWed": "수",
   "settingsAutomationWednesday": "수요일",

@@ -2449,6 +2449,7 @@
   {"said":{"m":"settingsAutomationTurnOnLabel"},"words":"Turn on this automation"},
   {"said":{"m":"settingsAutomationTurnOnQuestion"},"words":"Turn on this automation?"},
   {"said":{"m":"settingsAutomationUpdateForTimes"},"words":"This automation runs at several times a day, which this version of the app cannot show. Update the app to change it."},
+  {"said":{"m":"settingsAutomationUpdateHomeForTimes"},"words":"Update Infinitary on the computer where your first mate lives before giving an automation several times a day."},
   {"said":{"m":"settingsAutomationVersion","a":{"version":"‹version›"}},"words":"version ‹version›"},
   {"said":{"m":"settingsAutomationWed"},"words":"Wed"},
   {"said":{"m":"settingsAutomationWednesday"},"words":"Wednesday"},

@@ -66,7 +66,7 @@ import { copyStream, type FarBuild } from "../devices/farBuilds";
 import { createKeyIdentity } from "../devices/identity";
 import type { CoreActor } from "../dispatcher";
 import { listenAddresses, listenOn } from "./addresses";
-import { automationFor, automationRefusal } from "./automationCompatibility";
+import { automationFor } from "./automationCompatibility";
 import {
   CARD_ANSWER_SKIPPED,
   CARD_ANSWERED_BY_CREWMATE,
@@ -981,12 +981,12 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         // desktop adapter stamps, with the contract's reach as the limit, so
         // the words it types are his own words (the captain's pick, FI3-709).
         // A computer that runs work asks as itself, by the pairing it proved.
-        const viewer = client.role === "view" ? viewerOf(client) : undefined;
-        const refused = await automationRefusal(channel, frame.args, client.changes, () =>
-          dispatch("inf:automation:list", [], actor, viewer),
+        const answered = await dispatch(
+          channel,
+          frame.args,
+          actor,
+          client.role === "view" ? viewerOf(client) : undefined,
         );
-        if (refused) return reply({ ok: false, error: refused });
-        const answered = await dispatch(channel, frame.args, actor, viewer);
         const looked = lookFor(
           channel,
           channel.startsWith("inf:cards")

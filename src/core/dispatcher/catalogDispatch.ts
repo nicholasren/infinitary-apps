@@ -41,6 +41,7 @@ import {
   type WindowChannel,
 } from "@shared/windowAsks";
 import { addedPrivateSite } from "../browser/privateSites";
+import { keepSeveralTimes } from "../connection/automationCompatibility";
 import type { CoreServices } from "../coreServices";
 import { unstepped } from "../freeze/passSteps";
 import { appPanelGatesOf } from "../personal/appPanelsServed";
@@ -141,10 +142,14 @@ export function createCatalogDispatch({
           : Promise.resolve(
               (services.step ?? unstepped)(
                 `handler:${asked}`,
-                () =>
-                  (handlers[asked as keyof CoreHandlers] as (...a: unknown[]) => unknown)(
+                () => {
+                  // Judged on the rule as it stands, in the same step as the change.
+                  if (asked === channel)
+                    keepSeveralTimes(channel, callArgs, actor, () => services.scheduler.rules());
+                  return (handlers[asked as keyof CoreHandlers] as (...a: unknown[]) => unknown)(
                     ...callArgs,
-                  ),
+                  );
+                },
                 { tally: true },
               ),
             );
