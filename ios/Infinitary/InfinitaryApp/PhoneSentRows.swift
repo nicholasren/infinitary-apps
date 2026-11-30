@@ -171,7 +171,8 @@ private struct PhoneSentPictureViewer: View {
     var body: some View {
         CardMediaView(presentation: presentation, session: session,
                       title: PhoneMessages.sentPicturesViewerTitle(),
-                      onIndex: { at in if pages.indices.contains(at) { onShowing(pages[at]) } })
+                      onIndex: { at in if pages.indices.contains(at) { onShowing(pages[at]) } },
+                      selected: pages.firstIndex(of: showing) ?? 0)
             // Again as a page joins, for that page; a read cut off by the restart is read again.
             .task(id: pages) {
                 for index in [showing] + pages.filter({ $0 != showing }) where full[index] == nil && !gone.contains(index) {
@@ -191,12 +192,12 @@ private struct PhoneSentPictureViewer: View {
         let pictures: [PhoneJSON] = pages.map { index in
             let name = PhoneSentPictureRow.name(sent.pictures[index].name)
             return .object([
+                "key": .string(String(index)),
                 "src": .string(full[index] ?? thumbnails[index] ?? ""),
                 "alt": .string(gone.contains(index) ? "\(name). \(PhoneMessages.sentPictureGone())" : name),
             ])
         }
-        return .object(["type": .string("pictures"), "pictures": .array(pictures),
-                        "index": .number(Double(pages.firstIndex(of: showing) ?? 0))])
+        return .object(["type": .string("pictures"), "pictures": .array(pictures)])
     }
 }
 

@@ -9,10 +9,13 @@ struct CardMediaView: View {
     let session: ReadOnlySession
     /// The viewer's own title in place of the picture's kind, as for the pictures the captain sent.
     var title: String? = nil
-    /// The picture shown changed, by its place in the presentation's pictures; a caller that pages a growing list keeps
-    /// the picture it names and gives its new place as the presentation's index.
+    /// The picture shown changed, by its place in the presentation's pictures.
     var onIndex: ((Int) -> Void)? = nil
+    /// The shown picture's place, for a caller that keeps the selection itself, as one paging a growing list does: the
+    /// viewer then draws that place in the same update as the list and only reports a page through onIndex.
+    var selected: Int? = nil
     @State private var index = 0
+    private var at: Int { selected ?? index }
     @State private var recording: MemoryCardRecording?
     @State private var gif: String?
     @State private var playGif = false
@@ -48,35 +51,37 @@ struct CardMediaView: View {
                         Button(PhoneMessages.phoneCommonRetry()) { Task { await loadRecording() } }
                     } else { ProgressView(PhoneMessages.phoneMediaLoadingRecording()) }
                     Text(presentation["caption"].text ?? "").font(PhoneFont.caption)
-                } else if pictures.indices.contains(index), let source = pictures[index]["src"].text {
+                } else if pictures.indices.contains(at), let source = pictures[at]["src"].text {
                     // INF-3107: one viewer for pictures and diagrams - fitted, pinch to 8x, double-tap to its own size, drag.
                     PassiveCardMedia(source: source, session: session,
-                                     zoom: CardMediaZoom(width: pictures[index]["width"].numeric ?? 0,
-                                                         height: pictures[index]["height"].numeric ?? 0,
+                                     zoom: CardMediaZoom(width: pictures[at]["width"].numeric ?? 0,
+                                                         height: pictures[at]["height"].numeric ?? 0,
                                                          drawing: source.hasPrefix(CardDrawing.prefix)),
-                                     close: { dismiss() }).id(index)
-                    Text(pictures[index]["alt"].text ?? "").font(PhoneFont.caption)
+                                     // A picture's own key, where its caller gives one, keeps its view, and so its zoom,
+                                     // when pages join before it.
+                                     close: { dismiss() }).id(pictures[at]["key"].text ?? String(at))
+                    Text(pictures[at]["alt"].text ?? "").font(PhoneFont.caption)
                     if pictures.count > 1 {
                         HStack {
-                            Button(PhoneMessages.phoneMediaPreviousPicture()) { index -= 1 }.disabled(index == 0)
-                            Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(index + 1)))
+                            Button(PhoneMessages.phoneMediaPreviousPicture()) { page(to: at - 1) }.disabled(at == 0)
+                            Text(PhoneMessages.phoneMediaPicturePosition(count: pictures.count, position: String(at + 1)))
                             // INF-7148: the card's own name for the picture's column or section, such as After.
-                            if let place = pictures[index]["where"].text { Text(place).font(PhoneFont.caption) }
-                            Button(PhoneMessages.phoneMediaNextPicture()) { index += 1 }.disabled(index == pictures.count - 1)
+                            if let place = pictures[at]["where"].text { Text(place).font(PhoneFont.caption) }
+                            Button(PhoneMessages.phoneMediaNextPicture()) { page(to: at + 1) }.disabled(at == pictures.count - 1)
                         }.padding()
                     }
                 }
             }.background(PhoneTheme.background)
                 .phoneTitle(title ?? (presentation["type"].text == "demo" ? PhoneMessages.phoneMediaTitleRecording()
-                    : (pictures.indices.contains(index) && pictures[index]["src"].text?.hasPrefix(CardDrawing.prefix) == true)
+                    : (pictures.indices.contains(at) && pictures[at]["src"].text?.hasPrefix(CardDrawing.prefix) == true)
                         ? PhoneMessages.phoneMediaTitleDiagram() : PhoneMessages.phoneMediaTitlePicture()))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(PhoneMessages.phoneCommonDone()) { dismiss() } } }
         }.onAppear { index = Int(presentation["index"].numeric ?? 0); playGif = presentation["play"].flag }
         .onChange(of: index) { _, now in onIndex?(now) }
-        // A caller that pages a growing list moves the index when a page joins before the one shown, so the same
-        // picture stays on screen; a card's presentation never moves it.
-        .onChange(of: presentation["index"].numeric) { _, now in if let now { index = Int(now) } }
             .task { if presentation["type"].text == "demo" { await loadRecording() } }
+    }
+    private func page(to place: Int) {
+        if selected == nil { index = place } else { onIndex?(place) }
     }
     private func loadRecording() async {
         guard let source = presentation["src"].text, let url = URL(string: source) else { return }
