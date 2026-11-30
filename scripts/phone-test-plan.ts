@@ -154,6 +154,9 @@ export const PHONE_PARTS = [
   { name: "weak-link", suite: "PhoneWeakLinkTests/PhoneWeakLinkTests", photos: false, mac: true },
   // INF-5608's plan, piece 2 (INF-5487): a card's choice carries the photo and note in its field to the computer, and
   // the past card names them; it chooses a photo, so it runs with the parts that do.
+  // INF-7521's plan, parts 2 and 3: what the captain sent, small in each place the phone draws it and large in its
+  // viewer, as reads of each picture are held back, fail or find its saved copy gone.
+  { name: "sent-rows", test: "testSentPicturesAndFiles", photos: false },
   { name: "cards-carried", test: "testCardChoiceCarries", photos: true },
   { name: "talk-compose", test: "testComposeAndSend", photos: true, devices: ["ipad"], why: "the composer turned beside the wide layout's sidebar, and the iPad's own photo picker" },
   // The last part runs every test no other part names: the app-hosted tests and any new one that

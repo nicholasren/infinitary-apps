@@ -48,6 +48,7 @@
   "InfinitaryUITests/PhoneJourney/testAwayLeaveAndRemoved",
   "InfinitaryUITests/PhoneJourney/testCardBodyFieldKeyboard",
   "InfinitaryUITests/PhoneJourney/testCardChoiceCarries",
+  "InfinitaryUITests/PhoneJourney/testSentPicturesAndFiles",
   "InfinitaryUITests/PhoneJourney/testCardDiagramCover",
   "InfinitaryUITests/PhoneJourney/testCardDrafts",
   "InfinitaryUITests/PhoneJourney/testCardForm",

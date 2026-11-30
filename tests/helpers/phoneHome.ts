@@ -95,6 +95,7 @@ import { phoneSceneDrift } from "./phoneSceneDrift";
 import { phoneSecondHome } from "./phoneSecondHome";
 import { secretAskShown } from "./phoneSecretAsk";
 import { phoneSecretBringCommand } from "./phoneSecretBrings";
+import { phoneSentRowControls } from "./phoneSentRows";
 import {
   PHONE_SETTINGS_SESSION_LATER,
   phoneAppearanceCommand,
@@ -324,6 +325,7 @@ export async function startPhoneHome(
     });
   };
   const talk = phoneTalkControls(core, writes, until, (seen) => observations.push(seen));
+  const sentRows = phoneSentRowControls(core);
   const within = async (promise: Promise<void>, failure: string) => {
     let timer: DeadlineTimer | undefined;
     try {
@@ -658,18 +660,14 @@ export async function startPhoneHome(
           held.entered.resolve();
           await held.released.promise;
         }
-        if (
-          channel === "inf:cards:picture" &&
-          latePicture &&
-          Array.isArray(args) &&
-          args[0] === latePicture.name
-        )
-          latePicture.asked.resolve();
+        if (channel === "inf:cards:picture" && Array.isArray(args) && args[0] === latePicture?.name)
+          latePicture?.asked.resolve();
         if (cardHold && channel === cardHold.channel) {
           const held = cardHold;
           held.entered.resolve();
           await held.released.promise;
         }
+        await sentRows.read(channel, args);
         if (refuseNext && channel === refuseNext.channel) {
           const { words } = refuseNext;
           refuseNext = undefined;
@@ -3457,6 +3455,7 @@ export async function startPhoneHome(
             (await phoneSecretBringCommand(core, task.id, root, `${request.method} ${command}`));
           result ??= await projectFilterCommand(core, writes, until, command ?? "");
           result ??= await tasksRestCommand(core, command ?? "");
+          result ??= await sentRows.command(request, command, controlBody);
           result ??= await newCards.command(
             `${request.method} ${command}`,
             await controlBody(request),
