@@ -661,8 +661,8 @@ export async function startHomeDevices(options: {
         // Its crew pauses for its update and carries on after (docs/helper.md,
         // "Updated by its home"); one that saves its own work stops each turn
         // there where nothing is lost ("Saving its work before an update").
-        pauseTasks: (deviceId, pause) => {
-          const there = saveThereFor(workDevices, deviceId);
+        pauseTasks: (deviceId, { caughtUp, ...pause }) => {
+          const there = saveThereFor(workDevices, deviceId, undefined, caughtUp);
           return supervisor.updates.pauseForUpdate(deviceId, {
             ...pause,
             ...(there ? { there } : {}),

@@ -141,12 +141,12 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
    * docs/devices.md, "Saving work before an update"), resolving `saved`
    * once each running turn there stopped and telling `waiting` meanwhile
    * which tasks' turns it waits for; `withdrawn` once `signal` aborts first
-   * (Update later). `resumeTasks` carries it on once the update is over,
-   * whatever came of it.
+   * (Update later) or `caughtUp` reads true. `resumeTasks` carries it on
+   * once the update is over, whatever came of it.
    */
   pauseTasks?: (
     deviceId: string,
-    options: { signal: AbortSignal; waiting: (tasks: string[]) => void },
+    options: { signal: AbortSignal; waiting: (tasks: string[]) => void; caughtUp?: () => boolean },
   ) => Promise<"saved" | "withdrawn">;
   resumeTasks?: (deviceId: string) => void;
   /**
@@ -299,7 +299,7 @@ export class Computers {
       follow: (deviceId) => this.follow(deviceId),
       unfollow: (deviceId) => this.unfollow(deviceId),
       heard: (deviceId) => this.heard(deviceId),
-      saveWork: (device, limitMs) => this.saveWork(device, undefined, limitMs),
+      saveWork: (device, limitMs) => this.saveWork(device, undefined, { limitMs }),
       waitForHello: (run) => (options.schedule ?? schedule)(this.quietMs(), run),
     });
     options.pairing.subscribe(() => this.changed());
@@ -523,10 +523,9 @@ export class Computers {
       // Its crew pauses only once the update goes ahead there, past every
       // refusal and the password question; a save that lost the computer
       // refuses the update as out of reach there.
-      // A joined computer's package route installs whatever its package
-      // says, so one brought to this Mac's version meanwhile, as by an
-      // install by hand there, is left alone before and after its save,
-      // and before its package is installed or its work restarts.
+      // A joined computer brought to this Mac's version meanwhile, as by
+      // hand there, is left alone from then on: its save ends, and nothing
+      // is installed or restarted there.
       const oneTime = !device.remoteLogin && options?.address !== undefined;
       const caughtUp = () => oneTime && this.runsThisVersion(device);
       if (caughtUp()) return this.ranThisVersion(device);
@@ -538,7 +537,7 @@ export class Computers {
         stillNeeded();
         paused = true;
         this.follow(deviceId);
-        if (!(await this.saveWork(device, lost))) throw new UpdateLetGo();
+        if (!(await this.saveWork(device, lost, { caughtUp }))) throw new UpdateLetGo();
         stillNeeded();
       };
       const back = oneTime ? this.backOnThisVersion(device, true) : null;
@@ -601,7 +600,7 @@ export class Computers {
   private async saveWork(
     device: DeviceView,
     lost?: () => never,
-    limitMs?: number,
+    { limitMs, caughtUp }: { limitMs?: number; caughtUp?: () => boolean } = {},
   ): Promise<boolean> {
     const pause = this.options.pauseTasks;
     if (!pause) return true;
@@ -617,6 +616,7 @@ export class Computers {
     });
     try {
       const saving = pause(device.id, {
+        ...(caughtUp ? { caughtUp } : {}),
         signal: own.controller.signal,
         waiting: (tasks) => {
           if (!open || own.controller.signal.aborted) return;
@@ -1064,7 +1064,8 @@ export class Computers {
       say("updating", remoteLoginWords.updating(device));
       // Its crew's work is saved before anything there stops, and carries on after; from its pause it reads updating.
       this.follow(device.id);
-      if (!(await this.saveWork(device, () => refuse("out-of-reach")))) {
+      const caughtUp = () => this.runsThisVersion(device);
+      if (!(await this.saveWork(device, () => refuse("out-of-reach"), { caughtUp }))) {
         this.sayLetGo(device);
         return this.viewOf(device.id) ?? device;
       }
@@ -1138,7 +1139,6 @@ export class Computers {
         } catch (caught) {
           counted();
           console.warn(`[devices] could not update ${label}:`, caught);
-          // A newer connection's version outranks the older one's answer.
           if (this.runsThisVersion(device)) return this.ranThisVersion(device);
           return refuse(caught instanceof DeviceOutOfReachError ? "out-of-reach" : "failed");
         }

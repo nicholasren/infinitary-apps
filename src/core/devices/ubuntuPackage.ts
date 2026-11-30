@@ -134,12 +134,18 @@ export const RECEIVE_DEB = [
 
 /**
  * Deletes a deb `RECEIVE_DEB` kept, with `$1` its path, when its install
- * does not go ahead: only a folder of its own in the account's cache.
+ * does not go ahead: only `infinitary.deb` in a folder `RECEIVE_DEB` names
+ * directly in the account's cache, then that folder once it is empty. Exit
+ * 2: the path is not such a deb; anything else not 0: it could not be deleted.
  */
 // i18n-exempt: a shell script run on that computer, never shown to a person.
 export const DISCARD_DEB = [
   'C="${XDG_CACHE_HOME:-$HOME/.cache}"',
-  'case "$1" in "$C"/firstmate-*/infinitary.deb) rm -rf -- "${1%/infinitary.deb}" ;; esac',
+  'T="${1%/infinitary.deb}"',
+  'N="${T#"$C"/firstmate-}"',
+  'case "$1" in "$C"/firstmate-*/infinitary.deb) ;; *) exit 2 ;; esac',
+  'case "$N" in "" | */*) exit 2 ;; esac',
+  'rm -f -- "$1" && rmdir -- "$T"',
 ].join("\n");
 
 /** What the install says when it could not turn on linger, on a line of its own. */

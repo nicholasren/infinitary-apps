@@ -10,7 +10,8 @@ import { saveThereFor } from "./saveThere";
  * The save a computer that runs work does itself before its home updates it,
  * as the home asks it (docs/devices.md, "Saving work before an update"): only
  * of a computer in reach that lists the change, and a drop while it saves is
- * waited out and the same save asked again.
+ * waited out and the same save asked again, unless the computer came back
+ * on the version its update brings.
  */
 
 const MINI = "device-mini";
@@ -68,6 +69,23 @@ describe("the save a computer that runs work does before its update", () => {
     home.contact("in-reach");
     await expect(saving).resolves.toEqual({ stopped: ["task-footer"] });
     expect(home.asked).toEqual([WORK_SAVE_ORDER, WORK_SAVE_ORDER]);
+  });
+
+  it("ends the save, asking nothing again, once the connection a drop brought back runs the version its update brings", async () => {
+    const home = link();
+    home.answers.push(() => {
+      home.contact("gone");
+      return Promise.reject(new DeviceOutOfReachError());
+    });
+    let current = false;
+    const saving = saveThereFor(home, MINI, 60_000, () => current)?.save(
+      new AbortController().signal,
+    );
+    await expect.poll(() => home.asked.length).toBe(1);
+    current = true;
+    home.contact("in-reach");
+    await expect(saving).resolves.toEqual({ stopped: [] });
+    expect(home.asked).toEqual([WORK_SAVE_ORDER]);
   });
 
   // The connection refuses an ask at once while it closes, and its close is

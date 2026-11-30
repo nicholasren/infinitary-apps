@@ -2,19 +2,21 @@ import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaidMarks } from "@shared/i18n/said";
 import { remoteLoginWords } from "@shared/remoteLogin";
-import type { UpdateDownload } from "@shared/workUpdate";
+import { type UpdateDownload, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
 import { deferred } from "../../../tests/helpers/deferred";
+import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import * as platform from "../platform";
+import { saveThereFor } from "./saveThere";
 
 /**
  * A joined Linux computer whose update order over the connection may meet a
  * system package with no copy of its own to replace (docs/devices.md,
  * "Updating"): nothing saves its crew's work or asks it anything before the
  * captain's click, and only the package route over Remote Login updates a
- * known package, on Ubuntu, with the password of its account there.
+ * known package, on Ubuntu, which may ask for the password of its account there.
  */
 
 /** A Linux computer from before its hello said whether it keeps a copy (`system-package-hello`). */
@@ -174,6 +176,60 @@ describe("a computer brought to this Mac's version while its work is saved", () 
     );
     expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
   });
+
+  // The save there runs as the home runs it (`saveThereFor`); only its first
+  // ask is held, standing in for an older connection that drops mid-save.
+  it.each(["connection", "package"] as const)(
+    "ends its save, asking nothing again, once a dropped connection comes back on this Mac's version, on the %s route",
+    async (route) => {
+      const asked: string[] = [];
+      const dropped = deferred<never>();
+      const installs: string[] = [];
+      const at = await world({
+        fromAnotherMac: true,
+        pauseTasks: async (deviceId, { signal, caughtUp }) => {
+          const link = {
+            inReach: (id: string) => at.work.inReach(id),
+            version: (id: string) => at.work.version(id),
+            onWorkDevice: at.work.onWorkDevice.bind(at.work),
+            ask: (id: string, channel: string, args: unknown) => {
+              asked.push(channel);
+              return asked.length === 1 ? dropped.promise : at.work.ask(id, channel, args);
+            },
+          };
+          await saveThereFor(link, deviceId, 5_000, caughtUp)?.save(signal);
+          return "saved";
+        },
+        updateByAddress: async (deviceId, options) => {
+          await options?.pause?.(() => expect.fail("That computer is out of reach."));
+          installs.push(deviceId);
+          return at.view() as never;
+        },
+      });
+      const old = at.start({ appVersion: "0.1.20", system: LINUX });
+      await expect.poll(() => old.state().contact).toBe("in-reach");
+      const updating = at.computers
+        .update(at.deviceId, route === "package" ? { address: "sam@box.local" } : undefined)
+        .then(
+          (answer) => answer,
+          (error: unknown) => error,
+        );
+      await expect.poll(() => asked).toEqual([WORK_SAVE_ORDER]);
+      await old.stop();
+      await expect.poll(() => at.work.inReach(at.deviceId)).toBe(false);
+      dropped.reject(new DeviceOutOfReachError());
+      const updated = at.start({ appVersion: HOME_APP, system: LINUX });
+      await expect.poll(() => updated.state().contact).toBe("in-reach");
+
+      expect(await updating).toMatchObject({ id: at.deviceId, inReach: true });
+      expect(asked).toEqual([WORK_SAVE_ORDER]);
+      expect(installs).toEqual([]);
+      expect(at.feed().at(-1)).toBe(
+        remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+      );
+      expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
+    },
+  );
 
   it("is neither refused nor asked once it is brought there while its copy is prepared", async () => {
     const prepared = deferred<"failed">();

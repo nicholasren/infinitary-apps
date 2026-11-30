@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deviceLabel } from "@shared/devices";
 import { remoteLoginWords } from "@shared/remoteLogin";
@@ -181,16 +181,75 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
     expect(readdirSync(record)).not.toContain("installed.deb");
     writeInstalled(them.work, { app: null, service: null });
-    // One brought to this Mac's version while its package was sent installs
-    // nothing, and the package sent there is not left in its cache.
-    await expect(at.remote.update(grant.deviceId, { ...confirmed, stillNeeded })).rejects.toBe(
-      caughtUp,
-    );
-    expect(readdirSync(record)).not.toContain("installed.deb");
     const cache = join(them.home, ".cache");
-    expect(readdirSync(cache).filter((name) => name.startsWith("firstmate-"))).toEqual([]);
+    const staged = () =>
+      existsSync(cache) && readdirSync(cache).some((name) => name.startsWith("firstmate-"));
+    /** Brought to this Mac's version once `now` holds, as by an install by hand there. */
+    const caughtUpOnce = (now: () => boolean) => () => {
+      if (now()) throw caughtUp;
+    };
+    const pausedSoFar = () => pause.mock.calls.length;
+    const sinceThisPause = (paused: number) => () => pause.mock.calls.length > paused;
+    const refusedSince = (heard: number) =>
+      at.said.slice(heard).filter((event) => event.stage === "refused");
+    const sendingSince = (heard: number) =>
+      at.said.slice(heard).filter((event) => event.copy?.state === "sending");
+    // Brought there after its pause, while its package was looked up: the
+    // lookup's own refusal is not said.
+    const lookup = vi.spyOn(builds, "for").mockResolvedValueOnce({ refusal: "no-build" });
+    let heardNow = at.said.length;
+    const afterPause = caughtUpOnce(sinceThisPause(pausedSoFar()));
+    await expect(
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: afterPause }),
+    ).rejects.toBe(caughtUp);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(refusedSince(heardNow)).toEqual([]);
+    // Brought there while its package was looked up: nothing is sent.
+    heardNow = at.said.length;
+    const lookedUp = caughtUpOnce(sinceThisPause(pausedSoFar()));
+    await expect(
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: lookedUp }),
+    ).rejects.toBe(caughtUp);
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(sendingSince(heardNow)).toEqual([]);
+    expect(staged()).toBe(false);
+    // Brought there while its package was sent: it installs nothing, and
+    // the package sent there is deleted from its cache.
+    await expect(
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(staged) }),
+    ).rejects.toBe(caughtUp);
+    expect(readdirSync(record)).not.toContain("installed.deb");
+    await expect.poll(staged).toBe(false);
+    // Brought there once its installer ran: what the installer answered is said.
+    const aptGet = readFileSync(join(there.bin, "apt-get"));
+    writeFileSync(
+      join(there.bin, "apt-get"),
+      `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellWord(join(record, "apt-get"))}\nexit 1\n`,
+    );
+    const installerRan = caughtUpOnce(() => existsSync(join(record, "apt-get")));
+    await expect(
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: installerRan }),
+    ).rejects.toMatchObject({ refusal: "failed" });
+    writeFileSync(join(there.bin, "apt-get"), aptGet);
+    rmSync(join(record, "apt-get"));
+    // Brought there once its install could not keep its work running after
+    // logout: that is still said, with nothing restarted there.
+    const loginctl = readFileSync(join(there.bin, "loginctl"));
+    writeFileSync(join(there.bin, "loginctl"), "#!/bin/sh\nexit 1\n");
+    heardNow = at.said.length;
+    const installed = caughtUpOnce(() => existsSync(join(record, "installed.deb")));
+    await expect(
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: installed }),
+    ).rejects.toBe(caughtUp);
+    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
+    expect(at.said.slice(heardNow).map((event) => event.text)).toEqual(
+      expect.arrayContaining(remoteLoginWords.afterLogout(named, "builder")),
+    );
+    expect(existsSync(join(record, "started"))).toBe(false);
+    writeFileSync(join(there.bin, "loginctl"), loginctl);
+    rmSync(join(record, "installed.deb"));
     expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
-    expect(installedWhenSaved).toEqual([false, false]);
+    expect(installedWhenSaved).toEqual([false, false, false, false, false, false]);
     expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
     expect(readFileSync(join(record, "started"), "utf8")).toContain("work update --from-home");
     expect(joined.read()?.grant).toEqual(grant);

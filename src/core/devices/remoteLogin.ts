@@ -1532,7 +1532,8 @@ export class RemoteLogin {
   /**
    * One operation's steps in the feed. `stillNeeded` runs before a refusal
    * or a stop is said, to let an update go that nothing there needs any
-   * more; never before an install that may already have run (`uncertain`).
+   * more, until its installer or restart starts there (`installing`): what
+   * either answers is said whatever the computer runs now.
    */
   private stepper(
     address: string,
@@ -1541,6 +1542,10 @@ export class RemoteLogin {
     quiet = false,
     stillNeeded?: () => void,
   ) {
+    let installing = false;
+    const unneeded = () => {
+      if (!installing) stillNeeded?.();
+    };
     const emit = (
       stage: RemoteLoginStage,
       text: string,
@@ -1580,8 +1585,11 @@ export class RemoteLogin {
       caution: (said: readonly string[], extra: { name?: string; deviceId?: string } = {}) => {
         for (const line of said) emit("done", line, "warn", extra);
       },
+      installing: () => {
+        installing = true;
+      },
       packageAddressRefused: (): never => {
-        stillNeeded?.();
+        unneeded();
         const said = remoteLoginWords.packageAddressRefused(device ? deviceLabel(device) : address);
         for (const line of said) emit("refused", line, "warn");
         throw new RemoteLoginRefusedError("failed", said);
@@ -1592,17 +1600,17 @@ export class RemoteLogin {
         throw new RemoteLoginRefusedError("failed", said, said.join("\n"), true);
       },
       stopped: (name: string, why: NonNullable<SshResult["stopped"]>): never => {
-        stillNeeded?.();
+        unneeded();
         const said = remoteLoginWords.stopped(name, doing, why);
         for (const line of said) emit("refused", line, "warn", { name });
         throw new RemoteLoginRefusedError("failed", said);
       },
       warn: (refusal: RemoteLoginRefusal) => {
-        stillNeeded?.();
+        unneeded();
         for (const line of lines(refusal, {})) emit("refused", line, "warn");
       },
       refuse: (refusal: RemoteLoginRefusal, at: At = {}): never => {
-        stillNeeded?.();
+        unneeded();
         const said = lines(refusal, at);
         for (const line of said) emit("refused", line, "warn", at.name ? { name: at.name } : {});
         throw new RemoteLoginRefusedError(refusal, said, undefined, false, at.reach);

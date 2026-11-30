@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { shellWord } from "./shellWord";
-import { INSTALL_AS_ROOT, LINGER_OFF_LINE } from "./ubuntuPackage";
+import { DISCARD_DEB, INSTALL_AS_ROOT, LINGER_OFF_LINE } from "./ubuntuPackage";
 
 /** A real deb archive, with harmless data, for the installer boundary (INF-1571). */
 function packageFile(at: string): string {
@@ -156,5 +156,38 @@ describe("the Ubuntu address install's private copy", () => {
     expect(readFileSync(join(at.at, "linger"), "utf8")).toBe("enable-linger\nsam\n");
     expect(existsSync(at.staged())).toBe(false);
     expect(existsSync(at.src)).toBe(false);
+  });
+});
+
+/** `DISCARD_DEB` run as the account would run it, against a cache folder of the test's own. */
+function discard(cache: string, path: string) {
+  return spawnSync("/bin/sh", ["-c", DISCARD_DEB, "firstmate", path], {
+    env: { ...hostEnv(), XDG_CACHE_HOME: cache },
+    encoding: "utf8",
+  });
+}
+
+describe("deleting a package whose install did not go ahead", () => {
+  it("deletes only the received package and its own folder directly in the cache", () => {
+    const cache = scratchDir("infinitary-discard-cache-");
+    const staged = join(cache, "firstmate-AbC123");
+    mkdirSync(staged);
+    writeFileSync(join(staged, "infinitary.deb"), "deb");
+    expect(discard(cache, join(staged, "infinitary.deb")).status).toBe(0);
+    expect(existsSync(staged)).toBe(false);
+
+    // A path deeper than one folder in the cache is not one the receive made.
+    const deeper = join(cache, "firstmate-AbC123", "kept");
+    mkdirSync(deeper, { recursive: true });
+    writeFileSync(join(deeper, "infinitary.deb"), "someone else's");
+    writeFileSync(join(cache, "firstmate-AbC123", "notes"), "kept");
+    expect(discard(cache, join(deeper, "infinitary.deb")).status).toBe(2);
+    expect(readFileSync(join(deeper, "infinitary.deb"), "utf8")).toBe("someone else's");
+
+    // Anything else in its folder stays, with the folder.
+    writeFileSync(join(cache, "firstmate-AbC123", "infinitary.deb"), "deb");
+    expect(discard(cache, join(cache, "firstmate-AbC123", "infinitary.deb")).status).not.toBe(0);
+    expect(existsSync(join(cache, "firstmate-AbC123", "infinitary.deb"))).toBe(false);
+    expect(readFileSync(join(cache, "firstmate-AbC123", "notes"), "utf8")).toBe("kept");
   });
 });

@@ -22,8 +22,8 @@ import { sshRefusal } from "./sshRefusal";
 
 /**
  * The save before an update (`SaveBeforeUpdate`), and a check that throws to
- * let the update go once nothing there needs it: run after the package is
- * prepared and sent, before it is installed or the work there restarts.
+ * let the update go once nothing there needs it: run before the package is
+ * sent, before it is installed and before the work there restarts.
  */
 export type BeforeUpdateSteps = {
   pause?: (lost: () => never) => Promise<void>;
@@ -77,6 +77,8 @@ type UbuntuStep = {
     extra?: { name?: string; deviceId?: string; copy?: RemoteLoginCopy; run?: { id: string } },
   ) => unknown;
   caution: (said: readonly string[], extra?: { name?: string; deviceId?: string }) => void;
+  /** The installer, or the restart, starts there: what each answers from then on is said as it is. */
+  installing?: () => void;
   uncertain: (name: string) => never;
   stopped: (name: string, why: NonNullable<SshResult["stopped"]>) => never;
   warn: (refusal: RemoteLoginRefusal) => void;
@@ -94,6 +96,8 @@ type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string };
 type UbuntuReady = "ready" | "linger-off";
 
 const SEND_TIMEOUT_MS = REMOTE_LOGIN_TIME_LIMIT_MS;
+/** How long deleting a deb whose install did not go ahead may take there. */
+const DISCARD_TIMEOUT_MS = 60_000;
 /** The copy's count is said at most this often between its first bytes and its end. */
 const COPY_EVERY_MS = 1_000;
 
@@ -118,7 +122,7 @@ export class RemoteLoginUbuntu {
       deviceId?: string;
       /** Runs once the install goes ahead, past the password question and before anything is sent. */
       beforeInstall?: () => Promise<void>;
-      /** Runs once the package is there, before it is installed; throws to let the install go. */
+      /** Runs before the package is sent and again before it is installed; throws to let the install go. */
       beforeRunning?: () => void;
     },
   ): Promise<RemoteLoginAddAnswer | UbuntuReady> {
@@ -150,19 +154,18 @@ export class RemoteLoginUbuntu {
     const build = await this.host.builds.for(linux, "x64", "deb");
     if ("refusal" in build) return at.step.refuse(build.refusal, { name: at.name });
     if (build.form === "bundle") return at.step.refuse("failed", { name: at.name });
+    at.beforeRunning?.();
     const sent = await this.sendDeb(at.address, build, at);
     if (sent === "stopped") return at.step.stopped(at.name, "timeout");
     if (sent === "failed") return at.step.refuse("failed", { name: at.name });
     try {
       at.beforeRunning?.();
     } catch (caught) {
-      await runSsh({
-        ...this.host.sshFor(at.address),
-        command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", sent],
-        timeoutMs: this.host.options.sendTimeoutMs ?? SEND_TIMEOUT_MS,
-      });
+      // Deleted beside the update's end, which nothing there waits on.
+      void this.discardDeb(at.address, sent, at.name);
       throw caught;
     }
+    at.step.installing?.();
     at.step.say(
       at.stage === "updating" ? "updating" : at.stage,
       remoteLoginWords.installing(at.name),
@@ -194,6 +197,17 @@ export class RemoteLoginUbuntu {
     if (outcome === "linger-off") return "linger-off";
     if (outcome !== "ok") return at.step.refuse("failed", { name: at.name });
     return "ready";
+  }
+
+  /** Deletes a deb `sendDeb` kept there whose install did not go ahead; one it could not delete is logged. */
+  private async discardDeb(address: string, path: string, name: string): Promise<void> {
+    const ran = await runSsh({
+      ...this.host.sshFor(address),
+      command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", path],
+      timeoutMs: DISCARD_TIMEOUT_MS,
+    });
+    if (ran.stopped || ran.code !== 0)
+      console.warn(`[devices] could not delete the package sent to ${name}.`);
   }
 
   /** Sends the checked deb and answers the path it was kept at, `stopped` by the time limit, or `failed`. */
@@ -297,7 +311,17 @@ export class RemoteLoginUbuntu {
         return step.refuse("failed");
       }
       await save();
-      options.stillNeeded?.();
+      try {
+        options.stillNeeded?.();
+      } catch (caught) {
+        // Its install ran, and its work there is back: what that install could not set up is still said.
+        if (installed === "linger-off")
+          step.caution(afterLogoutLines(device, device.user ?? look.user, "running"), {
+            deviceId: device.id,
+          });
+        throw caught;
+      }
+      step.installing?.();
       if (verifyReturn) {
         const name = deviceLabel(device);
         step.say("updating", remoteLoginWords.starting(name), {

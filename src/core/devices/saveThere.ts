@@ -19,12 +19,14 @@ const ASK_AGAIN_MS = 100;
  * The save a computer that runs work does itself before its home updates it
  * (docs/helper.md, "Saving its work before an update"), when it is in reach
  * and lists `work-update-saving`; undefined for any other, whose turns its
- * home cuts instead.
+ * home cuts instead. Once `caughtUp` reads true for the connection a drop
+ * brought back, the update it saved for is not needed, and the save ends there.
  */
 export function saveThereFor(
   work: SaveLink,
   deviceId: string,
   returnMs = UPDATE_RETURN_MS,
+  caughtUp?: () => boolean,
 ): SaveThere | undefined {
   if (!work.inReach(deviceId) || !listsChange(work.version(deviceId)?.changes, WORK_UPDATE_SAVING))
     return undefined;
@@ -41,6 +43,7 @@ export function saveThereFor(
         } catch (caught) {
           if (!(caught instanceof DeviceOutOfReachError)) throw caught;
           await back(work, deviceId, signal, returnMs);
+          if (caughtUp?.()) return { stopped: [] };
         }
       }
     },
