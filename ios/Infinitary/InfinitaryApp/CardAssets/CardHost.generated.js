@@ -145231,7 +145231,13 @@ ${startersHtml()}`;
      * names them (Claude does: a turn can call several). The counts above are
      * their sum.
      */
-    models: array(usageCountsSchema.extend({ model: string().min(1) })).optional()
+    models: array(usageCountsSchema.extend({ model: string().min(1) })).optional(),
+    /**
+     * Each model request's own counts, when one event carries several (a
+     * summary Pi made in two calls). The counts above are their sum; the
+     * ledger records a row for each.
+     */
+    requests: array(usageCountsSchema).optional()
   });
   const cutOffSchema = object({
     class: _enum(CUT_OFF_CLASSES),

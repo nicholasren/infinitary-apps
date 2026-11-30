@@ -164,7 +164,7 @@ export class ObserveService {
     );
     if (!summarized) throw new Error(`Unknown session "${sessionId}"`);
     const { summary, parsed, fallbackTurns } = summarized;
-    const requests = this.usage.requestsOf(sessionId);
+    const requests = this.usage.requestsOf(sessionId, usage?.records);
     const open =
       summary.status === "streaming" || summary.status === "idle" || summary.status === "none";
     return {

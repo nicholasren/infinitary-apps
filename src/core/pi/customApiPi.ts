@@ -24,6 +24,7 @@ import {
   customToolName,
 } from "./customApiProtocol";
 import type { CustomApiTransport } from "./customApiTransport";
+import { observeUsagePresence, type UsageCount } from "./usagePresence";
 
 const AVAILABILITY_KEY = "firstmate-custom-availability-only";
 const FRAME_ALLOWANCE = 16_384;
@@ -208,33 +209,6 @@ function validateReply(message: AssistantMessage, input: CustomGeneration): void
     throw new CustomApiError("incompatible");
 }
 
-type UsageCount = "input" | "output" | "cacheRead" | "cacheWrite" | "reasoning" | "totalTokens";
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-}
-/** Presence only. Pi owns normalization, cache subtraction and pricing. */
-function observeUsagePresence(event: unknown, present: Set<UsageCount>): void {
-  const raw = record(event);
-  // Anthropic's start event nests the counts under `message`; its delta carries them on the event.
-  const usage = record(raw.usage ?? record(raw.response).usage ?? record(raw.message).usage);
-  const prompt = record(usage.prompt_tokens_details ?? usage.input_tokens_details);
-  const output = record(usage.completion_tokens_details ?? usage.output_tokens_details);
-  const values: Record<UsageCount, unknown> = {
-    input: usage.prompt_tokens ?? usage.input_tokens,
-    output: usage.completion_tokens ?? usage.output_tokens,
-    cacheRead:
-      prompt.cached_tokens ??
-      usage.prompt_cache_hit_tokens ??
-      usage.cached_tokens ??
-      usage.cache_read_input_tokens,
-    cacheWrite: prompt.cache_write_tokens ?? usage.cache_creation_input_tokens,
-    reasoning: output.reasoning_tokens,
-    totalTokens: usage.total_tokens,
-  };
-  for (const [key, value] of Object.entries(values))
-    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
-      present.add(key as UsageCount);
-}
 function restoreUnknownUsage(
   usage: Usage,
   model: Model<CustomGeneration["protocol"]>,

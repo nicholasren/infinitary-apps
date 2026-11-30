@@ -146,6 +146,7 @@ export function ollamaStream(
           if (!line.trim()) return;
           if (done) throw new Error("The local model sent data after ending its response.");
           const chunk = JSON.parse(line) as NativeChunk;
+          void options?.onProviderStreamEvent?.(chunk, model);
           if (chunk.error) throw new Error(chunk.error);
           append("thinking", chunk.message?.thinking);
           append("text", chunk.message?.content);

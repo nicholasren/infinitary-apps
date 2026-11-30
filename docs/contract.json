@@ -81615,6 +81615,57 @@
                           "model"
                         ]
                       }
+                    },
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "input": {
+                            "type": "number"
+                          },
+                          "output": {
+                            "type": "number"
+                          },
+                          "cacheRead": {
+                            "type": "number"
+                          },
+                          "cacheWrite": {
+                            "type": "number"
+                          },
+                          "reasoning": {
+                            "type": "number"
+                          },
+                          "cost": {
+                            "type": "number"
+                          },
+                          "costParts": {
+                            "type": "object",
+                            "properties": {
+                              "input": {
+                                "type": "number"
+                              },
+                              "output": {
+                                "type": "number"
+                              },
+                              "cacheRead": {
+                                "type": "number"
+                              },
+                              "cacheWrite": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "costSource": {
+                            "type": "string",
+                            "enum": [
+                              "listed-prices",
+                              "claude",
+                              "reported"
+                            ]
+                          }
+                        }
+                      }
                     }
                   }
                 },
@@ -100106,6 +100157,57 @@
                                           "model"
                                         ]
                                       }
+                                    },
+                                    "requests": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "input": {
+                                            "type": "number"
+                                          },
+                                          "output": {
+                                            "type": "number"
+                                          },
+                                          "cacheRead": {
+                                            "type": "number"
+                                          },
+                                          "cacheWrite": {
+                                            "type": "number"
+                                          },
+                                          "reasoning": {
+                                            "type": "number"
+                                          },
+                                          "cost": {
+                                            "type": "number"
+                                          },
+                                          "costParts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "number"
+                                              },
+                                              "output": {
+                                                "type": "number"
+                                              },
+                                              "cacheRead": {
+                                                "type": "number"
+                                              },
+                                              "cacheWrite": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "costSource": {
+                                            "type": "string",
+                                            "enum": [
+                                              "listed-prices",
+                                              "claude",
+                                              "reported"
+                                            ]
+                                          }
+                                        }
+                                      }
                                     }
                                   }
                                 }
@@ -100275,6 +100377,57 @@
                                         "required": [
                                           "model"
                                         ]
+                                      }
+                                    },
+                                    "requests": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "input": {
+                                            "type": "number"
+                                          },
+                                          "output": {
+                                            "type": "number"
+                                          },
+                                          "cacheRead": {
+                                            "type": "number"
+                                          },
+                                          "cacheWrite": {
+                                            "type": "number"
+                                          },
+                                          "reasoning": {
+                                            "type": "number"
+                                          },
+                                          "cost": {
+                                            "type": "number"
+                                          },
+                                          "costParts": {
+                                            "type": "object",
+                                            "properties": {
+                                              "input": {
+                                                "type": "number"
+                                              },
+                                              "output": {
+                                                "type": "number"
+                                              },
+                                              "cacheRead": {
+                                                "type": "number"
+                                              },
+                                              "cacheWrite": {
+                                                "type": "number"
+                                              }
+                                            }
+                                          },
+                                          "costSource": {
+                                            "type": "string",
+                                            "enum": [
+                                              "listed-prices",
+                                              "claude",
+                                              "reported"
+                                            ]
+                                          }
+                                        }
                                       }
                                     }
                                   }
@@ -104915,6 +105068,57 @@
                         "model"
                       ]
                     }
+                  },
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "reasoning": {
+                          "type": "number"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "costParts": {
+                          "type": "object",
+                          "properties": {
+                            "input": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "costSource": {
+                          "type": "string",
+                          "enum": [
+                            "listed-prices",
+                            "claude",
+                            "reported"
+                          ]
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -105084,6 +105288,57 @@
                       "required": [
                         "model"
                       ]
+                    }
+                  },
+                  "requests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "type": "number"
+                        },
+                        "output": {
+                          "type": "number"
+                        },
+                        "cacheRead": {
+                          "type": "number"
+                        },
+                        "cacheWrite": {
+                          "type": "number"
+                        },
+                        "reasoning": {
+                          "type": "number"
+                        },
+                        "cost": {
+                          "type": "number"
+                        },
+                        "costParts": {
+                          "type": "object",
+                          "properties": {
+                            "input": {
+                              "type": "number"
+                            },
+                            "output": {
+                              "type": "number"
+                            },
+                            "cacheRead": {
+                              "type": "number"
+                            },
+                            "cacheWrite": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "costSource": {
+                          "type": "string",
+                          "enum": [
+                            "listed-prices",
+                            "claude",
+                            "reported"
+                          ]
+                        }
+                      }
                     }
                   }
                 }

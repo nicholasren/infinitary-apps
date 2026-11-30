@@ -1029,7 +1029,8 @@ describe("UsageStore, what each request was", () => {
       priced: 1,
       cost: 0.125,
     };
-    expect(store.requestsOf("long-task")).toEqual({
+    const records = (taskId: string) => store.byTask(taskId)[0]?.records;
+    expect(store.requestsOf("long-task", records("long-task"))).toEqual({
       kinds: [
         {
           kind: "summary",
@@ -1091,7 +1092,49 @@ describe("UsageStore, what each request was", () => {
       output: 100,
       request: { kind: "turn", pauseMs: 30 * MINUTE, reread: true },
     });
-    expect(store.requestsOf("long-task")?.rereads).toHaveLength(3);
-    expect(store.requestsOf("never-ran")).toBeUndefined();
+    expect(store.requestsOf("long-task", records("long-task"))?.rereads).toHaveLength(3);
+    expect(store.requestsOf("never-ran", records("never-ran"))).toBeUndefined();
+  });
+
+  it("reads a session's requests again only when that session records more", () => {
+    const store = new UsageStore(openInMemoryDatabase());
+    const at = new Date(2026, 10, 29, 18, 0).getTime();
+    const turn = (taskId: string) =>
+      store.record({
+        taskId,
+        at,
+        usage: { input: 1_200, output: 300, cacheRead: 40_000, request: { kind: "turn" } },
+      });
+    const records = (taskId: string) => store.byTask(taskId)[0]?.records;
+    turn("long-task");
+    const first = store.requestsOf("long-task", records("long-task"));
+    // Another crewmate's turn leaves the selected session's answer as it was read.
+    turn("other-task");
+    expect(store.requestsOf("long-task", records("long-task"))).toBe(first);
+    turn("long-task");
+    expect(store.requestsOf("long-task", records("long-task"))?.kinds[0]?.records).toBe(2);
+  });
+
+  it("records each call of a summary Pi made in several calls, never their sum", () => {
+    const store = new UsageStore(openInMemoryDatabase());
+    const at = new Date(2026, 10, 29, 18, 0).getTime();
+    const model = { provider: "openai-codex", id: "gpt-5.5" };
+    const history = { input: 90_000, output: 3_000, cacheRead: 0, cacheWrite: 0 };
+    const prefix = { input: 12_000, output: 800, cacheRead: 0, cacheWrite: 0 };
+    store.record({
+      taskId: "long-task",
+      model,
+      at,
+      usage: {
+        input: 102_000,
+        output: 3_800,
+        cacheRead: 0,
+        cacheWrite: 0,
+        requests: [history, prefix],
+        request: { kind: "summary" },
+      },
+    });
+    const kinds = store.requestsOf("long-task", store.byTask("long-task")[0]?.records)?.kinds;
+    expect(kinds).toMatchObject([{ kind: "summary", records: 2, input: 102_000, output: 3_800 }]);
   });
 });

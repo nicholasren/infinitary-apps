@@ -309,6 +309,13 @@ export class UsageStore {
       );
     };
     const served = input.usage.models ?? [];
+    const requests = input.usage.requests ?? [];
+    if (served.length === 0 && requests.length > 0) {
+      this.db.transaction(() => {
+        for (const counts of requests) row(input.model, "requested", counts);
+      })();
+      return written;
+    }
     if (served.length === 0) {
       row(input.model, "requested", input.usage);
       return written;
@@ -721,23 +728,23 @@ export class UsageStore {
    * Observe's account of one session's requests (docs/dev-observe.md): its
    * records by request kind, its re-reads after a pause by what woke them,
    * and the newest re-reads. Reads the ledger's rows, not the daily totals,
-   * which keep no request facts.
+   * which keep no request facts. `records` is the task's ledger record count
+   * (`byTask`), which keys the cached answer.
    */
-  requestsOf(taskId: string): ObserveRequests | undefined {
-    // Observe re-reads the selected session on every turn anywhere; the ledger only grows.
-    const newest =
-      // i18n-exempt: SQL, never shown to a person
-      (this.db.prepare("SELECT MAX(id) AS id FROM usage_events").get() as { id: number | null }).id;
+  requestsOf(taskId: string, records: number | undefined): ObserveRequests | undefined {
+    if (!records) return undefined;
+    // Observe re-reads the selected session on every turn anywhere; a task's
+    // rows are only ever added, so its record count names its answer.
     const cached = this.requestsRead;
-    if (cached?.taskId === taskId && cached.newest === newest) return cached.value;
+    if (cached?.taskId === taskId && cached.records === records) return cached.value;
     const value = this.readRequests(taskId);
-    this.requestsRead = { taskId, newest, value };
+    this.requestsRead = { taskId, records, value };
     return value;
   }
 
   private requestsRead?: {
     taskId: string;
-    newest: number | null;
+    records: number;
     value: ObserveRequests | undefined;
   };
 

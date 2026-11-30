@@ -100,6 +100,12 @@ export const usageSchema = usageCountsSchema.extend({
    * their sum.
    */
   models: z.array(usageCountsSchema.extend({ model: z.string().min(1) })).optional(),
+  /**
+   * Each model request's own counts, when one event carries several (a
+   * summary Pi made in two calls). The counts above are their sum; the
+   * ledger records a row for each.
+   */
+  requests: z.array(usageCountsSchema).optional(),
 });
 export type FmUsage = z.infer<typeof usageSchema>;
 export type FmModelUsage = NonNullable<FmUsage["models"]>[number];

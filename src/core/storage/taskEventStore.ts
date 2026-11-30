@@ -660,6 +660,17 @@ export class TaskEventStore {
     return rows.flatMap((entry) => (typeof entry.row === "number" ? [entry.row] : []));
   }
 
+  /** Who sent the steer that rode this inbox row onto a task's lane, if a steer did. */
+  steerSender(taskId: string, inboxId: number): TaskEventActor | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: a query, never shown to a person
+      `SELECT actor FROM task_events WHERE task_id = ? AND kind = 'steered'
+         AND json_extract(data_json, '$.inboxId') = ? ORDER BY id LIMIT 1`,
+    ).get(taskId, inboxId) as { actor: TaskEventActor } | undefined;
+    return row?.actor;
+  }
+
   /**
    * The inbox rows of steers a task's lane kept for its next turn
    * (`queued-next-turn`) that no note, or fold of notes, has named delivered yet.

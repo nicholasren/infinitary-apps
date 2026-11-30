@@ -260,6 +260,11 @@ export class TaskTurns {
     return inboxIds.every((row) => nudged.has(row));
   }
 
+  /** Who sent the steer that rode this inbox row, if a steer did (`wakeKindOf`). */
+  steerSender(id: string, inboxId: number): string | undefined {
+    return this.writer.events.steerSender(id, inboxId);
+  }
+
   /** Which of these inbox rows carry steers the lane kept for the task's next turn, not yet named delivered. */
   queuedSteersAmong(id: string, inboxIds: readonly number[]): number[] {
     if (inboxIds.length === 0) return [];

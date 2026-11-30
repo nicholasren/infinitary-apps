@@ -67,8 +67,14 @@ export { PI_CONTROL_PROFILE } from "./controlProfile";
 import { createEventBashTool, type EventBashInput } from "./bashTool";
 import { fencedPiReadTools } from "./fencedTools";
 import { LOCAL_CONTEXT_RESERVE, localInputFits } from "./ollamaStream";
-import { type PiRequestClock, piSessionEvents, usageFromMessage } from "./piEvents";
+import {
+  type ObservedRequest,
+  type PiRequestClock,
+  piSessionEvents,
+  usageFromMessage,
+} from "./piEvents";
 import { createCrewmateResourceLoader } from "./piResourceLoader";
+import { observeRequests, retentionLifetimeMs, sentRetention } from "./requestObserver";
 import { piToolsOf } from "./toolSpec";
 import type { ModelRuntime } from "./types";
 import { answerUnansweredCalls } from "./unansweredCalls";
@@ -254,25 +260,23 @@ export function rewriteTimedOutTurn(event: unknown, cut: boolean, errorMessage: 
   };
 }
 
+/** The requests each session's runtime sent (`observeRequests`), for marking them. */
+const sentRequests = new WeakMap<AgentSession, readonly ObservedRequest[]>();
+
 /**
- * The session's cache facts for marking its requests: the model's listed
- * lifetime for the retention its requests send. Pi sends the short tier by
- * default; a custom connection sends the retention its file states.
+ * The session's cache facts for marking its requests: each observed
+ * request's own retention, else the model's listed lifetime for the
+ * retention Pi resolves when a request names none.
  */
 function requestClock(session: AgentSession): PiRequestClock {
   return {
     cacheLifetimeMs: () => {
       const model = session.model;
-      if (!model) return undefined;
-      const retention = isCustomApiProvider(model.provider)
-        ? (customCacheRetention(model.provider, model.id) ?? "short")
-        : "short";
-      if (retention === "none") return "off";
-      const seconds = model.promptCache?.[retention];
-      return seconds === undefined ? undefined : seconds * 1000;
+      return model ? retentionLifetimeMs(model, sentRetention(model, undefined)) : undefined;
     },
     entries: () => session.sessionManager.getBranch(),
     now: Date.now,
+    requests: () => sentRequests.get(session) ?? [],
   };
 }
 
@@ -1122,10 +1126,11 @@ async function openOneShot(
   );
   await resourceLoader.reload();
 
+  const observed = observeRequests(runtime);
   const { session } = await createAgentSession({
     cwd: spec.cwd,
     agentDir: deps.agentDir,
-    modelRuntime: runtime,
+    modelRuntime: observed.runtime,
     model: modelOf(spec, runtime),
     thinkingLevel: spec.thinking.level,
     resourceLoader,
@@ -1134,6 +1139,7 @@ async function openOneShot(
     noTools: "builtin",
     customTools: piToolsOf(spec.tools),
   });
+  sentRequests.set(session, observed.requests);
   return new PiOneShotSession(session, spec.owner);
 }
 
@@ -1275,10 +1281,11 @@ async function openRolling(
   );
   await resourceLoader.reload();
 
+  const observed = observeRequests(binding.runtime);
   const { session } = await createAgentSession({
     cwd: spec.cwd,
     agentDir: deps.agentDir,
-    modelRuntime: binding.runtime,
+    modelRuntime: observed.runtime,
     model: modelOf(spec, binding.runtime),
     thinkingLevel: spec.thinking.level,
     resourceLoader,
@@ -1289,6 +1296,7 @@ async function openRolling(
     noTools: "builtin",
     customTools: piToolsOf(spec.tools),
   });
+  sentRequests.set(session, observed.requests);
   // Resume can restore a previous medium/high from the JSONL; pin the
   // spec's level again so a grok-4.6 rebind cannot inherit an unbounded
   // effort. A per-turn session raises it for one turn only (WI-13).
@@ -1413,10 +1421,11 @@ async function openCoding(
   // bash shadows Pi's blocking bash), so the builtin never competes.
   const customNames = new Set(customTools.map((tool) => tool.name));
   const builtins = spec.fenced ? [] : PI_CODING_BUILTINS.filter((name) => !customNames.has(name));
+  const observed = observeRequests(runtime);
   const { session } = await createAgentSession({
     cwd: spec.cwd,
     agentDir: deps.agentDir,
-    modelRuntime: runtime,
+    modelRuntime: observed.runtime,
     ...(routedModel ? { model: routedModel } : {}),
     ...(reasoning ? { thinkingLevel: reasoning.level } : {}),
     resourceLoader,
@@ -1427,6 +1436,7 @@ async function openCoding(
     tools: [...builtins, ...customTools.map((tool) => tool.name)],
     customTools,
   });
+  sentRequests.set(session, observed.requests);
 
   if (personal) sessionManager.appendCustomEntry("personal-resources", personal.digests);
   return new PiRollingSession(session, {

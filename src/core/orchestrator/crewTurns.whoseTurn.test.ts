@@ -1709,7 +1709,7 @@ it("records what woke each run on its first turn request that went through alone
   expect(rows).toEqual([
     { kind: "turn", reread: null, wokenBy: "guidance" },
     { kind: "turn", reread: null, wokenBy: null },
-    { kind: "turn", reread: 1, wokenBy: "guidance" },
+    { kind: "turn", reread: 1, wokenBy: "firstmate" },
     { kind: "summary", reread: null, wokenBy: null },
     { kind: "turn", reread: null, wokenBy: null },
   ]);

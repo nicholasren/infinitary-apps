@@ -10,6 +10,7 @@ import {
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { SessionEvent } from "../session/session";
 import { bedrockCode } from "./bedrock";
+import type { UsageCount } from "./usagePresence";
 
 const [COMPACTION_TOOL, RETRY_TOOL] = PROGRESS_TOOL_NAMES;
 
@@ -294,6 +295,20 @@ export type PiRequestClock = {
   /** The conversation's saved entries, for the request before this subscription's first. */
   entries(): readonly unknown[];
   now(): number;
+  /** The session's newest model requests, oldest first; absent when nothing observes them. */
+  requests?(): readonly ObservedRequest[];
+};
+
+/** One model request the session's runtime sent (`observeRequests`). */
+export type ObservedRequest = {
+  /** Its place among the session's requests, from 0. */
+  seq: number;
+  /** The cache lifetime for the retention it sent, as `cacheLifetimeMs` reads it. */
+  lifetimeMs: number | "off" | undefined;
+  /** The counts the provider's raw stream named; absent when it forwarded none. */
+  present?: ReadonlySet<UsageCount>;
+  /** Its final message, once it ended. */
+  message?: unknown;
 };
 
 type TimedAssistant = {
@@ -338,15 +353,24 @@ function previousRequestEnd(entries: readonly unknown[], start: number): number 
 }
 
 /**
- * Whether a turn's cache read covered under half its prompt, from the counts
- * the provider reported; undefined when a missing count leaves it open.
+ * Whether a turn's cache read covered under half its prompt (input, cache
+ * read and cache write), from the counts the provider reported; undefined
+ * when a missing count could still change the answer.
  */
 function readUnderHalf(usage: FmUsage): boolean | undefined {
-  if (usage.input === undefined || usage.cacheRead === undefined) return undefined;
-  const known = usage.input + usage.cacheRead;
-  if (usage.cacheWrite !== undefined) return usage.cacheRead * 2 < known + usage.cacheWrite;
-  // An unreported cache write only adds to the prompt, so it settles only a short read.
-  return usage.cacheRead * 2 < known ? true : undefined;
+  if (usage.cacheRead === undefined) return undefined;
+  // Under half: the read is smaller than the rest of the prompt, whose known part is a floor.
+  if (usage.cacheRead < (usage.input ?? 0) + (usage.cacheWrite ?? 0)) return true;
+  return usage.input !== undefined && usage.cacheWrite !== undefined ? false : undefined;
+}
+
+/** The usage with every prompt count the provider's raw stream did not name left out. */
+function reportedOnly(usage: FmUsage, present: ReadonlySet<UsageCount> | undefined): FmUsage {
+  if (!present) return usage;
+  const kept = { ...usage };
+  for (const key of ["input", "cacheRead", "cacheWrite"] as const)
+    if (!present.has(key)) delete kept[key];
+  return kept;
 }
 
 /**
@@ -364,16 +388,25 @@ function turnRequest(
   if (typeof start !== "number" || previousEnd === undefined || start < previousEnd)
     return { kind: "turn" };
   const pauseMs = start - previousEnd;
-  const underHalf = lifetimeMs === "off" ? undefined : readUnderHalf(usage);
-  if (underHalf === undefined || lifetimeMs === "off") return { kind: "turn", pauseMs };
-  if (lifetimeMs === undefined)
-    return {
-      kind: "turn",
-      pauseMs,
-      reread: pauseMs > UNLISTED_CACHE_LIFETIME_MS && underHalf,
-      assumedLifetime: true,
-    };
-  return { kind: "turn", pauseMs, reread: pauseMs > lifetimeMs && underHalf };
+  if (lifetimeMs === "off") return { kind: "turn", pauseMs };
+  const assumed = lifetimeMs === undefined ? { assumedLifetime: true as const } : {};
+  // A pause the cache outlives is no re-read, whatever the counts.
+  if (pauseMs <= (lifetimeMs ?? UNLISTED_CACHE_LIFETIME_MS))
+    return { kind: "turn", pauseMs, reread: false, ...assumed };
+  const underHalf = readUnderHalf(usage);
+  if (underHalf === undefined) return { kind: "turn", pauseMs };
+  return { kind: "turn", pauseMs, reread: underHalf, ...assumed };
+}
+
+/** Counts summed over requests: a count any request reported, and a price any request carried. */
+function summedUsage(each: readonly FmUsage[]): FmUsage {
+  const sum: FmUsage = {};
+  for (const usage of each)
+    for (const key of ["input", "output", "cacheRead", "cacheWrite", "reasoning", "cost"] as const)
+      if (usage[key] !== undefined) sum[key] = (sum[key] ?? 0) + usage[key];
+  const source = each.find((usage) => usage.costSource)?.costSource;
+  if (sum.cost !== undefined && source) sum.costSource = source;
+  return sum;
 }
 
 /**
@@ -390,11 +423,18 @@ export function piSessionEvents(
   // When the newest finished request ended, and that end as the current request began.
   let lastEnd: number | undefined;
   let endBeforeCurrent: number | undefined;
+  // The first request the running summary made, by its place among the session's requests.
+  let summaryFrom: number | undefined;
   const marked = (event: unknown, events: SessionEvent[]): SessionEvent[] => {
     if (!clock) return events;
     const type = (event as { type?: unknown } | null)?.type;
     const assistant = (event as { message?: TimedAssistant } | null)?.message;
-    if (assistant?.role === "assistant" && type === "message_start") endBeforeCurrent = lastEnd;
+    if (assistant?.role === "assistant" && type === "message_start") {
+      // Read before Pi saves this response, which would otherwise be its own predecessor.
+      const start = typeof assistant.timestamp === "number" ? assistant.timestamp : Infinity;
+      endBeforeCurrent = lastEnd ?? previousRequestEnd(clock.entries(), start);
+    }
+    if (type === "compaction_start") summaryFrom = (clock.requests?.().at(-1)?.seq ?? -1) + 1;
     if (assistant?.role === "assistant" && type === "message_end" && !failedRequest(assistant)) {
       lastEnd =
         typeof assistant.timestamp === "number" && typeof assistant.durationMs === "number"
@@ -417,17 +457,51 @@ export function piSessionEvents(
           return { ...seat, usage: { ...seat.usage, request: { kind: "turn", dropped: true } } };
         const message = (event as { message?: unknown }).message;
         const start = (message as { timestamp?: unknown } | null)?.timestamp;
-        const previousEnd =
-          endBeforeCurrent ??
-          (typeof start === "number" ? previousRequestEnd(clock.entries(), start) : undefined);
-        const request = turnRequest(message, seat.usage, previousEnd, clock.cacheLifetimeMs());
+        const sent = clock
+          .requests?.()
+          .findLast(
+            (request) =>
+              (request.message as { timestamp?: unknown } | undefined)?.timestamp === start,
+          );
+        const request = turnRequest(
+          message,
+          reportedOnly(seat.usage, sent?.present),
+          endBeforeCurrent,
+          sent ? sent.lifetimeMs : clock.cacheLifetimeMs(),
+        );
         return { ...seat, usage: { ...seat.usage, request } };
       }
-      if (type === "compaction_end" && seat.type === "tool_end" && seat.usage)
-        return { ...seat, usage: { ...seat.usage, request: { kind: "summary" } } };
+      if (type === "compaction_end" && seat.type === "tool_end") {
+        const usage = summaryUsage(seat.usage);
+        return usage ? { ...seat, usage: { ...usage, request: { kind: "summary" } } } : seat;
+      }
       return seat;
     });
   };
+  /**
+   * A summary's usage: each request it made, once, when Pi made several (a
+   * split summary, or a retried call); a call that went through before a
+   * later one failed still counts. Pi's combined result is their sum.
+   */
+  function summaryUsage(combined: FmUsage | undefined): FmUsage | undefined {
+    const from = summaryFrom;
+    summaryFrom = undefined;
+    const made = clock?.requests?.().filter((request) => from !== undefined && request.seq >= from);
+    if (!made?.length) return combined;
+    const each = made.flatMap((request) => {
+      const usage = request.message ? usageFromMessage(request.message) : undefined;
+      // A failed call that measured nothing sent nothing the provider counted.
+      const empty =
+        failedRequest(request.message as TimedAssistant) &&
+        !usage?.input &&
+        !usage?.output &&
+        !usage?.cacheRead &&
+        !usage?.cacheWrite;
+      return usage && !empty ? [usage] : [];
+    });
+    if (each.length <= 1) return each[0] ?? combined;
+    return { ...summedUsage(each), requests: each };
+  }
   return (event) => marked(event, translated(event));
   function translated(event: unknown): SessionEvent[] {
     const type = (event as { type?: unknown } | null)?.type;

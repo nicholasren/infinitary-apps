@@ -223,12 +223,15 @@
       parts.push(`${value} ${label}${coverage}`);
     }
     const priced = usage.priced;
+    // A zero over priced records is a listed free price, not a missing one.
     const cost =
       typeof usage.cost === "number" && usage.cost > 0
         ? usage.cost < 0.0001
           ? "<$0.0001"
           : `$${usage.cost.toFixed(4)}`
-        : "Not available";
+        : usage.cost === 0 && (priced ?? 0) > 0
+          ? "$0.0000"
+          : "Not available";
     const coverage =
       priced === undefined || records === undefined
         ? "coverage unknown"
@@ -583,7 +586,7 @@
         [`${slice.wokenBy ?? "wake not recorded"} · ${usageLine(slice)}`],
       );
     return el("div", { class: "header-usage", "data-observe-requests": "" }, [
-      "Requests by kind (unmarked: Claude's, or recorded before kinds):",
+      "Requests by kind (unmarked: request kind not recorded):",
       ...requests.kinds.map((slice) =>
         el("div", { "data-observe-request-kind": slice.kind }, [
           `${slice.kind} · ${usageLine(slice)}`,

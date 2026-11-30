@@ -902,11 +902,14 @@ describe("wakeKindOf", () => {
     ).toBe("idle-nudge");
   });
 
-  it("names prose by the origin its sender stamped, else guidance", () => {
+  it("names prose by the origin its sender stamped, else the steer's sender, else guidance", () => {
     expect(wakeKindOf({ origin: "captain" })).toBe("captain");
     expect(wakeKindOf({ ...withAttachmentsDropped("Look at the meter"), origin: "captain" })).toBe(
       "captain",
     );
+    expect(
+      wakeKindOf({ ...withAttachmentsDropped("Look at the meter"), origin: null }, "firstmate"),
+    ).toBe("firstmate");
     expect(wakeKindOf({ origin: null })).toBe("guidance");
   });
 });

@@ -1175,8 +1175,6 @@ it.each(["openai-completions", "openai-responses"] as const)(
   },
 );
 
-// INF-6581's plan, piece 1: a stated name and price win over the catalog, a
-// free model is priced at nothing, and editing them never checks again.
 // The captain's ask: long crewmate sessions pay again to re-read their conversation. A
 // custom connection's requests ask for its own cache retention, which a pause is measured against.
 it("keeps the cache retention each saved model's requests send until the connection is removed", async () => {
@@ -1195,6 +1193,8 @@ it("keeps the cache retention each saved model's requests send until the connect
   expect(customCacheRetention(account.providerId, "operator-model")).toBeUndefined();
 });
 
+// INF-6581's plan, piece 1: a stated name and price win over the catalog, a
+// free model is priced at nothing, and editing them never checks again.
 it("uses a model's stated name and prices, and keeps its saved check when only those change", async () => {
   const api = await fixture();
   const world = vault();

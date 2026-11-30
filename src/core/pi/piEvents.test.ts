@@ -562,6 +562,57 @@ describe("what each Pi request was", () => {
     });
   });
 
+  it("decides a re-read from partial counts when the missing ones cannot change it", () => {
+    const { request } = conversation();
+    request(START, warm);
+    // 20 tokens read from the cache against 60 written: under half, whatever the input was.
+    const partial = { output: 600, cacheRead: 20, cacheWrite: 60, cost: { total: Number.NaN } };
+    expect(request(START + 2_000 + 12 * MINUTE, partial)).toEqual({
+      kind: "turn",
+      pauseMs: 12 * MINUTE,
+      reread: true,
+    });
+    // Inside the lifetime no count matters.
+    const unreported = { input: 150_000, output: 610, cost: { total: Number.NaN } };
+    expect(request(START + 4_000 + 15 * MINUTE, unreported)).toEqual({
+      kind: "turn",
+      pauseMs: 3 * MINUTE,
+      reread: false,
+    });
+  });
+
+  it("does not measure a reopened conversation's turn from its own response, saved before its end", () => {
+    const saved: unknown[] = [
+      entry(START - 20 * MINUTE + 4_000, {
+        type: "message",
+        message: {
+          role: "assistant",
+          timestamp: START - 20 * MINUTE,
+          durationMs: 4_000,
+          stopReason: "stop",
+        },
+      }),
+    ];
+    const { translate } = conversation({ saved });
+    const message = {
+      role: "assistant",
+      timestamp: START,
+      durationMs: 0,
+      stopReason: "stop",
+      usage: cold,
+    };
+    translate({ type: "message_start", message: { role: "assistant", timestamp: START } });
+    // Pi saves the response as it ends; a zero-length response ends where it began.
+    saved.push(entry(START, { type: "message", message }));
+    translate({ type: "message_end", message });
+    const ended = translate({ type: "turn_end", message, toolResults: [] });
+    expect(ended.find((event) => event.type === "turn_end")?.usage?.request).toEqual({
+      kind: "turn",
+      pauseMs: 20 * MINUTE - 4_000,
+      reread: true,
+    });
+  });
+
   it("measures a reopened conversation's first turn from its newest saved request", () => {
     const saved = [
       entry(START - 30 * MINUTE, {

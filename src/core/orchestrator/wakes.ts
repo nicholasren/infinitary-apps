@@ -468,16 +468,19 @@ export function rowAttachments(rows: readonly InboxRow[]): AttachmentRef[] {
  * (docs/usage.md, "What a request was"), from the oldest row of its batch,
  * the one whose arrival made the lane due: the typed kind under any carrier
  * that only brings pictures, a kept merge or a response request along, else
- * the origin its sender stamped, else `guidance`, prose an agent wrote.
+ * the origin its sender stamped, else the actor of the steer that rode it
+ * (`sender`, a crewmate lane's prose), else `guidance`, prose an agent wrote.
+ * The kind only labels the ledger row; nothing routes by it.
  */
 export function wakeKindOf(
   row: Pick<WakeEnvelope, "facts" | "origin"> | undefined,
+  sender?: string,
 ): string | undefined {
   if (!row) return undefined;
   let facts: WakeFacts | string | undefined = row.facts;
   while (typeof facts === "object" && CARRIER_KINDS.has(facts.kind))
     facts = (facts as { guidance: string | WakeFacts }).guidance;
-  return typeof facts === "object" ? facts.kind : (row.origin ?? "guidance");
+  return typeof facts === "object" ? facts.kind : (row.origin ?? sender ?? "guidance");
 }
 
 const CARRIER_KINDS: ReadonlySet<string> = new Set([
