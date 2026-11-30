@@ -16,3 +16,8 @@ What the first mate is now told:
 
 Homes: the crewmate rule is the `check_back` parameter's description and the report's reply; the first mate's fact is the new wake. Neither is said twice.
 The `check_back` description is the same length as the one it replaces, so the fixed context does not grow.
+
+The marked list from `node scripts/served-sentences.ts`:
+
+1. Crewmate, tool report · `check_back`: "Your job still runs as your turn ends: minutes until you look again, and what it does." Kept: "Minutes until you look again, and what you wait for: a job of yours still running, or time alone."
+2. Crewmate, tool report · `check_back`: "The app wakes you then; to wait for time alone, start a background sleep." Dropped on purpose by the approved plan: "to wait for time alone, start a background sleep", now "never start a background sleep to wait".
