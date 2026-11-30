@@ -1,4 +1,5 @@
 import { type SentFile, sentFileSchema, wordsWithFiles } from "@shared/attachments";
+import { steerPictures } from "./sentPictureRead";
 
 /**
  * Files you sent (docs/composer.md, "Files you sent"): the text files a
@@ -89,5 +90,7 @@ export function steerTyped(steer: SteerShape): string | undefined {
  */
 export function steerReceipt(steer: SteerShape): string {
   const typed = steerTyped(steer);
-  return typed === undefined ? steer.text : wordsWithFiles(typed, steerFiles(steer));
+  return typed === undefined
+    ? steer.text
+    : wordsWithFiles(typed, steerFiles(steer), steerPictures(steer));
 }

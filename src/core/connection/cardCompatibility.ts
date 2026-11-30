@@ -1,4 +1,4 @@
-import { type SentFile, shownLineText } from "@shared/attachments";
+import { type SentFile, type SentPictures, shownLineText } from "@shared/attachments";
 import { withoutSkipped } from "@shared/cardAnswerLines";
 import { CARD_DRAFTS } from "@shared/cardDrafts";
 import { type CardNote, markNumbers, noteText, noteTexts } from "@shared/cardNotes";
@@ -179,7 +179,12 @@ export function threadLinesFor(
         typeof words === "string" &&
         typeof line.text === "string"
       )
-        line.text = shownLineText({ text: line.text, words, files: files as SentFile[] });
+        line.text = shownLineText({
+          text: line.text,
+          words,
+          files: files as SentFile[],
+          sent: sent as SentPictures | undefined,
+        });
       return {
         ...line,
         ...("answers" in line ? { answers: answers(line.answers) } : {}),

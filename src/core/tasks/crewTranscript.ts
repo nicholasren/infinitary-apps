@@ -406,7 +406,7 @@ function steerLine(
     text: bounded(
       redactObserveText(
         typed !== undefined && files
-          ? wordsWithFiles(typed, files)
+          ? wordsWithFiles(typed, files, sent?.pictures)
           : (captainWords(steer) ?? steer.text),
       ),
     ),

@@ -289,28 +289,37 @@ export const sentLineFields = {
 };
 
 /**
- * A line's words with the names of the text files it sent, for a reader that
- * draws no file row, such as an older view or a one-line title: never a
- * file's preview, and never blank for a line that sent only files.
+ * A line's words with the names of the text files and pictures it sent, for
+ * a reader that draws no row, such as an older view or a one-line title:
+ * never a file's preview, and never blank for a line that sent only files.
+ * The picture line reads as the one `CardActions.reply` writes.
  */
-export function wordsWithFiles(words: string, files: readonly { name: string }[]): string {
+export function wordsWithFiles(
+  words: string,
+  files: readonly { name: string }[],
+  pictures: readonly { name: string }[] = [],
+): string {
   if (!files.length) return words;
-  const names = `[attached ${files.map((file) => file.name).join(", ")}]`;
+  const names = [
+    `[attached ${files.map((file) => file.name).join(", ")}]`,
+    ...(pictures.length ? [`[attached ${attachmentWords(pictures)}]`] : []),
+  ].join("\n");
   return words ? `${words}\n${names}` : names;
 }
 
 /**
  * A thread line's text as the captain is shown it: a line that sent text
  * files keeps its reader's preview in `text`, so a reader that draws no file
- * row shows their words and the files' names instead.
+ * row shows their words and the names of the files and pictures instead.
  */
 export function shownLineText(line: {
   text: string;
   words?: string | undefined;
   files?: readonly { name: string }[] | undefined;
+  sent?: { pictures: readonly { name: string }[] } | undefined;
 }): string {
   return line.files?.length && line.words !== undefined
-    ? wordsWithFiles(line.words, line.files)
+    ? wordsWithFiles(line.words, line.files, line.sent?.pictures)
     : line.text;
 }
 

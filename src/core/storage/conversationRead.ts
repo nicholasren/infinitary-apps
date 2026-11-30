@@ -1,4 +1,4 @@
-import { type SentFile, sentFilesOf, sentPicturesOf } from "@shared/attachments";
+import { type SentFile, sentFilesOf, sentPicturesOf, shownLineText } from "@shared/attachments";
 import { cardActionSchema, cardAuthorSchema, cardPresentation } from "@shared/cards";
 import {
   CONVERSATION_PAGE_DEFAULT,
@@ -252,7 +252,8 @@ function roundOf(
       at,
       kind: "reply",
       card,
-      you: row.text,
+      // A view without the file rows reads this; it never holds the preview.
+      you: shownLineText({ text: row.text, ...files, sent }),
       answer: answerOf(db, row.card_id, row.line),
       ...(sent ? { sent } : {}),
       // A line that sent pictures shows their words without the app's picture line.
