@@ -148,10 +148,12 @@ async function until(what: string, done: () => boolean, withinMs: number): Promi
 describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () => {
   it("waits by check_back with no sleep, its client lets go, and the sweep's steer carries it on from the cache", async () => {
     const configDir = defaultClaudeConfigDir();
-    const factory = createClaudeSessionFactory({
-      configDir,
-      clock: { now: () => Date.now(), register: () => () => {} },
-    });
+    // The factory's own clock, running on real time from the open through
+    // cleanup: its pass stops a client that has not answered the probe's
+    // interrupt within a minute, and closes one that has not exited.
+    const clientClock = new Ticker();
+    clientClock.start();
+    const factory = createClaudeSessionFactory({ configDir, clock: clientClock });
     const events: SessionEvent[] = [];
     const turns: {
       text: string;
@@ -348,7 +350,11 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
     } finally {
       supervisor.watch.stopWatchdog();
       session?.dispose();
-      await session?.closed();
+      try {
+        await session?.closed();
+      } finally {
+        clientClock.stop();
+      }
       if (cwd) {
         const folders = new Set([cwd]);
         try {
