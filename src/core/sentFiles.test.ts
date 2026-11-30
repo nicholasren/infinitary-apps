@@ -27,6 +27,7 @@ import type { CrewmateSpec } from "./orchestrator/crewSession";
 import { CUT_FILE_FIRSTMATE_HINT, initOverflowDir } from "./overflow";
 import { EMIT_CARD_TOOL } from "./pi/cardTool";
 import { bindTool } from "./session/tools";
+import { transcriptLines } from "./tasks/crewTranscript";
 
 fakeCrewTimersEachTest();
 
@@ -101,6 +102,30 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     const span = steer?.data?.words as { from: number; to: number };
     expect(steer?.text.slice(span.from, span.to)).toBe("Here is the log");
     expect(steer?.data?.files).toEqual([PASTED]);
+  });
+
+  it("keeps a reply's words and row in the Crewmate tab when the timeline redacts a secret in the pasted log", async () => {
+    const h = await crewmateCard();
+    const log = `Authorization: Bearer abcdefghijklmnop1234567890\n${LOG}`;
+    h.supervisor.cardActions.replyToCard(
+      h.card.id,
+      "Here is the log",
+      undefined,
+      undefined,
+      undefined,
+      [{ text: log }],
+    );
+    await tick();
+    const steer = h.tasks.timeline(h.taskId).findLast((event) => event.kind === "steered");
+    if (!steer) throw new Error("the reply was not steered");
+    expect(steer.text).not.toContain("abcdefghijklmnop");
+    const [line] = transcriptLines([], "", [steer], [], false);
+    expect(line).toMatchObject({
+      kind: "sent",
+      text: "Here is the log",
+      files: [{ name: "pasted-text.txt", bytes: Buffer.byteLength(log), pasted: true }],
+    });
+    expectNoPreview(line);
   });
 
   it("shows a reply under the first mate's card in the conversation and the strip as their words and a row", async () => {

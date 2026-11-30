@@ -657,8 +657,7 @@ export class TaskTurns {
         cardId: input.cardId,
         inboxId: input.inboxId,
         ...(input.panel ? { panel: input.panel } : {}),
-        // The span stands only on the text it was measured on.
-        ...(input.words && text === input.text ? { words: input.words } : {}),
+        ...(input.words ? spanIn(text, input.text, input.words) : {}),
         ...(input.actor === "captain" && input.pictures?.length
           ? { pictures: input.pictures }
           : {}),
@@ -853,4 +852,25 @@ function holdRefusal(
             : !hold.reason.trim()
               ? "Give the hold's reason: what the task waits for."
               : undefined;
+}
+
+/**
+ * The captain's words' span in the text the timeline keeps. It stands on
+ * the text it was measured on; when redaction changed that text, such as a
+ * secret in a pasted log, it is measured again on the redacted words, so
+ * their line still shows their words and the file's row, never the
+ * preview. Without a place that fits, the steer keeps no span.
+ */
+function spanIn(
+  kept: string,
+  original: string,
+  span: { from: number; to: number },
+): { words?: { from: number; to: number } } {
+  if (kept === original) return { words: span };
+  const before = redactObserveText(original.slice(0, span.from));
+  const words = redactObserveText(original.slice(span.from, span.to));
+  const to = before.length + words.length;
+  return kept.startsWith(before) && kept.slice(before.length, to) === words
+    ? { words: { from: before.length, to } }
+    : {};
 }
