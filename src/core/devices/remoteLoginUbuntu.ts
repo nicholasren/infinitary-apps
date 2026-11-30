@@ -95,6 +95,9 @@ type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string };
  */
 type UbuntuReady = "ready" | "linger-off";
 
+/** Where `RECEIVE_DEB` kept a deb there, and its folder's inode number, which `DISCARD_DEB` checks. */
+type SentDeb = { path: string; folder: string };
+
 const SEND_TIMEOUT_MS = REMOTE_LOGIN_TIME_LIMIT_MS;
 /** How long deleting a deb whose install did not go ahead may take there. */
 const DISCARD_TIMEOUT_MS = 60_000;
@@ -175,7 +178,7 @@ export class RemoteLoginUbuntu {
     );
     const outcome = await this.runInstall(
       at.address,
-      sent,
+      sent.path,
       build.sha256,
       need === "ask" ? at.secret : null,
     );
@@ -205,17 +208,17 @@ export class RemoteLoginUbuntu {
   }
 
   /** Deletes a deb `sendDeb` kept there whose install did not go ahead; one it could not delete is logged. */
-  private async discardDeb(address: string, path: string, name: string): Promise<void> {
+  private async discardDeb(address: string, sent: SentDeb, name: string): Promise<void> {
     const ran = await runSsh({
       ...this.host.sshFor(address),
-      command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", path],
+      command: ["/bin/sh", "-c", DISCARD_DEB, "firstmate", sent.path, sent.folder],
       timeoutMs: DISCARD_TIMEOUT_MS,
     });
     if (ran.stopped || ran.code !== 0)
       console.warn(`[devices] could not delete the package sent to ${name}.`);
   }
 
-  /** Sends the checked deb and answers the path it was kept at, `stopped` by the time limit, or `failed`. */
+  /** Sends the checked deb and answers where it was kept, `stopped` by the time limit, or `failed`. */
   private async sendDeb(
     address: string,
     build: Exclude<FarBuild, { form: "bundle" }>,
@@ -225,7 +228,7 @@ export class RemoteLoginUbuntu {
       stage: RemoteLoginStage;
       deviceId?: string;
     },
-  ): Promise<string | "stopped" | "failed"> {
+  ): Promise<SentDeb | "stopped" | "failed"> {
     const run = { id: `copy-${randomUUID()}` };
     const copy = copyCount(
       (bytes) =>
@@ -250,8 +253,9 @@ export class RemoteLoginUbuntu {
     copy.end();
     if (ran.stopped) return "stopped";
     const path = /^infinitary:deb=(\/\S+)$/m.exec(ran.stdout)?.[1] ?? "";
-    if (ran.code !== 0 || !REMOTE_PATH.test(path)) return "failed";
-    return path;
+    const folder = /^infinitary:folder=(\d+)$/m.exec(ran.stdout)?.[1];
+    if (ran.code !== 0 || !REMOTE_PATH.test(path) || !folder) return "failed";
+    return { path, folder };
   }
 
   /**

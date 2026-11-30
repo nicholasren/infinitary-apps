@@ -77,6 +77,7 @@ import {
   appVersions,
   otherVersion as compareOtherVersion,
   downloadsThere,
+  onHomeRelease,
 } from "./computerVersions";
 import type { DevicePairing } from "./pairing";
 import { RemoteLoginRefusedError, type SaveBeforeUpdate } from "./remoteLogin";
@@ -520,11 +521,11 @@ export class Computers {
       const update = this.options.updateOverRemoteLogin;
       if (!update) throw new Error(`${deviceLabel(device)} cannot be reached over Remote Login.`);
       // Its crew pauses once the update goes ahead, past every refusal and the password
-      // question. A joined computer whose hello names this Mac's app version, as its return
-      // is read, is left alone: its save ends, nothing is installed there.
+      // question. A joined computer on this Mac's release, as its return is read, is left
+      // alone: its save ends, nothing is installed there.
       const oneTime = !device.remoteLogin && options?.address !== undefined;
-      const app = this.options.home?.app;
-      const caughtUp = () => oneTime && !!app && this.options.work.version(deviceId)?.app === app;
+      const caughtUp = () =>
+        oneTime && onHomeRelease(device, this.options.work.version(deviceId), this.options);
       if (caughtUp()) return this.ranThisVersion(device);
       const stillNeeded = () => {
         if (caughtUp()) throw new UpdateLetGo(true);
@@ -1457,13 +1458,12 @@ export class Computers {
   }
 
   /**
-   * Resolves true once the computer is connected on this Mac's version,
-   * false after the wait, which starts once its answer is in: a download
-   * may take longer than the wait.
+   * True once it is back on this Mac's version (with `release`, on its release: `onHomeRelease`),
+   * false after the wait, which starts once its answer is in: a download may take longer.
    */
   private backOnThisVersion(
     device: DeviceView,
-    requireApp = false,
+    release = false,
     unchangedAfterDisconnect?: (version: WorkDeviceVersion) => boolean,
   ): {
     came: () => Promise<boolean>;
@@ -1484,8 +1484,8 @@ export class Computers {
         disconnected ||= armed;
         return;
       }
-      if (requireApp) {
-        if (version.app && version.app === this.options.home?.app) done(true);
+      if (release) {
+        if (onHomeRelease(device, version, this.options)) done(true);
       } else if (!compareOtherVersion(device, version, this.options)) done(true);
       else if (disconnected && unchangedAfterDisconnect?.(version)) done(false);
     });

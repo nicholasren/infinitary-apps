@@ -118,7 +118,8 @@ export const UBUNTU_KEPT_LINES: readonly string[] = [
 
 /**
  * Receives the deb on its input into this user's cache, checks `$1` (its
- * SHA-256) and says where it is. Exit 4: it did not arrive whole.
+ * SHA-256) and says where it is and its folder's inode number, which
+ * `DISCARD_DEB` takes to know that folder again. Exit 4: it did not arrive whole.
  */
 export const RECEIVE_DEB = [
   "umask 077",
@@ -130,15 +131,17 @@ export const RECEIVE_DEB = [
   'if command -v sha256sum >/dev/null 2>&1; then H="$(sha256sum "$F")"; else H="$(shasum -a 256 "$F")"; fi',
   '[ "${H%% *}" = "$1" ] || { rm -rf "$T"; exit 4; }',
   "printf 'infinitary:deb=%s\\n' \"$F\"",
+  'set -- $(ls -di "$T") && printf \'infinitary:folder=%s\\n\' "$1"',
 ].join("\n");
 
 /**
- * Deletes a deb `RECEIVE_DEB` kept, with `$1` its path, when its install
- * does not go ahead: only `infinitary.deb` in a folder `RECEIVE_DEB` names
- * directly in the account's cache, then that folder once it is empty. It
- * deletes from inside the folder it checked, so a link put in that folder's
- * place, before or during the cleanup, is never followed. Exit
- * 2: the path is not such a deb; anything else not 0: it could not be deleted.
+ * Deletes a deb `RECEIVE_DEB` kept, with `$1` its path and `$2` its folder's
+ * inode number, when its install does not go ahead: only `infinitary.deb` in
+ * the folder `RECEIVE_DEB` made directly in the account's cache, then that
+ * folder once it is empty. A folder by that name with another inode number,
+ * or a link in its place, is left alone; the deb is deleted from inside the
+ * folder it checked, so a swap during the cleanup is never followed either.
+ * Exit 2: the path is not such a deb; anything else not 0: it could not be deleted.
  */
 // i18n-exempt: a shell script run on that computer, never shown to a person.
 export const DISCARD_DEB = [
@@ -147,9 +150,13 @@ export const DISCARD_DEB = [
   'N="${T#"$C"/firstmate-}"',
   'case "$1" in "$C"/firstmate-*/infinitary.deb) ;; *) exit 2 ;; esac',
   'case "$N" in "" | */*) exit 2 ;; esac',
+  'I="$2"',
+  'case "$I" in "" | *[!0-9]*) exit 2 ;; esac',
   'P="$(cd -P -- "$C" && pwd -P)" || exit 2',
   'cd -P -- "$T" && [ "$(pwd -P)" = "$P/firstmate-$N" ] || exit 2',
-  'rm -f -- infinitary.deb && cd .. && rmdir -- "firstmate-$N"',
+  'set -- $(ls -di .) && [ "$1" = "$I" ] || exit 2',
+  'rm -f -- infinitary.deb && cd .. || exit 1',
+  'set -- $(ls -di "firstmate-$N") && [ "$1" = "$I" ] && rmdir -- "firstmate-$N"',
 ].join("\n");
 
 /** What the install says when it could not turn on linger, on a line of its own. */

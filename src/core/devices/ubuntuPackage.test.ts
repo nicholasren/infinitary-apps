@@ -5,16 +5,17 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { shellWord } from "./shellWord";
-import { DISCARD_DEB, INSTALL_AS_ROOT, LINGER_OFF_LINE } from "./ubuntuPackage";
+import { DISCARD_DEB, INSTALL_AS_ROOT, LINGER_OFF_LINE, RECEIVE_DEB } from "./ubuntuPackage";
 
 /** A real deb archive, with harmless data, for the installer boundary (INF-1571). */
 function packageFile(at: string): string {
@@ -167,57 +168,95 @@ describe("the Ubuntu address install's private copy", () => {
   });
 });
 
+/** `RECEIVE_DEB` run as the account would run it, keeping `deb`: where it kept it and the folder it named. */
+function receive(cache: string, deb: string) {
+  const sha256 = createHash("sha256").update(deb).digest("hex");
+  const ran = spawnSync("/bin/sh", ["-c", RECEIVE_DEB, "firstmate", sha256], {
+    env: { ...hostEnv(), XDG_CACHE_HOME: cache },
+    input: deb,
+    encoding: "utf8",
+  });
+  const path = /^infinitary:deb=(\S+)$/m.exec(ran.stdout)?.[1];
+  const folder = /^infinitary:folder=(\d+)$/m.exec(ran.stdout)?.[1];
+  if (ran.status !== 0 || !path || !folder) throw new Error("The package was not received.");
+  return { path, folder, dir: dirname(path) };
+}
+
 /** `DISCARD_DEB` run as the account would run it, against a cache folder of the test's own. */
-function discard(cache: string, path: string, bin?: string) {
+function discard(cache: string, sent: { path: string; folder: string }, bin?: string) {
   const env = hostEnv();
-  return spawnSync("/bin/sh", ["-c", DISCARD_DEB, "firstmate", path], {
+  return spawnSync("/bin/sh", ["-c", DISCARD_DEB, "firstmate", sent.path, sent.folder], {
     env: { ...env, XDG_CACHE_HOME: cache, ...(bin ? { PATH: `${bin}:${env.PATH}` } : {}) },
     encoding: "utf8",
   });
 }
 
+/** Where a stand-in `rm`, run once the cleanup checked `dir`, puts `swap` in its place. */
+function swappingRm(dir: string, swap: string): string {
+  const bin = scratchDir("infinitary-discard-bin-");
+  writeFileSync(
+    join(bin, "rm"),
+    `#!/bin/sh\nmv ${shellWord(dir)} ${shellWord(`${dir}.moved`)}\n${swap}\nexec /bin/rm "$@"\n`,
+    { mode: 0o755 },
+  );
+  return bin;
+}
+
 describe("deleting a package whose install did not go ahead", () => {
   it("deletes only the received package and its own folder directly in the cache", () => {
     const cache = scratchDir("infinitary-discard-cache-");
-    const staged = join(cache, "firstmate-AbC123");
-    mkdirSync(staged);
-    writeFileSync(join(staged, "infinitary.deb"), "deb");
-    expect(discard(cache, join(staged, "infinitary.deb")).status).toBe(0);
-    expect(existsSync(staged)).toBe(false);
+    const sent = receive(cache, "deb");
+    expect(discard(cache, sent).status).toBe(0);
+    expect(existsSync(sent.dir)).toBe(false);
 
     // A path deeper than one folder in the cache is not one the receive made.
-    const deeper = join(cache, "firstmate-AbC123", "kept");
-    mkdirSync(deeper, { recursive: true });
+    const kept = receive(cache, "deb");
+    const deeper = join(kept.dir, "kept");
+    mkdirSync(deeper);
     writeFileSync(join(deeper, "infinitary.deb"), "someone else's");
-    writeFileSync(join(cache, "firstmate-AbC123", "notes"), "kept");
-    expect(discard(cache, join(deeper, "infinitary.deb")).status).toBe(2);
+    expect(discard(cache, { ...kept, path: join(deeper, "infinitary.deb") }).status).toBe(2);
     expect(readFileSync(join(deeper, "infinitary.deb"), "utf8")).toBe("someone else's");
 
     // Anything else in its folder stays, with the folder.
-    writeFileSync(join(cache, "firstmate-AbC123", "infinitary.deb"), "deb");
-    expect(discard(cache, join(cache, "firstmate-AbC123", "infinitary.deb")).status).not.toBe(0);
-    expect(existsSync(join(cache, "firstmate-AbC123", "infinitary.deb"))).toBe(false);
-    expect(readFileSync(join(cache, "firstmate-AbC123", "notes"), "utf8")).toBe("kept");
+    writeFileSync(join(kept.dir, "notes"), "kept");
+    expect(discard(cache, kept).status).not.toBe(0);
+    expect(existsSync(kept.path)).toBe(false);
+    expect(readFileSync(join(kept.dir, "notes"), "utf8")).toBe("kept");
+  });
 
-    // A link put in a staging folder's place is not followed.
+  it("leaves alone a folder put in the received one's place, before or during the cleanup", () => {
+    const cache = scratchDir("infinitary-discard-cache-");
     const elsewhere = scratchDir("infinitary-discard-elsewhere-");
     writeFileSync(join(elsewhere, "infinitary.deb"), "another installer");
-    symlinkSync(elsewhere, join(cache, "firstmate-Link99"));
-    expect(discard(cache, join(cache, "firstmate-Link99", "infinitary.deb")).status).toBe(2);
-    expect(readFileSync(join(elsewhere, "infinitary.deb"), "utf8")).toBe("another installer");
+    const another = () => readFileSync(join(elsewhere, "infinitary.deb"), "utf8");
 
-    // Nor is one put in its place once it was checked, just before the delete.
-    const swapped = join(cache, "firstmate-Swap77");
-    mkdirSync(swapped);
-    writeFileSync(join(swapped, "infinitary.deb"), "deb");
-    const bin = scratchDir("infinitary-discard-bin-");
-    writeFileSync(
-      join(bin, "rm"),
-      `#!/bin/sh\nmv ${shellWord(swapped)} ${shellWord(`${swapped}.moved`)}\nln -s ${shellWord(elsewhere)} ${shellWord(swapped)}\nexec /bin/rm "$@"\n`,
-      { mode: 0o755 },
-    );
-    expect(discard(cache, join(swapped, "infinitary.deb"), bin).status).not.toBe(0);
-    expect(readFileSync(join(elsewhere, "infinitary.deb"), "utf8")).toBe("another installer");
-    expect(existsSync(join(`${swapped}.moved`, "infinitary.deb"))).toBe(false);
+    // A link in its place.
+    const linked = receive(cache, "deb");
+    renameSync(linked.dir, `${linked.dir}.moved`);
+    symlinkSync(elsewhere, linked.dir);
+    expect(discard(cache, linked).status).toBe(2);
+    expect(another()).toBe("another installer");
+
+    // Another real folder by its name.
+    const replaced = receive(cache, "deb");
+    renameSync(replaced.dir, `${replaced.dir}.moved`);
+    mkdirSync(replaced.dir);
+    writeFileSync(join(replaced.dir, "infinitary.deb"), "another installer");
+    expect(discard(cache, replaced).status).toBe(2);
+    expect(readFileSync(replaced.path, "utf8")).toBe("another installer");
+
+    // A link, or another real folder, put in its place once it was checked:
+    // only the received package goes, and the folder in its place stays.
+    for (const swap of [
+      (dir: string) => `ln -s ${shellWord(elsewhere)} ${shellWord(dir)}`,
+      (dir: string) =>
+        `mkdir ${shellWord(dir)} && printf other > ${shellWord(join(dir, "infinitary.deb"))}`,
+    ]) {
+      const sent = receive(cache, "deb");
+      expect(discard(cache, sent, swappingRm(sent.dir, swap(sent.dir))).status).not.toBe(0);
+      expect(existsSync(join(`${sent.dir}.moved`, "infinitary.deb"))).toBe(false);
+      expect(existsSync(sent.dir)).toBe(true);
+    }
+    expect(another()).toBe("another installer");
   });
 });
