@@ -517,16 +517,48 @@ describe("an adapted question's requests in the usage ledger", () => {
   });
 
   it("keeps a replaced measured attempt as a request Observe counts, and Settings the last record", async () => {
-    const turn = { kind: "turn", measured: ["input", "output"] };
-    const { db, store } = await ask([
-      { usage: { input: 1_200, output: 3, cost: 0.0024, request: turn } },
-      { usage: { input: 0, output: 0, cost: 0 } },
-      { usage: { input: 1_300, output: 5, cost: 0.003, request: turn } },
+    const measured = ["input", "output"];
+    const { answers, db, store } = await ask([
+      {
+        usage: {
+          input: 1_200,
+          output: 3,
+          cost: 0.0024,
+          request: { kind: "turn", measured, dropped: true },
+        },
+      },
+      { usage: { input: 1_300, output: 5, cost: 0.003, request: { kind: "turn", measured } } },
     ]);
+    expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
     expect(accounted(db)).toEqual([{ input: 1_300, output: 5, cost: 0.003 }]);
     expect(store.requestsOf("task-9", 1)?.kinds).toMatchObject([
-      { kind: "turn", records: 2, input: 2_500, output: 8, cost: 0.0054 },
+      {
+        kind: "turn",
+        records: 2,
+        input: 2_500,
+        output: 8,
+        cost: 0.0054,
+        reported: { input: 2, output: 2 },
+      },
     ]);
+  });
+
+  it("keeps nothing for a replaced refusal its provider measured nothing for", async () => {
+    const { answers, db, store } = await ask([
+      { usage: { input: 0, output: 0, cost: 0, measured: [] } },
+      {
+        usage: {
+          input: 1_300,
+          output: 5,
+          cost: 0.003,
+          request: { kind: "turn", measured: ["input", "output"] },
+        },
+      },
+    ]);
+    expect(answers.q).toMatchObject({ value: "left", outcome: "answered" });
+    expect(accounted(db)).toEqual([{ input: 1_300, output: 5, cost: 0.003 }]);
+    expect(db.prepare("SELECT COUNT(*) AS rows FROM usage_requests").get()).toEqual({ rows: 0 });
+    expect(store.requestsOf("task-9", 1)?.kinds).toMatchObject([{ kind: "turn", records: 1 }]);
   });
 
   it("answers and keeps the accounting record when Observe's request cannot be saved", async () => {
