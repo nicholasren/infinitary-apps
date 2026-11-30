@@ -30,6 +30,7 @@ import { EMIT_CARD_TOOL } from "./pi/cardTool";
 import { bindTool } from "./session/tools";
 import { addCardMessageFiles } from "./storage/cardMigrations";
 import { transcriptLines } from "./tasks/crewTranscript";
+import { TaskTimeline } from "./tasks/taskTimeline";
 
 fakeCrewTimersEachTest();
 
@@ -116,6 +117,32 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
       files_json: string;
     };
     expect(JSON.parse(row.files_json)).toEqual([PASTED]);
+  });
+
+  it("shows a reply's words and file name in the task's record", async () => {
+    const h = await crewmateCard();
+    h.supervisor.cardActions.replyToCard(
+      h.card.id,
+      "Here is the log",
+      undefined,
+      undefined,
+      undefined,
+      [{ text: LOG }],
+    );
+    await tick();
+    const shown = "Here is the log\n[attached pasted-text.txt]";
+    const timeline = new TaskTimeline({ tasks: h.tasks, cards: h.cardStore });
+    const line = timeline
+      .history(h.taskId)
+      .find(
+        (reading) =>
+          reading.entry.content.kind === "card-message" && reading.entry.actor?.kind === "captain",
+      );
+    expect(line).toMatchObject({
+      text: shown,
+      entry: { summary: "Here is the log [attached pasted-text.txt]" },
+    });
+    expectNoPreview(line);
   });
 
   it("keeps a reply's words and row in the Crewmate tab when the timeline redacts a secret in the pasted log", async () => {

@@ -331,7 +331,7 @@ The first mate and the crewmate still read the preview, the pointer to the kept 
 The record that sent it keeps each file by name and size: a message's ask row beside its pictures (`captain_asks.images_json`), a card line's `card_messages.files_json` (name, size and `pasted` alone, never where the copy lives), a card choice's `carried.sentFiles` and a steer's `files`.
 A view reads them as `SentFile` (`src/shared/attachments.ts`: name, size and `pasted`) on `files`, with the captain's typed words apart on `words`: a card thread's captain line, a past card's carried choice and its conversation round, a message's round, its live `user_turn` and the strip's last turn, and a Crewmate tab line, whose steer's span ends where their words end, measured again when the timeline redacts a secret in the file.
 A view that draws no row reads the line's text (`you` on a round): their words, then the files by name on one line (`wordsWithFiles`, `[attached pasted-text.txt]`), never the preview and never blank.
-A home lists `sent-files` before a view gets `files` and `words` on a thread line or `files` on a past card; an older view gets the line as it was.
+A home lists `sent-files` before a view gets `files` and `words` on a thread line or `files` on a past card; an older view gets the line's words and the files' names as its text (`shownLineText`), as a task's record shows the line.
 
 ## Voice
 

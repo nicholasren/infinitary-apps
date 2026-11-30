@@ -1,3 +1,4 @@
+import { type SentFile, shownLineText } from "@shared/attachments";
 import { withoutSkipped } from "@shared/cardAnswerLines";
 import { CARD_DRAFTS } from "@shared/cardDrafts";
 import { type CardNote, markNumbers, noteText, noteTexts } from "@shared/cardNotes";
@@ -171,6 +172,14 @@ export function threadLinesFor(
         words,
         ...line
       } = message as Record<string, unknown>;
+      // A reader without the file rows reads the captain's words and the files' names, never the preview.
+      if (
+        !reads.sentFiles &&
+        Array.isArray(files) &&
+        typeof words === "string" &&
+        typeof line.text === "string"
+      )
+        line.text = shownLineText({ text: line.text, words, files: files as SentFile[] });
       return {
         ...line,
         ...("answers" in line ? { answers: answers(line.answers) } : {}),

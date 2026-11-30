@@ -1,3 +1,4 @@
+import { shownLineText } from "@shared/attachments";
 import { noteTexts } from "@shared/cardNotes";
 import type { CardMessage, CardObservation, CardObservationKind } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
@@ -213,7 +214,7 @@ export class TaskTimeline {
                 : { text: record.brief ?? this.options.tasks.capture.eventReceipt(record.event) }),
             };
           case "card-message":
-            return { entry, text: record.message.text };
+            return { entry, text: shownLineText(record.message) };
           case "session-action":
             return { entry, text: record.action.text };
           case "session-observation": {
@@ -745,7 +746,9 @@ function observationSummary(observation: CardObservation, title: string | undefi
 }
 
 function messageEntry(taskId: string, message: CardMessage): Placed {
-  const words = [message.text, ...noteTexts(message.notes ?? [])].filter(Boolean).join("\n");
+  const words = [shownLineText(message), ...noteTexts(message.notes ?? [])]
+    .filter(Boolean)
+    .join("\n");
   return {
     entry: entry({
       id: messageId(message.id),

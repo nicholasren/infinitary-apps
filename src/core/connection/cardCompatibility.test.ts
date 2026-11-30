@@ -465,10 +465,10 @@ describe("sent files compatibility", () => {
     sent: true,
   };
 
-  it("leaves a line's files and words out of a thread answer for a view without the change", () => {
+  it("gives a view without the change a line's words and file names, never the preview", () => {
     const older = threadLinesFor(withFile, { ...lineReads, sentFiles: false }) as typeof withFile;
     expect(strictLine.parse(older.messages[0])).toEqual(older.messages[0]);
-    expect(older.messages[0]?.text).toBe(withFile.messages[0]?.text);
+    expect(older.messages[0]?.text).toBe("Here is the log\n[attached pasted-text.txt]");
     expect(threadLinesFor(withFile, { ...lineReads, sentFiles: true })).toEqual(withFile);
   });
 

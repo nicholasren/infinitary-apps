@@ -299,6 +299,21 @@ export function wordsWithFiles(words: string, files: readonly { name: string }[]
   return words ? `${words}\n${names}` : names;
 }
 
+/**
+ * A thread line's text as the captain is shown it: a line that sent text
+ * files keeps its reader's preview in `text`, so a reader that draws no file
+ * row shows their words and the files' names instead.
+ */
+export function shownLineText(line: {
+  text: string;
+  words?: string | undefined;
+  files?: readonly { name: string }[] | undefined;
+}): string {
+  return line.files?.length && line.words !== undefined
+    ? wordsWithFiles(line.words, line.files)
+    : line.text;
+}
+
 /** The name a pasted text's kept copy takes when it came with none (`withPastedFiles`). */
 export const PASTED_TEXT_NAME = "pasted-text.txt";
 
