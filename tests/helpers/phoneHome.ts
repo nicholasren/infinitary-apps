@@ -155,7 +155,7 @@ export async function startPhoneHome(
     start(name?: string): Promise<void>;
     stop(): Promise<void>;
     damageRecord?(): Promise<void>;
-    cardFileCopies?(): Promise<{ copies: string[] }>;
+    cardFileCopies?(): Promise<{ copies: string[]; sha256: Record<string, string> }>;
     appearance?(theme: "dark" | "light"): Promise<PhoneDisplayReport>;
     display?(appearance: "light" | "dark", large: boolean): Promise<PhoneDisplayReport>;
     keyboardBeforeLaunch?(): Promise<{ generation: number }>;
@@ -1395,6 +1395,7 @@ export async function startPhoneHome(
             answerText,
             hideLabel: CARD_LEAVE.record.label,
             files: files.map(({ name, bytes }) => ({ name, size: fileSizeWords(bytes) })),
+            sha256: files.map((file) => file.sha256),
           };
           break;
         }

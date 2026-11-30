@@ -10,9 +10,9 @@ extension PhoneJourney {
     /// Completion, on the iPhone and the iPad: the rows fold and open; a held read shows progress and Cancel, and folding
     /// keeps that row and its Cancel; Cancel stops it; a refused read keeps the row's name and size and shows the
     /// computer's words; the PDF opens showing its page, Share brings up the system's share sheet, and Done closes it back
-    /// to its row; the two-piece tide table opens whole. Read from the simulator's own app folder: a copy is there while
-    /// its viewer shows and gone once the viewer closes, the card goes, or the app starts again; Cancel removes a partial
-    /// copy while the computer still holds the next piece.
+    /// to its row; the two-piece tide table opens whole, its copy matching the table's sha256. Read from the simulator's
+    /// own app folder: a copy is there while its viewer shows and gone once the viewer closes, the card goes, or the app
+    /// starts again; Cancel removes a partial copy while the computer still holds the next piece.
     func testCardFiles() async throws {
         try await launchJoined()
         let fixture = try await home("answer-note-fixture")
@@ -20,6 +20,7 @@ extension PhoneJourney {
         showCard(title)
         let files = try XCTUnwrap(fixture["files"] as? [[String: String]])
         XCTAssertEqual(files.count, 5)
+        let digests = try XCTUnwrap(fixture["sha256"] as? [String])
         let lines = files.map { "\($0["name"] ?? "") · \($0["size"] ?? "")" }
         let rows = app.otherElements.matching(identifier: "card-file-row")
         let rowLines = { rows.staticTexts.matching(identifier: "card-file-line").allElementsBoundByIndex.map(\.label) }
@@ -116,6 +117,9 @@ extension PhoneJourney {
         tapOnPhone(tides.buttons["card-file-open"])
         XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
         picture("card-file-tide-table")
+        // Done shows over an error page too: the copy the viewer holds must be the whole table, by its sha256.
+        let tideCopy = try await copyDigests().first { $0.key.hasSuffix("/tide-table.csv") }
+        XCTAssertEqual(tideCopy?.value, digests[1], "The viewer's tide table is not the whole file")
         tapOnPhone(viewerDone)
         XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertTrue(tides.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
@@ -148,6 +152,12 @@ extension PhoneJourney {
     private func copies() async throws -> [String] {
         let said = try await home("card-file-copies")
         return try XCTUnwrap(said["copies"] as? [String])
+    }
+
+    /// Each file's sha256 in that folder, by the same `<folder>/<name>` path.
+    private func copyDigests() async throws -> [String: String] {
+        let said = try await home("card-file-copies")
+        return try XCTUnwrap(said["sha256"] as? [String: String])
     }
 
     private func noCopies(_ why: String) async throws {

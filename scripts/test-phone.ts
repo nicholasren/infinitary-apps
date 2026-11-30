@@ -1,6 +1,7 @@
 /** INF-64 piece 2's native gate: disposable real home, simulators sized to the Mac, no signing. */
 import { type ChildProcess, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism, totalmem, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -375,14 +376,17 @@ const recording = {
     writeFileSync(saved, bytes.subarray(0, bytes.length - 8));
   },
   // INF-7850 part 2: what opened card files left in the app's temporary folder, each folder and `<folder>/<name>`
-  // (`PhoneCardFileStore`, docs/ios.md, "Files on a card"), read from this run's own simulator.
+  // (`PhoneCardFileStore`, docs/ios.md, "Files on a card"), read from this run's own simulator, with each file's sha256
+  // so a journey can tell the whole file from a partial or wrong one.
   cardFileCopies: async () => {
     if (!simulator) throw new Error("No owned simulator exists");
     const container = resolve((await run("xcrun", ["simctl", "get_app_container", simulator, phoneBundle, "data"])).trim());
     if (!container.split("/").includes(simulator)) throw new Error("The app container is not on this run's simulator");
     const store = join(container, "tmp", "card-files");
     const names = existsSync(store) ? readdirSync(store, { recursive: true, encoding: "utf8" }) : [];
-    return { copies: names.toSorted() };
+    const files = names.filter((name) => statSync(join(store, name)).isFile());
+    const sha256 = Object.fromEntries(files.map((name) => [name, createHash("sha256").update(readFileSync(join(store, name))).digest("hex")]));
+    return { copies: names.toSorted(), sha256 };
   },
   start: async (name = "reconnect") => {
     if (!demo.enabled || recorder || !simulator) return;
