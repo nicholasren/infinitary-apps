@@ -9,10 +9,10 @@ extension PhoneJourney {
     /// `inf:cards:file` read, with their names and sizes as the computer words them; the tide table takes two pieces.
     /// Completion, on the iPhone and the iPad: the rows fold and open; a held read shows progress and Cancel, and folding
     /// keeps that row and its Cancel; Cancel stops it; a refused read keeps the row's name and size and shows the
-    /// computer's words; the PDF opens showing its page, Share brings up the system's share sheet, and Done closes it back
-    /// to its row; the two-piece tide table opens whole, its copy matching the table's sha256. Read from the simulator's
-    /// own app folder: a copy is there while its viewer shows and gone once the viewer closes, the card goes, or the app
-    /// starts again; Cancel removes a partial copy while the computer still holds the next piece.
+    /// computer's words; the PDF opens showing its page, Share brings up the system's share sheet, and the viewer's close
+    /// takes it back to its row; the two-piece tide table opens whole, its copy matching the table's sha256. Read from the
+    /// simulator's own app folder: a copy is there while its viewer shows and gone once the viewer closes, the card goes,
+    /// or the app starts again; Cancel removes a partial copy while the computer still holds the next piece.
     func testCardFiles() async throws {
         try await launchJoined()
         let fixture = try await home("answer-note-fixture")
@@ -63,7 +63,8 @@ extension PhoneJourney {
         XCTAssertEqual(rows.count, 3)
         _ = try await home("release-card-action")
         try await noCopies("Cancel left the survey's part file")
-        let viewerDone = app.navigationBars.buttons["Done"]
+        // The iOS 27 simulator's Quick Look names its close button "close" and has no Done (a phone check run of this part).
+        let viewerClose = app.buttons.matching(NSPredicate(format: "label ==[c] 'close' OR label == 'Done'")).firstMatch
 
         // The computer holds the tide table's second piece: the first is written, and Cancel removes it while held.
         let tides = rows.element(boundBy: 1)
@@ -86,13 +87,13 @@ extension PhoneJourney {
         XCTAssertEqual(tides.staticTexts["card-file-line"].label, lines[1])
         XCTAssertTrue(tides.buttons["card-file-open"].exists, app.debugDescription)
         // The held read was answered before this refused one, and its file never opened.
-        XCTAssertFalse(viewerDone.exists, "A cancelled read opened its file")
+        XCTAssertFalse(viewerClose.exists, "A cancelled read opened its file")
         picture("card-file-refused")
 
         // The PDF arrives whole and opens in the system viewer showing its page; Share brings up the share sheet.
         let pdf = rows.element(boundBy: 0)
         tapOnPhone(pdf.buttons["card-file-open"])
-        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
         let page = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "3 to 5 December")).firstMatch
         XCTAssertTrue(page.waitForPresence(timeout: 20), "The viewer does not show the PDF's page\n\(app.debugDescription)")
         picture("card-file-viewer")
@@ -104,34 +105,39 @@ extension PhoneJourney {
         let sheet = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForPresence(timeout: 20), "Share brought up no share sheet\n\(app.debugDescription)")
         picture("card-file-share")
-        // The iPhone's sheet has Close; the iPad's popover goes at a tap outside it, which Done is.
-        let close = app.buttons["Close"].firstMatch
-        tapOnPhone(close.exists ? close : viewerDone)
+        // The iPhone's sheet has its own close at its top; the iPad's popover has none and goes at a tap outside it, on
+        // the left of the page where the popover under Share never reaches.
+        let sheetTop = sheet.frame.minY - 120
+        let sheetClose = app.buttons.matching(NSPredicate(format: "label ==[c] 'close'")).allElementsBoundByIndex
+            .first { $0.frame.minY >= sheetTop }
+        if let sheetClose { tapOnPhone(sheetClose) } else {
+            tapOnPhone(app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+        }
         XCTAssertTrue(sheet.waitForAbsence(timeout: 10), app.debugDescription)
-        tapOnPhone(viewerDone)
-        XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), app.debugDescription)
+        tapOnPhone(viewerClose)
+        XCTAssertTrue(viewerClose.waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertTrue(pdf.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
         try await noCopies("The viewer closed and left its copy")
 
-        // The tide table, two pieces, arrives whole and opens; Done closes it back to its row.
+        // The tide table, two pieces, arrives whole and opens; its close button takes it back to its row.
         tapOnPhone(tides.buttons["card-file-open"])
-        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
         picture("card-file-tide-table")
-        // Done shows over an error page too: the copy the viewer holds must be the whole table, by its sha256.
+        // The viewer opens over an error page too: the copy the viewer holds must be the whole table, by its sha256.
         let tideCopy = try await copyDigests().first { $0.key.hasSuffix("/tide-table.csv") }
         XCTAssertEqual(tideCopy?.value, digests[1], "The viewer's tide table is not the whole file")
-        tapOnPhone(viewerDone)
-        XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), app.debugDescription)
+        tapOnPhone(viewerClose)
+        XCTAssertTrue(viewerClose.waitForAbsence(timeout: 10), app.debugDescription)
         XCTAssertTrue(tides.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
         try await noCopies("The viewer closed and left its copy")
 
         // The card goes while its viewer shows: the viewer goes with it, and so does the copy.
         tapOnPhone(pdf.buttons["card-file-open"])
-        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
         let cardCopy = try await copies()
         XCTAssertFalse(cardCopy.isEmpty, "No copy while the viewer shows")
         _ = try await home("close-titled", body: title)
-        XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), "The viewer outlived its card\n\(app.debugDescription)")
+        XCTAssertTrue(viewerClose.waitForAbsence(timeout: 10), "The viewer outlived its card\n\(app.debugDescription)")
         try await noCopies("The card went and left its copy")
 
         // The app is quit while a viewer shows, so nothing closed it: the copy goes when the app starts again.
@@ -140,7 +146,7 @@ extension PhoneJourney {
         let first = app.otherElements.matching(identifier: "card-file-row").element(boundBy: 0)
         XCTAssertTrue(first.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(first.buttons["card-file-open"])
-        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(viewerClose.waitForPresence(timeout: 30), app.debugDescription)
         app.terminate()
         let quitCopy = try await copies()
         XCTAssertFalse(quitCopy.isEmpty, "The quit app's copy is the one a start must remove")
