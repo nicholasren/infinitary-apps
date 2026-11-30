@@ -9,6 +9,9 @@ struct CardMediaView: View {
     let session: ReadOnlySession
     /// The viewer's own title in place of the picture's kind, as for the pictures the captain sent.
     var title: String? = nil
+    /// The picture shown changed, by its place in the presentation's pictures; a caller that pages a growing list keeps
+    /// its place.
+    var onIndex: ((Int) -> Void)? = nil
     @State private var index = 0
     @State private var recording: MemoryCardRecording?
     @State private var gif: String?
@@ -69,6 +72,7 @@ struct CardMediaView: View {
                         ? PhoneMessages.phoneMediaTitleDiagram() : PhoneMessages.phoneMediaTitlePicture()))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(PhoneMessages.phoneCommonDone()) { dismiss() } } }
         }.onAppear { index = Int(presentation["index"].numeric ?? 0); playGif = presentation["play"].flag }
+        .onChange(of: index) { _, now in onIndex?(now) }
             .task { if presentation["type"].text == "demo" { await loadRecording() } }
     }
     private func loadRecording() async {

@@ -51,11 +51,13 @@ test("shows what the captain sent under their words, never a preview or the firs
   const lines = [...document.querySelectorAll<HTMLElement>("[data-thread-message]")].map(
     (line) => line.textContent ?? "",
   );
-  const pasteLine = lines.find((line) => line.includes(HOME.pasteWords)) ?? "";
+  const pasteLine = lines.find((line) => line.includes(HOME.pasteWords));
+  expect(pasteLine, "the line that sent the paste shows their words").toBeDefined();
   expect(pasteLine).not.toContain("nightly backup failed");
   expect(pasteLine).not.toContain("full text:");
   expect(pasteLine).not.toContain("crewmate");
-  const pictureLine = lines.find((line) => line.includes(HOME.pictureWords)) ?? "";
+  const pictureLine = lines.find((line) => line.includes(HOME.pictureWords));
+  expect(pictureLine, "the line that sent the pictures shows their words").toBeDefined();
   expect(pictureLine).not.toContain("[attached 2 pictures]");
 
   // A picture opens in the viewer from the keyboard, and Escape returns to it.

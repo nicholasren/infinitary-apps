@@ -23,7 +23,8 @@ struct PhoneSentPictureRow: View {
     @Environment(\.phoneSentSession) private var session
     @State private var shown: [Int: Data] = [:]
     @State private var gone: Set<Int> = []
-    @State private var open: PhoneJSON?
+    /// The picture open in the viewer, by its place in the order sent.
+    @State private var open: Int?
 
     private static let height: CGFloat = 60
 
@@ -39,7 +40,14 @@ struct PhoneSentPictureRow: View {
         // Read once the row is drawn, which a lazy list does only as it comes into view.
         .task(id: sent) { await read() }
         .sheet(isPresented: Binding(get: { open != nil }, set: { if !$0 { open = nil } })) {
-            if let open, let session { CardMediaView(presentation: open, session: session, title: PhoneMessages.sentPicturesViewerTitle()) }
+            if let open, let session {
+                let ready = readyIndices
+                // A picture that arrives while the viewer is open joins its pages in the order sent, the one shown kept.
+                CardMediaView(presentation: presentation(ready, showing: open), session: session,
+                              title: PhoneMessages.sentPicturesViewerTitle(),
+                              onIndex: { at in if ready.indices.contains(at) { self.open = ready[at] } })
+                    .id(ready)
+            }
         }
     }
 
@@ -57,7 +65,7 @@ struct PhoneSentPictureRow: View {
             .accessibilityLabel("\(name). \(PhoneMessages.sentPictureGone())")
             .accessibilityIdentifier("sent-picture-gone")
         } else {
-            Button { open = presentation(from: index) } label: {
+            Button { open = index } label: {
                 Group {
                     if let data = shown[index], let image = UIImage(data: data) {
                         Image(uiImage: image).resizable().scaledToFit()
@@ -80,14 +88,17 @@ struct PhoneSentPictureRow: View {
         for index in sent.pictures.indices where shown[index] == nil && !gone.contains(index) {
             let read = await session?.sentPicture(sent, number: index + 1)
             if Task.isCancelled { return }
-            // A refused read, or a copy gone or changed, draws as gone, never as an error.
-            if let data = read?.image, UIImage(data: data) != nil { shown[index] = data } else { gone.insert(index) }
+            // Only the computer's word that a copy is gone or changed draws it gone; a read that failed stays unread,
+            // read again the next time the row appears.
+            guard let read else { continue }
+            if let data = read.image, UIImage(data: data) != nil { shown[index] = data } else { gone.insert(index) }
         }
     }
 
-    /// The viewer pages the pictures whose copies are there, in the order sent, opened at the one pressed.
-    private func presentation(from pressed: Int) -> PhoneJSON {
-        let ready = sent.pictures.indices.filter { shown[$0] != nil }
+    private var readyIndices: [Int] { sent.pictures.indices.filter { shown[$0] != nil } }
+
+    /// The viewer pages the pictures whose copies are there, in the order sent, opened at the one shown.
+    private func presentation(_ ready: [Int], showing: Int) -> PhoneJSON {
         let pictures: [PhoneJSON] = ready.map { index in
             let picture = sent.pictures[index]
             return .object([
@@ -96,7 +107,7 @@ struct PhoneSentPictureRow: View {
             ])
         }
         return .object(["type": .string("pictures"), "pictures": .array(pictures),
-                        "index": .number(Double(ready.firstIndex(of: pressed) ?? 0))])
+                        "index": .number(Double(ready.firstIndex(of: showing) ?? 0))])
     }
 
     private static func name(_ name: String) -> String {

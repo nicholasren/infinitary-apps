@@ -135,6 +135,8 @@ export type PictureViewerProps = {
   pictures: readonly ViewerPicture[];
   /** Which picture opens first. */
   index: number;
+  /** The picture shown changed, by its place in `pictures`; a caller that pages a growing list keeps its place. */
+  onIndex?: ((index: number) => void) | undefined;
   /** A demo: the viewer plays its recording over its poster, `pictures[0]`. */
   demo?: ViewerDemo | undefined;
   /** A demo that keeps its sound started playing: one sound plays at a time. */
@@ -194,6 +196,7 @@ export function PictureViewer({
   title,
   pictures,
   index: first,
+  onIndex,
   demo,
   onSound,
   onSounding,
@@ -421,6 +424,8 @@ export function PictureViewer({
     saidTimer.current = window.setTimeout(() => setSaid(null), SAID_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(saidTimer.current), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told only when the picture shown changes
+  useEffect(() => onIndex?.(index), [index]);
   // What is shown changing takes the last words away with it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the picture shown is the index
   useEffect(() => {
