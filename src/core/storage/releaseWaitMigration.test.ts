@@ -2,10 +2,12 @@ import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it } from "vitest";
 import { tmpUserData } from "../../../tests/helpers/migrations";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { Scheduler } from "../orchestrator/scheduler";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { CardStore } from "./cardStore";
 import { openDatabase, RELEASE_WAITS_TO_TAGS_VERSION } from "./db";
+import { InboxStore } from "./inboxStore";
 import { type ScheduleRecord, ScheduleStore } from "./scheduleStore";
 import type { TaskDelivery } from "./taskRecords";
 
@@ -22,7 +24,7 @@ import type { TaskDelivery } from "./taskRecords";
  * check's cards come down.
  */
 describe("moving release waits to tags (INF-7716 Part 3)", () => {
-  it("moves each release rule, hold and moment to tags, completes a delivered watch, drops an open release check with its cards, and keeps first releases saved", () => {
+  it("moves each release rule, hold and moment to tags, pauses a delivered watch with its history, drops an open release check with its cards, and keeps first releases saved", () => {
     const dir = tmpUserData();
     const older = openDatabase(dir, RELEASE_WAITS_TO_TAGS_VERSION - 1);
     const tasks = new TaskService({ db: older, now: () => 1_000 });
@@ -106,19 +108,37 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       prompt: "Tell the issue the fix shipped.",
       events: [{ id: `released:${task}:${firstRelease.version}`, summary: "Fix released" }],
     });
+    const inbox = new InboxStore(older);
     const fired = (scheduleId: string, task: string): void => {
       schedules.recordFire(
         releaseRun(scheduleId, task),
         { nextFire: 2_000, state: "enabled" },
         2_000,
-        () => null,
+        () => inbox.enqueue("firstmate", "Tell the issue the fix shipped."),
       );
+    };
+    // A delivery a turn handled, as the old build settled it.
+    const handled = (scheduleId: string): void => {
+      const run = schedules.runs(scheduleId, 1)[0]?.id ?? 0;
+      schedules.settle(run, { delivery: "handled", at: 2_500, tasks: [], cards: [] });
     };
     // The old build delivered this watch's release and left it enabled.
     fired("rule-delivered", "fix");
+    handled("rule-delivered");
     // This one delivered for an earlier task, then was edited to name the fix (INF-7806).
     fired("rule-retargeted", "earlier-fix");
+    handled("rule-retargeted");
     fired("rule-typed-key", "fix");
+    handled("rule-typed-key");
+    // Still queued for the first mate's next turn: its message waits in the inbox.
+    rule("rule-queued", "task_released");
+    fired("rule-queued", "fix");
+    // A cleared conversation took this one's message before the scheduler recalled the run (INF-7806).
+    rule("rule-orphaned", "task_released");
+    fired("rule-orphaned", "fix");
+    older
+      .prepare("DELETE FROM inbox WHERE id = ?")
+      .run(schedules.runs("rule-orphaned", 1)[0]?.inboxId ?? 0);
     // Neither of these reached the first mate: the event screen kept one, an edit recalled the other.
     schedules.recordScreened(
       {
@@ -180,12 +200,20 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       filter: { tasks: fixKey },
     });
     expect(after.get("rule-release")?.state).toBe("enabled");
-    expect(after.get("rule-delivered")?.state).toBe("completed");
+    // Paused, not completed: the scheduler deletes a completed rule with its history.
+    expect(after.get("rule-delivered")?.state).toBe("paused");
     expect(after.get("rule-retargeted")?.state).toBe("enabled");
-    expect(after.get("rule-typed-key")?.state).toBe("completed");
+    expect(after.get("rule-typed-key")?.state).toBe("paused");
+    expect(after.get("rule-queued")?.state).toBe("paused");
+    expect(after.get("rule-orphaned")?.state).toBe("enabled");
     expect(after.get("rule-screened")?.state).toBe("enabled");
     expect(after.get("rule-recalled")?.state).toBe("enabled");
-    expect(after.runs("rule-delivered", 10)).toHaveLength(1);
+    // A normal scheduler tick keeps each paused watch and its history.
+    new Scheduler({ store: after, notify: () => {}, broadcastEvent: () => {} }).tick(4_000);
+    for (const id of ["rule-delivered", "rule-typed-key", "rule-queued"]) {
+      expect(after.get(id)?.state).toBe("paused");
+      expect(after.runs(id, 10)).toHaveLength(1);
+    }
     expect(after.get("rule-closed")?.spec).toEqual({
       kind: "event",
       integration: "tasks",
@@ -217,6 +245,8 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
       "moment:tell-item",
       "rule:hold-release",
       "rule:rule-delivered",
+      "rule:rule-orphaned",
+      "rule:rule-queued",
       "rule:rule-recalled",
       "rule:rule-release",
       "rule:rule-retargeted",

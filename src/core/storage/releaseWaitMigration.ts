@@ -7,12 +7,15 @@ import type { AppDatabase } from "./db";
  *
  * - each rule and hold on `tasks/task_released` waits on `tasks/task_tagged`
  *   instead, naming the same task in the `tasks` filter and no tag
- *   expression, so the first tag of any kind ends it; a rule whose runs
- *   already carried the release of the task it names now completes, since a
- *   tag event's id is new to it and would run its prompt again, and its run
- *   history stays. A release carried for a task the rule named before an
- *   edit, or in a run the event screen kept or an edit recalled, leaves it
- *   waiting, as does a rule that names no task;
+ *   expression, so the first tag of any kind ends it; an enabled rule whose
+ *   runs already delivered the release of the task it names now is paused,
+ *   since a tag event's id is new to it and would run its prompt again. It
+ *   is paused rather than completed because the scheduler deletes a
+ *   completed rule with its run history, which stays. A release carried for
+ *   a task the rule named before an edit, or in a run that never reached a
+ *   turn - one the event screen kept, one an edit recalled, or one waiting
+ *   whose inbox message a cleared conversation took - leaves it waiting, as
+ *   does a rule that names no task;
  * - each side-effect task whose moment was `release` gets moment `tag`;
  * - the host's release checks lose the `in_place` facts only they carried,
  *   and one still open is dropped with its open cards retired as a drop
@@ -51,11 +54,13 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
        WHERE event_integration = 'tasks' AND event_name = 'task_released'`,
     )
     .all() as { id: string; event_filter: string | null; state: string }[];
-  // A screened run, or one recalled before a turn read it, never reached its destination.
+  // A run reached a turn when handled, or while waiting with its inbox
+  // message still there; one saved before deliveries were tracked counts too.
   // i18n-exempt: SQL, never shown
   const runs = db.prepare(
     `SELECT events FROM schedule_runs WHERE schedule_id = ? AND events IS NOT NULL
-     AND (delivery IS NULL OR delivery NOT IN ('screened', 'cancelled'))`,
+     AND (delivery IS NULL OR delivery = 'handled'
+       OR (delivery = 'waiting' AND inbox_id IN (SELECT id FROM inbox)))`,
   );
   // i18n-exempt: SQL, never shown
   const byId = db.prepare("SELECT id FROM tasks WHERE id = ?");
@@ -94,7 +99,7 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
     });
   };
   // i18n-exempt: SQL, never shown
-  const complete = db.prepare("UPDATE schedules SET state = 'completed' WHERE id = ?");
+  const pause = db.prepare("UPDATE schedules SET state = 'paused' WHERE id = ?");
   // i18n-exempt: SQL, never shown
   const retarget = db.prepare(
     "UPDATE schedules SET event_name = 'task_tagged', event_filter = ? WHERE id = ?",
@@ -103,7 +108,7 @@ export function moveReleaseWaitsToTags(db: AppDatabase): void {
     const task = savedFilterTask(rule.event_filter);
     log.run("rule", rule.id, JSON.stringify({ filter: rule.event_filter, state: rule.state }), now);
     retarget.run(JSON.stringify(task === undefined ? {} : { tasks: task }), rule.id);
-    if (rule.state !== "completed" && delivered(rule.id, task)) complete.run(rule.id);
+    if (rule.state === "enabled" && delivered(rule.id, task)) pause.run(rule.id);
   }
 
   // A task's moment is saved in its placement request, a release check's

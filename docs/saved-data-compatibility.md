@@ -691,9 +691,11 @@ A view from before the change reads a Go pick as Auto and an OpenRouter pick in 
 
 A migration (`releaseWaitMigration.ts`) moves what the retired release check saved onto tag waits (`docs/task-graph.md`, `docs/automation.md`).
 Each rule or hold on `tasks/task_released` waits on `tasks/task_tagged`, its `{task}` filter becoming `{tasks}` with no tag expression, so the first tag of any kind holding that task's merged work ends it.
-A rule whose runs already carried the `released:` event of the task it names now is completed, because a tag event's id is new to it and would run its prompt a second time; its run history stays.
+An enabled rule whose runs already delivered the `released:` event of the task it names now is paused, because a tag event's id is new to it and would run its prompt a second time.
+It is paused rather than completed because the scheduler deletes a completed rule with its runs, and its run history stays; the person can delete it in Settings > Automation.
 The task is read as the app reads a filter, trimmed, by id and then by key in any case.
-A release it carried for a task it named before an edit, or in a run the event screen kept or an edit recalled before a turn read it, leaves it waiting, as does a rule that names no task.
+A run delivered it when a turn handled it, or while it waits with its inbox message still there; one saved before deliveries were tracked counts too.
+A release it carried for a task it named before an edit, or in a run that never reached a turn (one the event screen kept, one an edit recalled, or one waiting whose message a cleared conversation took), leaves it waiting, as does a rule that names no task.
 A side-effect task whose saved moment was `release` gets moment `tag`, and a release check's `in_place` facts are removed from its workspace facts.
 A release check still open or active is dropped with reason `superseded` and a status line, and its open cards are resolved as `obsolete`, as a drop resolves them; a closed check keeps its status.
 A `delivery.firstRelease` already saved stays where it is, and nothing reads it.
@@ -702,4 +704,4 @@ A `delivery.firstRelease` already saved stays where it is, and nothing reads it.
 To undo before any later writes, restore each rule's `event_name` to `task_released` with its saved filter and state, each placement request and each workspace facts row from that table, drop the table and remove the migration's history row.
 The backfill does not reverse a dropped check: its status, close reason, timestamps, status line and resolved cards stay, and the check stays dropped.
 An older build refuses the upgraded profile until that database migration is undone ("Before services start").
-`releaseWaitMigration.test.ts` covers the moved rules, hold and moment, the completed delivered watch, the retargeted, screened and recalled watches left waiting, a key saved in lower case, the dropped check and its resolved card, the unchanged first release and the backfill rows; `holdRules.test.ts` ends a migrated hold once, on the tag, in the held task's conversation.
+`releaseWaitMigration.test.ts` covers the moved rules, hold and moment, the paused delivered and queued watches with their history through a scheduler tick, the retargeted, screened, recalled and orphaned watches left waiting, a key saved in lower case, the dropped check and its resolved card, the unchanged first release and the backfill rows; `holdRules.test.ts` ends a migrated hold once, on the tag, in the held task's conversation.
