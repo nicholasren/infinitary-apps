@@ -2,10 +2,12 @@ import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaidMarks } from "@shared/i18n/said";
 import { remoteLoginWords } from "@shared/remoteLogin";
+import type { UpdateDownload } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
 import { deferred } from "../../../tests/helpers/deferred";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
+import * as platform from "../platform";
 
 /**
  * A joined Linux computer whose update order over the connection may meet a
@@ -27,6 +29,7 @@ vi.setConfig({ testTimeout: 10_000 });
 
 afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) await stop();
+  vi.restoreAllMocks();
 });
 
 describe("a joined Linux computer on its system package", () => {
@@ -47,6 +50,16 @@ describe("a joined Linux computer on its system package", () => {
     expect(at.nudged.raised[0]?.body).toContain(m.devicesPackageOnlyCard());
     expect(at.crew).toEqual([]);
     expect(orders).toEqual([]);
+  });
+
+  it("says so from what joining recorded there, with no copy kept, so nothing pauses it", async () => {
+    vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
+    const at = await world({ fromAnotherMac: true, nudge: true });
+    at.start({ appVersion: "0.1.20", system: LINUX, readsInstallation: true });
+    await expect.poll(() => at.nudged.raised.length).toBe(1);
+    expect(at.view()?.systemPackage).toBe(true);
+    expect(at.nudged.updates).toEqual([]);
+    expect(at.crew).toEqual([]);
   });
 
   it("is refused at once without the package route, and offered it at once with it, its crew never paused and nothing asked of it", async () => {
@@ -82,10 +95,14 @@ describe("a joined Linux computer on its system package", () => {
     at.start({ appVersion: "0.1.20", systemPackage: true });
     await expect.poll(() => at.nudged.raised.length).toBe(1);
 
-    for (let attempt = 0; attempt < 2; attempt++)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const before = at.nudged.raised.length;
       await expect(at.computers.update(at.deviceId)).rejects.toMatchObject({
         lines: remoteLoginWords.packageCopyMissing("Mac mini"),
       });
+      // Each refusal revises the card once, with both its lines.
+      expect(at.nudged.raised.length).toBe(before + 1);
+    }
     const body = at.nudged.raised.at(-1)?.body ?? "";
     expect(body.split(m.devicesPackageOnly({ device: "Mac mini" })).length - 1).toBe(1);
     const german = inLanguage("de", () => wordSaidMarks(body));
@@ -183,5 +200,82 @@ describe("a computer brought to this Mac's version while its work is saved", () 
     expect(at.feed().at(-1)).toBe(
       remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
     );
+  });
+
+  it("is sent no download once it is brought there while this Mac's release is looked up", async () => {
+    const lookup = deferred<UpdateDownload | null>();
+    const at = await world({ fromAnotherMac: true, download: () => lookup.promise });
+    const mac = { system: "macos", chip: "arm64" } as const;
+    const old = at.start({ appVersion: "0.1.20", system: mac });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId).then(
+      (answer) => answer,
+      (error: unknown) => error,
+    );
+    await expect.poll(() => at.crew).toEqual([`paused ${at.deviceId}`]);
+    await old.stop();
+    const updated = at.start({ appVersion: HOME_APP, system: mac });
+    await expect.poll(() => updated.state().contact).toBe("in-reach");
+    lookup.resolve({ url: "https://example.com/Infinitary.zip", sha256: "0".repeat(64) });
+
+    expect(await updating).toMatchObject({ id: at.deviceId, inReach: true });
+    const device = at.view() ?? { name: "Mac mini" };
+    expect(at.feed()).toEqual([
+      remoteLoginWords.updating(device),
+      remoteLoginWords.updated(device, "running"),
+    ]);
+  });
+});
+
+describe("a joined Linux computer answering its package route's question", () => {
+  const ADDRESS = "sam@box.local";
+
+  it("is left alone when it already runs this Mac's version", async () => {
+    const installs: string[] = [];
+    const at = await world({
+      fromAnotherMac: true,
+      updateByAddress: async (deviceId, asked) => {
+        await asked?.pause?.(() => expect.fail("That computer is out of reach."));
+        installs.push(deviceId);
+        return at.view() as never;
+      },
+    });
+    const current = at.start({ appVersion: HOME_APP, system: LINUX });
+    await expect.poll(() => current.state().contact).toBe("in-reach");
+
+    expect(await at.computers.update(at.deviceId, { address: ADDRESS })).toMatchObject({
+      id: at.deviceId,
+    });
+    expect(installs).toEqual([]);
+    expect(at.crew).toEqual([]);
+  });
+
+  it("installs nothing once it is brought there while its work is saved", async () => {
+    const save = deferred<"saved">();
+    const installs: string[] = [];
+    const at = await world({
+      fromAnotherMac: true,
+      pauseTasks: () => save.promise,
+      updateByAddress: async (deviceId, asked) => {
+        await asked?.pause?.(() => expect.fail("That computer is out of reach."));
+        installs.push(deviceId);
+        return at.view() as never;
+      },
+    });
+    const old = at.start({ appVersion: "0.1.20", system: LINUX, systemPackage: true });
+    await expect.poll(() => old.state().contact).toBe("in-reach");
+    const updating = at.computers.update(at.deviceId, { address: ADDRESS });
+    await expect.poll(() => at.crew).toEqual([`paused ${at.deviceId}`]);
+    await old.stop();
+    const updated = at.start({ appVersion: HOME_APP, system: LINUX });
+    await expect.poll(() => updated.state().contact).toBe("in-reach");
+    save.resolve("saved");
+
+    expect(await updating).toMatchObject({ id: at.deviceId });
+    expect(installs).toEqual([]);
+    expect(at.feed().at(-1)).toBe(
+      remoteLoginWords.updated(at.view() ?? { name: "Mac mini" }, "running"),
+    );
+    expect(at.crew).toEqual([`paused ${at.deviceId}`, `resumed ${at.deviceId}`]);
   });
 });

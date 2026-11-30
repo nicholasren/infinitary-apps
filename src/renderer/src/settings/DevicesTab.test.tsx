@@ -1065,15 +1065,22 @@ describe("Settings -> Devices", () => {
     };
     const html = render({ devices: [linux] });
     expect(html).toContain(
-      "Has Infinitary 0.1.20, older than this computer&#x27;s. It keeps no copy of Infinitary for this connection to replace. On Ubuntu 24.04 or 26.04, Match updates its package over Remote Login and asks for the password of its account there. On another system, update Infinitary on that computer.",
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. It keeps no copy of Infinitary for this connection to replace. If it runs Infinitary&#x27;s Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, Match updates that package over Remote Login. Remote Login may ask for the password of its account there. Otherwise, update Infinitary on that computer.",
     );
     expect(html).toContain(`>${m.settingsDevicesMatch()}<`);
     expect(render({ devices: [{ ...linux, systemPackage: "maybe" }] })).toContain(
-      "Has Infinitary 0.1.20, older than this computer&#x27;s. Its older Infinitary does not say how it was installed. Match replaces a copy of its own over this connection, or updates Ubuntu&#x27;s system package over Remote Login and asks for the password of its account there.",
+      "Has Infinitary 0.1.20, older than this computer&#x27;s. Its older Infinitary does not say how it was installed. Match replaces a copy of its own over this connection. If it runs Infinitary&#x27;s Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, Match updates that package over Remote Login instead. Remote Login may ask for the password of its account there.",
     );
     expect(render({ devices: [{ ...linux, systemPackage: undefined }] })).not.toContain(
       "Remote Login",
     );
+    // Too old for the update order, its Match makes the command instead: that is its route.
+    const command: DeviceView = {
+      ...linux,
+      systemPackage: "maybe",
+      otherVersion: { app: "0.1.20", than: "older", takesWork: true, updateBy: "command" },
+    };
+    expect(render({ devices: [command] })).not.toContain("Remote Login");
   });
 
   // INF-5635's plan, piece 3: one Match brings any computer to this computer's build, older or newer.

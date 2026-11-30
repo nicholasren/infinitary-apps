@@ -1,3 +1,4 @@
+import type { HandoverOffer } from "./actions";
 import { type AppFollowReport, appFollowWhy } from "./appFollow";
 import { shortCommit } from "./buildIdentity";
 import type { CardAction } from "./cards";
@@ -137,6 +138,33 @@ function bodyHtml(words: readonly BodyWords[]): string {
 }
 
 /**
+ * The package route a Linux computer's update may take, as a saved fact the
+ * card and the Firstmate's offer for it both keep (docs/devices.md,
+ * "Updating"): the password an Ubuntu install by its address may ask, or
+ * for one joined, the Remote Login route in place of the network copy.
+ */
+export function packageRouteSaid(facts: {
+  system?: DeviceSystem | undefined;
+  systemPackage?: DeviceView["systemPackage"] | undefined;
+  remoteLogin?: string | undefined;
+  updateBy?: DeviceOtherVersion["updateBy"] | undefined;
+}): Said | undefined {
+  if (facts.remoteLogin)
+    return facts.system === "linux" ? said("devicesPackageByAddress") : undefined;
+  if (facts.updateBy !== "connection") return undefined;
+  if (facts.systemPackage === true) return said("devicesPackageOnlyCard");
+  return facts.systemPackage === "maybe" ? said("devicesPackageMaybeCard") : undefined;
+}
+
+/** An offer's paragraphs from words that may keep catalog facts (`HandoverOffer.parts`). */
+export function offerParts(
+  parts: readonly (readonly (string | Said)[])[],
+): Pick<HandoverOffer, "paragraphs" | "parts"> {
+  const english = (word: string | Said) => (typeof word === "string" ? word : englishOf(word));
+  return { paragraphs: parts.map((words) => words.map(english).join(" ")), parts };
+}
+
+/**
  * What Update it does, by how this computer reaches that one. The offer the
  * Firstmate makes for the same computer says the same (`actions.ts`,
  * "device-update").
@@ -155,28 +183,21 @@ export function deviceUpdateHow(facts: DeviceUpdateNudgeFacts): readonly BodyWor
       `Update it starts it again on ${HERE.this}'s own Infinitary${facts.user !== undefined ? `, as ${userDisplayName(facts.user)}` : ""}.`,
       stops,
     ];
+  const route = packageRouteSaid({ ...facts, updateBy: facts.other.updateBy });
   if (facts.other.updateBy === "remote-login")
-    return facts.system === "linux"
+    return facts.system === "linux" && route
       ? [
           `Update it gets ${HERE.this}'s version of Infinitary there over Remote Login, with your own SSH key, and starts it again.`,
-          said("devicesPackageByAddress"),
+          route,
           stops,
         ]
       : [remoteLoginWords.updateDownloadOffer(), stops];
-  if (facts.systemPackage === true) return [said("devicesPackageOnlyCard"), stops];
-  if (facts.systemPackage === "maybe") return [said("devicesPackageMaybeCard"), stops];
+  if (route) return [route, stops];
   if (facts.other.downloads) return [remoteLoginWords.updateConnectionDownloadOffer(), stops];
   return [
     `Update it sends ${HERE.this}'s Infinitary to it over your network, and it starts again.`,
     stops,
   ];
-}
-
-/** `deviceUpdateHow` as one English line, for a reader that words nothing itself. */
-export function deviceUpdateHowLine(facts: DeviceUpdateNudgeFacts): string {
-  return deviceUpdateHow(facts)
-    .map((part) => (typeof part === "string" ? part : englishOf(part)))
-    .join(" ");
 }
 
 export function deviceUpdateBody(facts: DeviceUpdateNudgeFacts): string {

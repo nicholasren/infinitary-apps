@@ -1430,7 +1430,7 @@ export const deviceWords = {
    * What Settings -> Devices says of a computer on another version of
    * Firstmate (design skill `components/devices/DevicesTab`, "Another
    * version"): which version it has, whether it still takes work, and for
-   * one that may run its system package, the routes Match takes.
+   * one that may run its system package, the routes Match's update order takes.
    */
   otherVersion(
     other: DeviceOtherVersion,
@@ -1452,6 +1452,9 @@ export const deviceWords = {
     const said = other.takesWork ? has : `${has} It takes no new work until it is updated.`;
     // One no home can update is updated by an install there.
     if (itself) return `${said} Install the newer Infinitary on that computer.`;
+    // Match on one too old for the update order makes the command to run
+    // there instead, whatever installed it: the routes below are the order's.
+    if (other.updateBy !== "connection") return said;
     if (systemPackage === true) return `${said} ${m.devicesPackageOnlyMatch()}`;
     return systemPackage === "maybe" ? `${said} ${m.devicesPackageMaybeMatch()}` : said;
   },

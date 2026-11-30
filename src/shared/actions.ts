@@ -29,6 +29,7 @@ import {
   LINK_SAY,
   userDisplayName,
 } from "./devices";
+import { offerParts, packageRouteSaid } from "./deviceUpdateNudge";
 import { type DictationKey, type DictationSettings, dictationKeySchema } from "./dictation";
 import { FONT_SLOTS, type FontChoices, type FontSlot, fontFamilySchema } from "./fonts";
 import { hostOfAddress, kindByName } from "./forge";
@@ -210,6 +211,8 @@ export type HandoverOffer = {
    * `saidMark`), so each view words it in its own language.
    */
   said?: { title: Said; paragraphs: Said[]; label: Said; decline: Said };
+  /** Paragraphs keeping catalog facts beside legacy English (`saidMark`); `paragraphs` in English. */
+  parts?: readonly (readonly (string | Said)[])[];
   /**
    * What the section does on arrival (`openEffectSchema`): a phone's link,
    * or the exact place it opens (`section`, and the `item` it shows), and
@@ -721,7 +724,7 @@ const actionLines = {
     change: null,
     current: "inf:devices:list",
     value: z.strictObject({ deviceId: z.string().min(1) }),
-    line: `Update Infinitary on a computer that runs work when the captain asks: app_change offers them one card whose button brings it to ${HERE.this}'s version - over Remote Login for a ${COMPUTER.one} added by its address, over Remote Login with the password of its account there for a Linux ${COMPUTER.one} on Ubuntu's system package, otherwise over the network - or, for one too old to update from here, makes the command to run there once. Its running work stops for a moment and goes on after. When this computer runs Infinitary from its code, otherVersion names a source commit instead: that card has a Mac get this computer's committed code, build it and start from it, asks once for each computer and then matches it by itself, keeps that computer's running work paused through the whole download, install and build, which takes minutes, and refuses a computer that is not a Mac. A computer in reach on another version says so as otherVersion in app_state; the app updates an older one by itself as it connects, and raises the same card itself when it cannot, so offering it then finds that card standing. Name it by its id from app_state.`,
+    line: `Update Infinitary on a computer that runs work when the captain asks: app_change offers them one card whose button brings it to ${HERE.this}'s version - over Remote Login for a ${COMPUTER.one} added by its address, where an Ubuntu install may ask the password of its account there; over the network for any other, except that a joined Linux ${COMPUTER.one} running Infinitary's Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip takes Remote Login with that password instead, and one that keeps no copy of its own on any other system is updated there - or, for one too old to update from here, makes the command to run there once. Its running work stops for a moment and goes on after. When this computer runs Infinitary from its code, otherVersion names a source commit instead: that card has a Mac get this computer's committed code, build it and start from it, asks once for each computer and then matches it by itself, keeps that computer's running work paused through the whole download, install and build, which takes minutes, and refuses a computer that is not a Mac. A computer in reach on another version says so as otherVersion in app_state; the app updates an older one by itself as it connects, except a joined Linux ${COMPUTER.one} that keeps no copy of its own or is too old to say, and raises the same card itself when it does not, so offering it then finds that card standing. Name it by its id from app_state.`,
     toRequest: () => [],
     readValue: (c) => ({
       devices: (c as DeviceView[]).map(
@@ -769,23 +772,28 @@ const actionLines = {
           decline: m.devicesAppCardNotNow(),
           arrival: { update: device.id },
         };
+      // The same package route as the app's own card, kept as its fact (`packageRouteSaid`).
+      const other = device.otherVersion;
+      const route = packageRouteSaid({ ...device, updateBy: other?.updateBy });
       if (device.remoteLogin)
         return {
           cardId,
           title,
-          paragraphs: [
+          ...offerParts([
             device.onThisMac
-              ? remoteLoginWords.updateLocalCopyOffer()
-              : device.system === "linux"
-                ? `I copy ${HERE.this}'s Infinitary there over Remote Login, with your own SSH key, and start it again. ${m.devicesPackageByAddress()}`
-                : remoteLoginWords.updateDownloadOffer(),
-            stops,
-          ],
+              ? [remoteLoginWords.updateLocalCopyOffer()]
+              : device.system === "linux" && route
+                ? [
+                    `I copy ${HERE.this}'s Infinitary there over Remote Login, with your own SSH key, and start it again.`,
+                    route,
+                  ]
+                : [remoteLoginWords.updateDownloadOffer()],
+            [stops],
+          ]),
           label: "Update it",
           decline: "Not now",
           arrival: { update: device.id },
         };
-      const other = device.otherVersion;
       if (!other) {
         if (device.inReach)
           throw new Error(`${label} already runs ${HERE.this}'s version of Infinitary.`);
@@ -811,18 +819,17 @@ const actionLines = {
       return {
         cardId,
         title,
-        paragraphs: [
-          hereAsUser
-            ? `I start it again on ${HERE.this}'s own Infinitary.`
-            : device.systemPackage === true
-              ? m.devicesPackageOnlyCard()
-              : device.systemPackage === "maybe"
-                ? m.devicesPackageMaybeCard()
-                : other.downloads
+        ...offerParts([
+          [
+            hereAsUser
+              ? `I start it again on ${HERE.this}'s own Infinitary.`
+              : (route ??
+                (other.downloads
                   ? remoteLoginWords.updateConnectionDownloadOffer()
-                  : `I send ${HERE.this}'s Infinitary to it over your network, and it starts again.`,
-          stops,
-        ],
+                  : `I send ${HERE.this}'s Infinitary to it over your network, and it starts again.`)),
+          ],
+          [stops],
+        ]),
         label: "Update it",
         decline: "Not now",
         arrival: { update: device.id },

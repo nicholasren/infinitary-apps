@@ -101,12 +101,6 @@ export class DeviceUpdateNudge {
   private readonly gaps = new Map<string, string>();
   /** What a refused update said, until the next one starts. */
   private readonly refusals = new Map<string, DeviceUpdateRefusalLine[]>();
-  /**
-   * Computers whose refusal is being said now: one refusal's lines come in
-   * one synchronous run (`updateOverConnection`), so a line after that run
-   * ends starts the next refusal, which replaces the last one whole.
-   */
-  private readonly refusing = new Set<string>();
   /** The gap each computer was updated by itself for this run: once per gap. */
   private readonly tried = new Map<string, string>();
   /** Computers being updated by themselves now: their answer decides the card. */
@@ -307,20 +301,15 @@ export class DeviceUpdateNudge {
       });
   }
 
-  /** An update's step: a refusal puts the card up again once, with what it said. */
+  /** An update starting there clears what the last one's refusal said. */
   updateSaid(event: Extract<FmEvent, { type: "device_update" }>): void {
-    if (event.stage === "refused") {
-      const line = { text: event.text, ...(event.said ? { said: event.said } : {}) };
-      const earlier = this.refusing.has(event.deviceId)
-        ? (this.refusals.get(event.deviceId) ?? [])
-        : [];
-      if (!this.refusing.has(event.deviceId)) {
-        this.refusing.add(event.deviceId);
-        queueMicrotask(() => this.refusing.delete(event.deviceId));
-      }
-      this.refusals.set(event.deviceId, [...earlier, line]);
-      this.refresh(event.deviceId, true);
-    } else if (event.stage === "updating") this.refusals.delete(event.deviceId);
+    if (event.stage === "updating") this.refusals.delete(event.deviceId);
+  }
+
+  /** An update's refusal, whole: it replaces the last one and puts the card up again once. */
+  refusedWith(deviceId: string, lines: readonly DeviceUpdateRefusalLine[]): void {
+    this.refusals.set(deviceId, [...lines]);
+    this.refresh(deviceId, true);
   }
 
   /** The device list changed: a computer taken off it takes its card with it. */
@@ -345,7 +334,7 @@ export class DeviceUpdateNudge {
     this.options.cards.withdraw(deviceUpdateCardId(deviceId), "it is being updated by itself");
     const settled = (refusal?: readonly string[]) => {
       this.updating.delete(deviceId);
-      // An update over the connection said its refusal as it went (`updateSaid`).
+      // An update over the connection handed its refusal over as it went (`refusedWith`).
       if (refusal && !this.refusals.has(deviceId))
         this.refusals.set(
           deviceId,

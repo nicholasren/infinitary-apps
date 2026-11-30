@@ -766,7 +766,18 @@ export function buildFirstmateTools(host: FirstmateToolHost) {
           // Catalog words keep their facts, so each view words the card in its own language.
           body: offer.said
             ? `${cardWordsMark([offer.said.title, offer.said.label, offer.said.decline])}${offer.said.paragraphs.map((fact) => saidMark(fact, "p")).join("\n")}`
-            : offer.paragraphs.map((text) => `<p>${escapeCardText(text)}</p>`).join("\n"),
+            : offer.parts
+              ? offer.parts
+                  .map((words) =>
+                    words
+                      .map((word) =>
+                        typeof word === "string" ? escapeCardText(word) : saidMark(word),
+                      )
+                      .join(" "),
+                  )
+                  .map((text) => `<p>${text}</p>`)
+                  .join("\n")
+              : offer.paragraphs.map((text) => `<p>${escapeCardText(text)}</p>`).join("\n"),
           actions: [
             {
               id: "open",

@@ -709,6 +709,7 @@ export async function startHomeDevices(options: {
           broadcastEvent(event);
           updateNudge?.updateSaid(event);
         },
+        refused: (deviceId, lines) => updateNudge?.refusedWith(deviceId, lines),
         ssh: (deviceId) => sshConnections.state(deviceId),
         reachOf,
         // Task rows say updating by the same fact: they follow it at once.

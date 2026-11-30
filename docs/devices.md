@@ -582,14 +582,14 @@ The version that did not start on that computer is never sent there again, by it
 The app raises one Attention card per computer that runs work, is connected on an older Infinitary than this Mac's and was not updated by itself (above; words in `src/shared/deviceUpdateNudge.ts`; design skill `components/devices/UpdateNudge`).
 A computer on a newer Infinitary, or out of reach, gets none; one that goes out of reach takes its card down without memory.
 The card is "Update Infinitary on Mac mini": both versions, what the gap costs only while it costs something (no new work, or "still takes work"), and how Update it reaches that computer.
-For a computer that keeps no copy of its own, it says that on Ubuntu 24.04 or 26.04 Devices updates its package over Remote Login and asks for the password of its account there, and that on another system Infinitary is updated there; for an older Linux computer that does not say, it names both the connection and that package route; for a Linux computer added by its address, it adds that installing Ubuntu's package may ask for the password of its account there.
-Those sentences, and the package refusal's lines, are saved facts each reader words in its own language (`docs/i18n.md`, "Saved facts").
+For a computer that keeps no copy of its own, it says that Devices updates Infinitary's Ubuntu package over Remote Login where that package runs on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, which may ask for the password of its account there, and that otherwise Infinitary is updated there; for an older Linux computer that does not say, it names both the connection and that package route; for a Linux computer added by its address, it adds that installing Ubuntu's package may ask for the password of its account there.
+Those sentences, and the package refusal's lines, are saved facts each reader words in its own language (`docs/i18n.md`, "Saved facts"), on this card and on the first mate's offer for the same computer (`packageRouteSaid`).
 Its button is Update it, which opens Settings -> Devices with the update running (the `update` arrival), or Make the command for one too old to update from here.
 It is raised once per gap, with one feed line, and a reconnect that says the same raises nothing.
 Its answers carry the gap in their action ids (`update@<this>><that>`, `not-now@...`), so Not now and Update it hold across restarts for that gap only; this Mac or that computer changing version raises it again.
 A legacy dismissed resolution names no gap and preserves its saved hold for the known gap.
 The current minus only puts the card aside, without recording Not now or a terminal resolution.
-A refused update (`device_update`, stage `refused`) raises the card once more with the refusal in its body, and so does an update by itself that did not go through, with what refused it.
+A refused update raises the card once more with the refusal in its body, and so does an update by itself that did not go through, with what refused it: each refusal hands its lines over whole, once per attempt (`ComputersOptions.refused`), and replaces the last one, while the feed says each line (`device_update`, stage `refused`).
 A later refusal replaces the last one whole, so the card says only the newest.
 It comes down by itself, with one feed line, when that computer runs this Mac's version, and while an update by itself is under way.
 The first mate's offer to update the same computer answers that the card is standing instead of making a second.
@@ -1250,20 +1250,20 @@ One that takes no work is still connected, so it reads "seen just now" and "no n
 `inf:devices:update` (`Computers.update`) brings a computer that runs work to this Mac's version, the app by itself as that computer connects (above, "Updating by itself") or the captain's own click on Match in Devices or on the first mate's card:
 
 - **Added by its address**: over Remote Login, as above ("Adding a computer by its address", "Updating").
-- **Joined Ubuntu package worker**: try the connection first, then use verified Remote Login if the worker needs a package update.
-  Only the captain's click takes that second route (`packageFallback`, from Match in Devices or the card's Update it, which opens Devices).
-  The app's update by itself tries the connection alone.
-  A worker whose hello says it keeps no copy of its own (`systemPackage`, contract change `system-package-hello`), the fact its update order answers `needsPackage` from, is never sent that order: a click with `packageFallback` goes to the package route at once, and any other update is refused at once with "Mac mini keeps no copy of Infinitary for this connection to replace." and "On Ubuntu 24.04 or 26.04, update it in Devices on the computer where your first mate lives, which asks for the password of its account there.
-  On another system, update Infinitary on that computer.", before its crew's work is saved.
-  No kept copy is not proof of Ubuntu's package: an AppImage started by hand or another system's package keeps none too, and the package route refuses all but Ubuntu 24.04 and 26.04 (`RemoteLogin.update`).
-  Its Devices row says so after its version (`DeviceView.systemPackage`): "It keeps no copy of Infinitary for this connection to replace.
-  On Ubuntu 24.04 or 26.04, Match updates its package over Remote Login and asks for the password of its account there.
-  On another system, update Infinitary on that computer."
-  A worker from before that change says nothing of it (`systemPackage: "maybe"`), so it is never updated by itself, and its row and card name both routes; its update on a click saves the work first and is refused with the same two lines once the worker answers `needsPackage`.
-  Every update over the connection reads the worker's version again right after its work is saved and after its copy is prepared, so a worker brought to this Mac's version meanwhile is neither sent the order nor refused.
-  A worker that comes back on its old version from that update's order without being sent a copy may need a package, so that update is refused as soon as it is back, never after the whole return wait, and the worker gets the card.
+- **Joined Linux worker**: three routes, by what its hello says, and only the captain's click takes the package route over verified Remote Login (`packageFallback`, from Match in Devices or the card's Update it, which opens Devices).
+  - *Keeps no copy of its own* (`systemPackage`, contract change `system-package-hello`, the fact its update order answers `needsPackage` from): it is never sent that order and never updated by itself.
+    A click with `packageFallback` goes to the package route at once; any other update is refused at once, before its crew's work is saved, with "Mac mini keeps no copy of Infinitary for this connection to replace." and "If it runs Infinitary's Ubuntu package on Ubuntu 24.04 or 26.04 with an Intel or AMD chip, update it over Remote Login in Devices on the computer where your first mate lives.
+    Remote Login may ask for the password of its account there.
+    Otherwise, update Infinitary on that computer."
+    No kept copy is not proof of that package: an AppImage started by hand or another system's package keeps none too, and the package route refuses all but that package on Ubuntu 24.04 and 26.04 with an x64 chip and no kept AppImage (`RemoteLogin.update`).
+    Its Devices row says so after its version (`DeviceView.systemPackage`), as its card does.
+  - *Too old to say* (`systemPackage: "maybe"`): it is never updated by itself, and its row and card name both routes.
+    A click tries the connection first, saving its work, and with `packageFallback` takes the package route once the worker answers `needsPackage`; without it, that answer is refused with the same two lines.
+  - *Says it keeps one*: updated by itself over the connection like any other computer; a click tries the connection first, then the package route if the worker needs a package update.
+
+  A worker that comes back on its old version from the update order without being sent a copy may need a package, so that update is refused, or goes to the package route on a click, as soon as it is back, never after the whole return wait.
   A reconnect before the order is sent, such as a network drop, does not count.
-  Its Update it tries the connection again before it offers the package route.
+  Every update over the connection reads the worker's version again right after its work is saved, after this Mac's release is looked up for a Mac that downloads it, and after its copy is prepared; the package route a click takes reads it before its work is saved and again after; so a worker brought to this Mac's version meanwhile is neither sent an order nor refused.
   Devices can try a saved address or an eligible direct peer before asking for one, without changing the pairing.
   The worker stays selected while its update sends a request or needs an answer, including an update started from a card.
 - **Any other computer that takes the update order** (`takesUpdate`, a contract from `WORK_UPDATE_SINCE` on, whatever its major): over the connection, below.

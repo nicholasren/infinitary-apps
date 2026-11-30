@@ -207,6 +207,19 @@ describe("FirstmateAgent", () => {
         inReach: false,
         otherVersion: { than: "older", takesWork: false, updateBy: "command" },
       },
+      // Joined from Linux, whose work said it keeps no copy of its own.
+      {
+        id: "box-1",
+        kind: "work",
+        name: "Ubuntu box",
+        pairedAt: 6,
+        user: "sam",
+        onThisMac: false,
+        inReach: true,
+        system: "linux",
+        systemPackage: true,
+        otherVersion: { app: "0.1.20", than: "older", takesWork: true, updateBy: "connection" },
+      },
       // In reach on this Mac's own version.
       {
         id: "same-1",
@@ -272,6 +285,16 @@ describe("FirstmateAgent", () => {
     expect(overNetwork.actions.find((action) => action.default)).toMatchObject({
       label: "Update it",
       effect: { kind: "open", target: "devices", update: "studio-1" },
+    });
+    // Its package route is the app's own card's sentence, worded in each reader's language.
+    expect((await change("device-update", { deviceId: "box-1" })).text).toMatch(/offered on/);
+    const packageRoute = card("Update Infinitary on Ubuntu box");
+    expect(words(packageRoute)).toEqual([
+      m.devicesPackageOnlyCard(),
+      "Its running work stops for a moment and goes on after.",
+    ]);
+    inLanguage("de", () => {
+      expect(wordSaidMarks(packageRoute.body ?? "")).toContain(m.devicesPackageOnlyCard());
     });
     expect((await change("device-update", { deviceId: "builder-1" })).text).toMatch(/offered on/);
     const byCommand = card("Update Infinitary on Running as Builder");

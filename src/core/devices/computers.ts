@@ -23,6 +23,7 @@ import {
   installItThereWords,
   servedAwayWord,
 } from "@shared/devices";
+import type { DeviceUpdateRefusalLine } from "@shared/deviceUpdateNudge";
 import type { FmEvent } from "@shared/events";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
@@ -196,6 +197,8 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
   /** How often a download's count is asked over the connection, and a send's said; a second unless a test says. */
   countEveryMs?: number;
   emitUpdate?: (event: DeviceUpdateEvent) => void;
+  /** A refused update's lines, whole and once per attempt, after the feed said each. */
+  refused?: (deviceId: string, lines: readonly DeviceUpdateRefusalLine[]) => void;
   /**
    * Where this Mac's own SSH connection to a computer stands
    * (`SshConnections.state`), for one it reaches that way; none while no
@@ -241,9 +244,12 @@ const SOURCE_FAILED_WORDS: Record<SourceBuildStep, (device: string) => string> =
 /** A commit as a copy that did not start is kept: a version is never this. */
 const COMMIT = /^[a-f0-9]{40,64}$/;
 
-/** Update later let a computer's update go while its crew's work was saved: nothing there was replaced. */
+/**
+ * Nothing there was replaced once its crew's work was saved: Update later let
+ * it go, or it already ran this Mac's version (`caughtUp`).
+ */
 class UpdateLetGo extends Error {
-  constructor() {
+  constructor(readonly caughtUp = false) {
     // i18n-exempt: an internal signal the update route catches, never shown; its feed line is the catalog's.
     super("The update was let go before anything was replaced.");
     this.name = "UpdateLetGo";
@@ -518,13 +524,19 @@ export class Computers {
       // Its crew pauses only once the update goes ahead there, past every
       // refusal and the password question; a save that lost the computer
       // refuses the update as out of reach there.
+      // A joined computer's package route installs whatever its package
+      // says, so one brought to this Mac's version meanwhile, as by an
+      // install by hand there, is left alone before and after its save.
+      const oneTime = !device.remoteLogin && options?.address !== undefined;
+      const caughtUp = () => oneTime && this.runsThisVersion(device);
+      if (caughtUp()) return this.ranThisVersion(device);
       let paused = false;
       const pause: SaveBeforeUpdate = async (lost) => {
         paused = true;
         this.follow(deviceId);
         if (!(await this.saveWork(device, lost))) throw new UpdateLetGo();
+        if (caughtUp()) throw new UpdateLetGo(true);
       };
-      const oneTime = !device.remoteLogin && options?.address !== undefined;
       const back = oneTime ? this.backOnThisVersion(device, true) : null;
       this.updating.add(deviceId);
       try {
@@ -533,22 +545,14 @@ export class Computers {
           updated = await update(deviceId, { ...options, pause });
         } catch (caught) {
           if (!(caught instanceof UpdateLetGo)) throw caught;
+          if (caught.caughtUp) return this.ranThisVersion(device);
           this.sayLetGo(device);
           return this.viewOf(deviceId) ?? device;
         }
         if ("asks" in updated) return updated;
         if (back) {
-          const running = await back.came();
-          this.sayUpdate({
-            type: "device_update",
-            deviceId,
-            name: deviceLabel(device),
-            stage: "done",
-            text: running
-              ? remoteLoginWords.updated(device, "running")
-              : this.updateNotConfirmed(device),
-            tone: running ? "info" : "warn",
-          });
+          if (await back.came()) return this.ranThisVersion(device);
+          this.sayDone(device, this.updateNotConfirmed(device), "warn");
         }
         return this.viewOf(deviceId) ?? updated;
       } finally {
@@ -1017,10 +1021,7 @@ export class Computers {
       lines: readonly [string, string],
       facts?: readonly [Said, Said],
     ): never => {
-      lines.forEach((line, at) => {
-        const fact = facts?.[at];
-        say("refused", fact ? englishOf(fact) : line, "warn", fact ? { said: fact } : {});
-      });
+      this.sayRefusal(device, lines, facts);
       throw new RemoteLoginRefusedError(refusal, lines, lines.join(" "));
     };
     const packageMissing = (): never =>
@@ -1036,12 +1037,6 @@ export class Computers {
       );
     const version = work.version(device.id);
     if (!version) return refuse("out-of-reach");
-    // Brought to this Mac's version while its work was saved or its copy
-    // prepared, as by an install by hand there, it is not asked to update again.
-    const caughtUp = () => {
-      const now = work.version(device.id);
-      return now !== undefined && !compareOtherVersion(device, now, this.options);
-    };
     if (!compareOtherVersion(device, version, this.options)) return refuse("current");
     if (!takesUpdate(version.contract)) return refuse("not-updatable");
     // The update order cannot replace a system package there, so nothing is
@@ -1073,10 +1068,7 @@ export class Computers {
         this.sayLetGo(device);
         return this.viewOf(device.id) ?? device;
       }
-      if (caughtUp()) {
-        say("done", remoteLoginWords.updated(device, "running"));
-        return this.viewOf(device.id) ?? device;
-      }
+      if (this.runsThisVersion(device)) return this.ranThisVersion(device);
       let starting = false;
       const start = () => {
         if (starting) return;
@@ -1088,14 +1080,12 @@ export class Computers {
       const published = downloadsThere(device, version.contract)
         ? ((await this.options.download?.(device)) ?? null)
         : null;
+      if (this.runsThisVersion(device)) return this.ranThisVersion(device);
       let answer: WorkUpdateAnswer | undefined;
       if (published) {
         const got = await this.downloadThere(device, published, say);
         // Followed until it came back on this Mac's version.
-        if ("back" in got) {
-          say("done", remoteLoginWords.updated(device, "running"));
-          return this.viewOf(device.id) ?? device;
-        }
+        if ("back" in got) return this.ranThisVersion(device);
         // Not heard from again in the wait, with its download possibly
         // still running: it may update by itself, so nothing says it did not.
         if ("lost" in got) return refused("failed", remoteLoginWords.uncertain(label));
@@ -1115,10 +1105,7 @@ export class Computers {
         // without fetching its copy first: the copy it asks for is served when it asks.
         const unready =
           !runsThisApp && !fallback ? await this.options.prepare?.(device) : undefined;
-        if (caughtUp()) {
-          say("done", remoteLoginWords.updated(device, "running"));
-          return this.viewOf(device.id) ?? device;
-        }
+        if (this.runsThisVersion(device)) return this.ranThisVersion(device);
         if (unready) return refuse(unready);
         // What this Mac sends it, counted as it goes: only a computer that
         // keeps a copy gets one.
@@ -1208,7 +1195,7 @@ export class Computers {
         ...extra,
       });
     const refused = (refusal: RemoteLoginRefusal, lines: readonly [string, string]): never => {
-      for (const line of lines) say("refused", line, "warn");
+      this.sayRefusal(device, lines);
       throw new RemoteLoginRefusedError(refusal, lines, lines.join(" "));
     };
     const version = work.version(device.id);
@@ -1302,7 +1289,7 @@ export class Computers {
           SOURCE_FAILED_WORDS[answer.failed](label),
           m.devicesSourceKeepsVersion(),
         ];
-        for (const line of lines) say("refused", line, "warn");
+        this.sayRefusal(device, lines);
         throw new RemoteLoginRefusedError(
           "failed",
           lines,
@@ -1453,6 +1440,20 @@ export class Computers {
   }
 
   /**
+   * Brought to this Mac's version while its work was saved or its release or
+   * copy prepared, as by an install by hand there: it is not asked again.
+   */
+  private runsThisVersion(device: DeviceView): boolean {
+    const now = this.options.work.version(device.id);
+    return now !== undefined && !compareOtherVersion(device, now, this.options);
+  }
+
+  private ranThisVersion(device: DeviceView): DeviceView {
+    this.sayDone(device, remoteLoginWords.updated(device, "running"));
+    return this.viewOf(device.id) ?? device;
+  }
+
+  /**
    * Resolves true once the computer is connected on this Mac's version,
    * false after the wait, which starts once its answer is in: a download
    * may take longer than the wait.
@@ -1546,15 +1547,7 @@ export class Computers {
     const lines = COMMIT.test(failed)
       ? [m.devicesSourceWentBack({ device: deviceLabel(device) })]
       : remoteLoginWords.wentBack(device, failed);
-    for (const line of lines)
-      this.sayUpdate({
-        type: "device_update",
-        deviceId,
-        name: deviceLabel(device),
-        stage: "done",
-        text: line,
-        tone: "warn",
-      });
+    for (const line of lines) this.sayDone(device, line, "warn");
   }
 
   /** Every project that runs on the computer runs on this Mac from now; answers their names. */
@@ -1611,14 +1604,7 @@ export class Computers {
     this.workSetups.set(deviceId, { report, at: this.options.now() });
     // The copy its background started was gone, so it starts the app there now: said once.
     if (report.copyGone)
-      this.sayUpdate({
-        type: "device_update",
-        deviceId,
-        name: deviceLabel(device),
-        stage: "done",
-        text: m.devicesWorkCopyGone({ device: deviceLabel(device) }),
-        tone: "info",
-      });
+      this.sayDone(device, m.devicesWorkCopyGone({ device: deviceLabel(device) }));
     this.graceTimers.get(deviceId)?.();
     this.graceTimers.delete(deviceId);
     // A run found, or one asked for and not there yet, has its moment to
@@ -1807,6 +1793,26 @@ export class Computers {
   private sayUpdate(event: DeviceUpdateEvent): void {
     this.heard(event.deviceId);
     this.options.emitUpdate?.(event);
+  }
+
+  /** A refusal's lines on the feed, each in English, then whole to its card (`refused`). */
+  private sayRefusal(device: DeviceView, lines: readonly string[], facts?: readonly Said[]): void {
+    const refusal: DeviceUpdateRefusalLine[] = lines.map((text, at) => {
+      const fact = facts?.[at];
+      return fact ? { text: englishOf(fact), said: fact } : { text };
+    });
+    const name = deviceLabel(device);
+    for (const { text, said } of refusal)
+      this.sayUpdate({
+        ...{ type: "device_update", deviceId: device.id, name, stage: "refused", text },
+        ...{ tone: "warn", ...(said ? { said } : {}) },
+      });
+    this.options.refused?.(device.id, refusal);
+  }
+
+  private sayDone(device: DeviceView, text: string, tone: "info" | "warn" = "info"): void {
+    const name = deviceLabel(device);
+    this.sayUpdate({ type: "device_update", deviceId: device.id, name, stage: "done", text, tone });
   }
 
   /**

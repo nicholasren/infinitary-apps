@@ -83,8 +83,11 @@ export async function world(
     inDataFolder?: boolean;
     /** It joined from another Mac, as a command run there joins, so this Mac does not run its app. */
     fromAnotherMac?: boolean;
-    /** Where this Mac's version is published for a Mac to download itself; none for an unpublished one. */
-    download?: UpdateDownload;
+    /**
+     * Where this Mac's version is published for a Mac to download itself;
+     * none for an unpublished one, or the lookup itself when a case holds it.
+     */
+    download?: UpdateDownload | (() => Promise<UpdateDownload | null>);
     /** Its update over Remote Login asks the password of the account there first, as an Ubuntu install does. */
     asksPassword?: boolean;
     /**
@@ -162,7 +165,8 @@ export async function world(
     },
     home: { app: HOME_APP, contract: PROTOCOL_VERSION },
     canSend: () => homeApp !== null,
-    download: async () => options.download ?? null,
+    download: async () =>
+      typeof options.download === "function" ? options.download() : (options.download ?? null),
     ...(options.prepare ? { prepare: options.prepare } : {}),
     ...(options.schedule ? { schedule: options.schedule } : {}),
     ...(options.restartOverSsh ? { restartOverSsh: options.restartOverSsh } : {}),
@@ -173,6 +177,7 @@ export async function world(
       nudge?.updateSaid(event);
     },
     onNote: (line, tone) => notes.push({ line, tone }),
+    refused: (deviceId, lines) => nudge?.refusedWith(deviceId, lines),
     updateWaitMs: options.waitMs ?? 5_000,
     // Remote Login's own update is RemoteLogin's (remoteLoginUpdate.test.ts); this
     // records that the list hands it a Mac added by its address, which goes
@@ -278,11 +283,14 @@ export async function world(
       | "trialSeconds"
       | "sourceRun"
       | "build"
-      | "changes"
-    >,
+    > & {
+      /** Its hello's `systemPackage` read from the installation recorded there, as a joined computer's is. */
+      readsInstallation?: true;
+    },
     background?: BackgroundContext,
     from: string = dataDir,
   ) => {
+    const { readsInstallation, ...own } = versions;
     const started = startHelper({
       dataDir: from,
       say: (said) => lines.push(...said),
@@ -291,8 +299,8 @@ export async function world(
       moveDeps,
       // A computer that keeps its own copy unless a case says otherwise,
       // whatever system runs the test.
-      systemPackage: false,
-      ...versions,
+      ...(readsInstallation ? {} : { systemPackage: false }),
+      ...own,
       ...(background ? { background: { context: background, env: {} } } : {}),
     });
     if (!started.ok) throw new Error(started.reason);
