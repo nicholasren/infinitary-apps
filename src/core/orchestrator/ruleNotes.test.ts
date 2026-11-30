@@ -6,12 +6,15 @@ import { fencedSpans } from "@shared/outsideData";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { openInMemoryDatabase } from "../storage/db";
+import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { ScheduleStore } from "../storage/scheduleStore";
 import { deliverHandoverFile, handoverFileName, keepHandoverFiles } from "../tasks/handoverFiles";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { RULE_NOTES_FILE, RULE_NOTES_LABEL, RuleNotes } from "./ruleNotes";
 import { Scheduler } from "./scheduler";
+import { turnOriginOf } from "./turnOrigins";
+import type { TypedWake } from "./wakes";
 
 /**
  * A rule's notes (docs/automation.md, "A rule's notes"; INF-4208's answer,
@@ -24,10 +27,15 @@ const LEARNED = [
   "- 2026-11-12: Memory warnings are already filed as their own task; do not file them again.",
 ].join("\n");
 
-function setup() {
+function setup(clock: { now?: () => number; notify?: (wake: TypedWake) => void } = {}) {
   const db = openInMemoryDatabase();
   const store = new ScheduleStore(db);
-  const scheduler = new Scheduler({ store, notify: () => {}, broadcastEvent: () => {} });
+  const scheduler = new Scheduler({
+    store,
+    notify: (wake) => clock.notify?.(wake),
+    broadcastEvent: () => {},
+    ...(clock.now ? { now: clock.now } : {}),
+  });
   const tasks = new TaskService({ db, strict: true });
   const home = scratchDir("rule-notes-");
   const handover = (taskId: string) => join(home, taskId, "handover");
@@ -249,10 +257,13 @@ describe("a rule's notes", () => {
   });
 
   // INF-7712 part 4: one intake rule runs at 9 AM, 2 PM and 8 PM; the send
-  // task a morning round's report led to rewrites the notes, and the
-  // afternoon round reads that edit in its brief.
+  // task a morning round's report led to rewrites the notes, and the round
+  // the rule's 2 PM run starts reads that edit in its brief.
   it("reads a send task's edit to the next round of the same rule", async () => {
-    const f = setup();
+    // Monday, November 30, 2026, 8:00 AM in Los Angeles (UTC-8).
+    let now = Date.UTC(2026, 10, 30, 16, 0);
+    const wakes: TypedWake[] = [];
+    const f = setup({ now: () => now, notify: (wake) => wakes.push(wake) });
     const intake = f.scheduler.create(
       {
         kind: "daily",
@@ -269,19 +280,37 @@ describe("a rule's notes", () => {
       "Outside intake",
     );
     f.scheduler.saveNotes(intake.id, LEARNED, { by: "captain" });
-    const round = (id: string) => {
+    /** The round the first mate's turn starts for a run, with the origin that turn saves. */
+    const round = (id: string, wake: TypedWake) => {
       seedTask(f.tasks, {
         id,
         title: "Outside intake round",
         status: "running",
         shape: { kind: "research", deliverable: "answer", unsafe_data_reader: true },
       });
-      f.tasks.capture.saveOrigin(id, { kind: "automation", ruleId: intake.id });
+      const inbox = new InboxStore(openInMemoryDatabase());
+      inbox.enqueue(FIRSTMATE_RECIPIENT, wake, undefined, "scheduled");
+      const [row] = inbox.allFor(FIRSTMATE_RECIPIENT);
+      const origin = row ? turnOriginOf(row, () => undefined)?.origin : undefined;
+      if (!origin) throw new Error("the run's wake names no rule");
+      f.tasks.capture.saveOrigin(id, origin);
       return id;
     };
+    /** The rule's run at `at`, as the scheduler's tick fires it. */
+    const fire = (at: number) => {
+      now = at;
+      const before = wakes.length;
+      f.scheduler.tick(at);
+      const wake = wakes.length > before ? wakes.at(-1) : undefined;
+      if (!wake) throw new Error(`nothing fired at ${new Date(at).toISOString()}`);
+      return wake;
+    };
+    const morning = round("round-9am", fire(Date.UTC(2026, 10, 30, 17, 0)));
+    const afternoon = Date.UTC(2026, 10, 30, 22, 0);
+    expect(f.store.get(intake.id)?.nextFire).toBe(afternoon);
     const send = f.tasks.fileFollowup({
       id: "send",
-      originId: round("round-9am"),
+      originId: morning,
       title: "Send the round's replies",
       goal: "Each drafted reply is posted.",
       why: "The round drafted two replies.",
@@ -293,7 +322,7 @@ describe("a rule's notes", () => {
     const edited = `${LEARNED}\n- Issue 90's reply is held: its fix is not released yet.`;
     await writeFile(path, edited);
     await f.report(send, [path]);
-    const section = (await f.notes.briefSection(round("round-2pm"))) ?? "";
+    const section = (await f.notes.briefSection(round("round-2pm", fire(afternoon)))) ?? "";
     const [span] = fencedSpans(section);
     expect(span).toMatchObject({ label: RULE_NOTES_LABEL, words: `\n${edited}\n`, closed: true });
     expect(existsSync(join(f.home, "round-2pm"))).toBe(false);

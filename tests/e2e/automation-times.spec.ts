@@ -12,9 +12,10 @@ import { focusOn, pressKey, runFromSearch, typeInto, untilFocused } from "./wind
  *
  * - Promised result: by keys alone, a new automation that runs every day
  *   gains two more times with Add a time, previews its next three runs at
- *   those times, refuses a time given twice, reads as running at all three
- *   in the review, and is saved and turned on with all three; reopened,
- *   Remove takes one away and the save keeps the other two.
+ *   those times, refuses a time given twice or ten minutes from another,
+ *   reads as running at all three with those next three runs in the
+ *   review, and is saved and turned on with all three; reopened, Remove
+ *   takes one away and the save keeps the other two.
  * - Data: none before the launch; the rule is made in the journey.
  * - Completion signal: the When caption's next dates, the review's words,
  *   then the rule as the app reads it (`automation.list`).
@@ -91,13 +92,25 @@ test("an automation saved by keys runs at each of its times a day", async () => 
   await typeInto(twice, "0200P");
   await expect(caption).toHaveText(m.settingsAutomationTimeTwice());
   await pressKey(sheet.locator('[data-automation-remove-time="2"]'), "Enter");
+  await pressKey(add, "Enter");
+  await untilFocused(twice);
+  await typeInto(twice, "0210P");
+  await expect(caption).toHaveText(m.settingsAutomationTimesApart({ minutes: "15" }));
+  await pressKey(sheet.locator('[data-automation-remove-time="2"]'), "Enter");
   await expect(sheet.locator("[data-automation-also-time]")).toHaveCount(2);
   const prompt = sheet.locator("#automation-prompt");
   await focusOn(prompt);
   await typeInto(prompt, "Outside intake round at {{scheduled time}}.");
+  const reviewFrom = await page.evaluate(() => Date.now());
   await pressKey(sheet.locator("[data-automation-enable]"), "Enter");
   const turnOn = sheet.locator("[data-automation-turn-on]");
   await untilFocused(turnOn);
+  const reviewTo = await page.evaluate(() => Date.now());
+  const reviewText = (await sheet.locator("[data-automation-review]").textContent()) ?? "";
+  const shown = [reviewFrom, reviewTo].map((from) =>
+    nextThree(from).every((at) => reviewText.includes(automationDateWords(at))),
+  );
+  expect(shown).toContain(true);
   const three = [
     { hour: 14, minute: 0 },
     { hour: 20, minute: 0 },
