@@ -280,6 +280,9 @@ private struct PhoneConversationRoundView: View {
     }
 
     private var you: some View {
+        // A message that sent only pictures or files shows its rows alone, as on the Mac; the strip keeps its cue.
+        let rowsOnly = round.kind != .choice && round.shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (round.sent != nil || !round.files.isEmpty)
         let words = round.kind == .choice ? PhoneMessages.shellConversationChose(label: round.you)
             : round.cue
         return BubbleColumn {
@@ -293,11 +296,13 @@ private struct PhoneConversationRoundView: View {
                         Text(PhoneMessages.shellLastTurnReverted()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                             .fixedSize().accessibilityIdentifier("conversation-reverted")
                     }
-                    Text(words).font(PhoneFont.callout).strikethrough(round.takenBack)
-                        .foregroundStyle(round.takenBack ? PhoneTheme.muted : PhoneTheme.text).textSelection(.enabled)
-                        .padding(.vertical, 6).padding(.horizontal, 12)
-                        .background(PhoneTheme.text.opacity(round.takenBack ? 0.04 : 0.1), in: PhoneConversationBubble())
-                        .accessibilityIdentifier("conversation-you")
+                    if !rowsOnly {
+                        Text(words).font(PhoneFont.callout).strikethrough(round.takenBack)
+                            .foregroundStyle(round.takenBack ? PhoneTheme.muted : PhoneTheme.text).textSelection(.enabled)
+                            .padding(.vertical, 6).padding(.horizontal, 12)
+                            .background(PhoneTheme.text.opacity(round.takenBack ? 0.04 : 0.1), in: PhoneConversationBubble())
+                            .accessibilityIdentifier("conversation-you")
+                    }
                 }
                 PhoneSentRows(sent: round.sent, files: round.files)
                 // A replacement folds the words it replaced under Edited. A DisclosureGroup is not used: it
