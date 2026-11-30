@@ -1213,7 +1213,7 @@ struct PhoneCardPane: View {
         return Button { turnOver(back: true) } label: {
             HStack(spacing: PhoneTheme.space2) {
                 Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.mono).foregroundStyle(PhoneCardThread.color(who))
-                Text(last?["text"].text ?? "").font(PhoneFont.caption).lineLimit(1)
+                Text(last.map(PhoneSentLine.cue) ?? "").font(PhoneFont.caption).lineLimit(1)
                     .foregroundStyle(who == "host" ? PhoneTheme.muted : PhoneTheme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(state).font(PhoneFont.mono).foregroundStyle(unread > 0 && !working ? PhoneTheme.accent : PhoneTheme.muted)

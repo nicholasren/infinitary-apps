@@ -66,7 +66,7 @@ struct PhoneCarryLine: View {
 }
 
 /// What went with a past card's closing choice from its field, as the Mac's past card shows it: the lead with its words,
-/// its notes as a sent reply draws them, and its pictures by name.
+/// its notes as a sent reply draws them, and its pictures small, or by name when the computer kept no link to them.
 struct PhonePastCarried: View {
     let words: String?
     let carried: PhoneJSON
@@ -80,7 +80,9 @@ struct PhonePastCarried: View {
             PhoneThreadNotes(notes: carried["notes"].list, onReveal: nil).accessibilityIdentifier("past-sent-notes")
         }
         let names = carried["pictures"].list.compactMap(\.text)
-        if !names.isEmpty {
+        if let sent = PhoneSentPictures(carried["sent"]) {
+            PhoneSentPictureRow(sent: sent)
+        } else if !names.isEmpty {
             Text(PhoneMessages.cardPastPictures(count: names.count, names: PhoneFormats.list(names)))
                 .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).accessibilityIdentifier("past-sent-pictures")
         }

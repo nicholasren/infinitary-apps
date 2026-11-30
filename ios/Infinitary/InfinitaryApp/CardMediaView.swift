@@ -7,6 +7,8 @@ import SwiftUI
 struct CardMediaView: View {
     let presentation: PhoneJSON
     let session: ReadOnlySession
+    /// The viewer's own title in place of the picture's kind, as for the pictures the captain sent.
+    var title: String? = nil
     @State private var index = 0
     @State private var recording: MemoryCardRecording?
     @State private var gif: String?
@@ -62,9 +64,9 @@ struct CardMediaView: View {
                     }
                 }
             }.background(PhoneTheme.background)
-                .phoneTitle(presentation["type"].text == "demo" ? PhoneMessages.phoneMediaTitleRecording()
+                .phoneTitle(title ?? (presentation["type"].text == "demo" ? PhoneMessages.phoneMediaTitleRecording()
                     : (pictures.indices.contains(index) && pictures[index]["src"].text?.hasPrefix(CardDrawing.prefix) == true)
-                        ? PhoneMessages.phoneMediaTitleDiagram() : PhoneMessages.phoneMediaTitlePicture())
+                        ? PhoneMessages.phoneMediaTitleDiagram() : PhoneMessages.phoneMediaTitlePicture()))
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button(PhoneMessages.phoneCommonDone()) { dismiss() } } }
         }.onAppear { index = Int(presentation["index"].numeric ?? 0); playGif = presentation["play"].flag }
             .task { if presentation["type"].text == "demo" { await loadRecording() } }

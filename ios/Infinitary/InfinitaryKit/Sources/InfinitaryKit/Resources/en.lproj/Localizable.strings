@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "Your Secrets came with your first mate, sealed so only this computer can open them. Its keychain was locked or busy, so they are not open yet. Unlock it on this computer, then press Try again.";
 "secretsMoveWaitingRetry" = "Try again";
 "secretsMoveWaitingTitle" = "Your Secrets wait for this computer's keychain";
+"sentFilePasted" = "Pasted text";
+"sentPictureGone" = "Its saved copy is gone";
+"sentPictureUnnamed" = "Picture";
+"sentPicturesViewerTitle" = "Pictures you sent";
 "settingsAddProjectAdd" = "Add";
 "settingsAddProjectAddFolder" = "Add folder";
 "settingsAddProjectAdded" = "Added %1$@.";

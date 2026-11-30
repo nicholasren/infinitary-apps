@@ -36,6 +36,8 @@ public enum PhoneContract {
     public static let takeBackMessage = "take-back-message"
     public static let ownThemesWorked = "own-themes-worked"
     public static let crewGrouping = "crew-grouping"
+    public static let sentPictures = "sent-pictures"
+    public static let sentFiles = "sent-files"
     public static let takeBackWindowMs: Double = 60000
     public static let cards = "inf:cards:list"
     public static let feed = "inf:feed:recent"
@@ -148,6 +150,7 @@ public enum PhoneRequest: String, Sendable {
     case crewGrouping = "inf:settings:crew-grouping:get"
     case crewGroupingSet = "inf:settings:crew-grouping:set"
     case ownThemes = "inf:settings:own-themes:get"
+    case sentPicture = "inf:pictures:sent"
     public var changes: Bool {
         switch self { case .converse, .run, .pin, .steer, .interrupt, .secretEnroll, .secretDecide, .secretKeep, .secretBring, .signIn, .signInReturn, .signInCancel, .integrationRemove, .keepClient, .integrationCheck, .automationState, .automationPauseAll, .automationSave, .projectConfigure, .runbookSet, .homeUpdateInstall, .homeUpdateLater, .devicesPush, .takeBack, .crewGroupingSet: true; default: false }
     }

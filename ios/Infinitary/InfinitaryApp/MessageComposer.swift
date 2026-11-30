@@ -301,7 +301,7 @@ struct MessageComposer: View {
         let choice = round.kind == .choice
         // A message taken back, as on the Mac: its words struck in the muted colour, its bubble faint.
         let struck = round.takenBack
-        let words = WholeWordsLine(words: round.you.isEmpty ? PhoneMessages.phoneComposerPictureOnly() : round.you)
+        let words = WholeWordsLine(words: round.cue)
             .strikethrough(struck).foregroundStyle(struck ? PhoneTheme.muted : PhoneTheme.text)
             .padding(.vertical, 4).padding(.horizontal, 12)
             .background(choice ? Color.clear : PhoneTheme.text.opacity(struck ? 0.04 : 0.1), in: shape)
@@ -390,7 +390,7 @@ struct MessageComposer: View {
 
     /// Edit on the newest message: its words come back to the box, in front of anything typed, marked as replacing it.
     private func edit(_ round: PhoneConversationRound, ask: String) {
-        text = text.isEmpty ? round.you : round.you + "\n" + text
+        text = text.isEmpty ? round.shown : round.shown + "\n" + text
         replacing = ask
         messageContext.replyTucked = false
         focused = true

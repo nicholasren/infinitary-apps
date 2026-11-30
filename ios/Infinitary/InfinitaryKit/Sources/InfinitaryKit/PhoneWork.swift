@@ -12,6 +12,9 @@ public struct PhoneLastTurn: Decodable, Sendable {
     public internal(set) var sentAt: Double? = nil
     /// The captain took the message back.
     public internal(set) var takenBack: Bool? = nil
+    /// With `files`: what the captain typed, without the previews `you` holds for the first mate (`sent-files`).
+    public internal(set) var words: String? = nil
+    public internal(set) var files: [PhoneSentFile]? = nil
     public struct Reply: Decodable, Sendable {
         public let text: String
         public let problem: Bool?
@@ -28,7 +31,9 @@ public struct PhoneLastTurn: Decodable, Sendable {
 
     /// This newest round as the older one, once a newer message is sent.
     public var round: PhoneLastRound {
-        PhoneLastRound(you: you, reply: reply, askId: askId, sentAt: sentAt, takenBack: takenBack)
+        var round = PhoneLastRound(you: you, reply: reply, askId: askId, sentAt: sentAt, takenBack: takenBack)
+        round.words = words; round.files = files
+        return round
     }
 }
 
@@ -39,6 +44,8 @@ public struct PhoneLastRound: Decodable, Sendable {
     public internal(set) var askId: String? = nil
     public internal(set) var sentAt: Double? = nil
     public internal(set) var takenBack: Bool? = nil
+    public internal(set) var words: String? = nil
+    public internal(set) var files: [PhoneSentFile]? = nil
     public init(you: String, reply: PhoneLastTurn.Reply?, askId: String? = nil, sentAt: Double? = nil, takenBack: Bool? = nil) {
         self.you = you; self.reply = reply; self.askId = askId; self.sentAt = sentAt; self.takenBack = takenBack
     }

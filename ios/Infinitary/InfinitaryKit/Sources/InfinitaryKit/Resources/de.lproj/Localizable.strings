@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "Deine Geheimnisse sind mit deinem ersten Offizier gekommen, so versiegelt, dass nur dieser Computer sie öffnen kann. Sein Schlüsselbund war gesperrt oder belegt, daher sind sie noch nicht geöffnet. Entsperre ihn auf diesem Computer und wähle dann „Erneut versuchen“.";
 "secretsMoveWaitingRetry" = "Erneut versuchen";
 "secretsMoveWaitingTitle" = "Deine Geheimnisse warten auf den Schlüsselbund dieses Computers";
+"sentFilePasted" = "Eingefügter Text";
+"sentPictureGone" = "Die gespeicherte Kopie ist nicht mehr da";
+"sentPictureUnnamed" = "Bild";
+"sentPicturesViewerTitle" = "Von dir gesendete Bilder";
 "settingsAddProjectAdd" = "Hinzufügen";
 "settingsAddProjectAddFolder" = "Ordner hinzufügen";
 "settingsAddProjectAdded" = "%1$@ hinzugefügt.";

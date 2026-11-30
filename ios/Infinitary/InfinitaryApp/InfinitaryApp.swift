@@ -348,6 +348,7 @@ struct PhoneView: View {
             .environment(\.phoneOpenSettings) { place in settings = PhoneSettingsOpening(place: place) }
             .environment(\.phoneOpenComputer) { settings = PhoneSettingsOpening(place: nil, computer: true) }
             .environment(\.phoneOpenFilter) { filtering = true }
+            .environment(\.phoneSentSession, session)
             .environment(\.phoneGlanceOpening, model.glanceOpening)
             .environment(\.phonePushAsking, pushes?.asking == true)
             // The sample's made-up work never reaches the Home Screen widgets, which keep saying no computer is joined.

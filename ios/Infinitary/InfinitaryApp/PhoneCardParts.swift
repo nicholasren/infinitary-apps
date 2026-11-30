@@ -424,11 +424,15 @@ private struct PhoneThreadMessage: View {
                     Text(time).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
                 }
             }
-            if !(message["text"].text ?? "").isEmpty || message["notes"].list.isEmpty {
-                Text(Self.linkedWords(message["text"].text ?? "")).textSelection(.enabled)
+            let sent = who == "captain" ? PhoneSentPictures(message["sent"]) : nil
+            let files = who == "captain" ? PhoneSentFile.list(message["files"]) : []
+            let words = PhoneSentLine.words(message)
+            if !words.isEmpty || (message["notes"].list.isEmpty && sent == nil && files.isEmpty) {
+                Text(Self.linkedWords(words)).textSelection(.enabled)
                     .foregroundStyle(who == "host" ? PhoneTheme.secondary : PhoneTheme.text)
             }
             if !message["notes"].list.isEmpty { PhoneThreadNotes(notes: message["notes"].list, onReveal: onNote) }
+            PhoneSentRows(sent: sent, files: files)
             let contributor = PhoneCardWords.contributor(
                 host: who == "host",
                 label: message["contributor"]["label"].text,

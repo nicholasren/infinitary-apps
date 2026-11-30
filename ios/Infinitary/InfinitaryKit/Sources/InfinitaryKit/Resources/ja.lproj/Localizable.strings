@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "シークレットは、このコンピューターだけが開けるように封をして一等航海士と一緒に届きました。キーチェーンがロック中か使用中だったため、まだ開いていません。このコンピューターでロックを解除してから「もう一度試す」を押してください。";
 "secretsMoveWaitingRetry" = "もう一度試す";
 "secretsMoveWaitingTitle" = "シークレットはこのコンピューターのキーチェーンを待っています";
+"sentFilePasted" = "貼り付けたテキスト";
+"sentPictureGone" = "保存したコピーがありません";
+"sentPictureUnnamed" = "画像";
+"sentPicturesViewerTitle" = "送信した画像";
 "settingsAddProjectAdd" = "追加";
 "settingsAddProjectAddFolder" = "フォルダを追加";
 "settingsAddProjectAdded" = "%1$@ を追加しました。";

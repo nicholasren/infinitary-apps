@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "Tus Secretos llegaron con tu primer oficial, sellados para que solo esta computadora pueda abrirlos. Su llavero estaba bloqueado u ocupado, así que aún no están abiertos. Desbloquéalo en esta computadora y luego pulsa Volver a intentar.";
 "secretsMoveWaitingRetry" = "Volver a intentar";
 "secretsMoveWaitingTitle" = "Tus Secretos esperan al llavero de esta computadora";
+"sentFilePasted" = "Texto pegado";
+"sentPictureGone" = "Su copia guardada ya no está";
+"sentPictureUnnamed" = "Imagen";
+"sentPicturesViewerTitle" = "Imágenes que enviaste";
 "settingsAddProjectAdd" = "Agregar";
 "settingsAddProjectAddFolder" = "Agregar carpeta";
 "settingsAddProjectAdded" = "Se agregó %1$@.";

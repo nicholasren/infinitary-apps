@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "Seus Segredos chegaram com seu imediato, selados para que só este computador possa abri-los. O chaveiro dele estava bloqueado ou ocupado, então eles ainda não foram abertos. Desbloqueie-o neste computador e toque em Tentar de novo.";
 "secretsMoveWaitingRetry" = "Tentar de novo";
 "secretsMoveWaitingTitle" = "Seus Segredos esperam o chaveiro deste computador";
+"sentFilePasted" = "Texto colado";
+"sentPictureGone" = "A cópia salva não existe mais";
+"sentPictureUnnamed" = "Imagem";
+"sentPicturesViewerTitle" = "Imagens que você enviou";
 "settingsAddProjectAdd" = "Adicionar";
 "settingsAddProjectAddFolder" = "Adicionar pasta";
 "settingsAddProjectAdded" = "%1$@ adicionado.";

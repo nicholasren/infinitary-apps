@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "你的机密随大副一起到达，已密封，只有这台电脑能打开。它的钥匙串当时已锁定或正忙，所以还没有打开。请在这台电脑上解锁，然后按“重试”。";
 "secretsMoveWaitingRetry" = "重试";
 "secretsMoveWaitingTitle" = "你的机密正在等待这台电脑的钥匙串";
+"sentFilePasted" = "粘贴的文本";
+"sentPictureGone" = "已保存的副本不见了";
+"sentPictureUnnamed" = "图片";
+"sentPicturesViewerTitle" = "你发送的图片";
 "settingsAddProjectAdd" = "添加";
 "settingsAddProjectAddFolder" = "添加文件夹";
 "settingsAddProjectAdded" = "已添加 %1$@。";

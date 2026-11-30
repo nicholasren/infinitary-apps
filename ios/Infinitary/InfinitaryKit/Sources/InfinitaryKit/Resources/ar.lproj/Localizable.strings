@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "وصلت أسرارك مع نائب القبطان مختومة بحيث لا يفتحها إلا هذا الحاسوب. كانت سلسلة مفاتيحه مقفلة أو مشغولة، لذا لم تُفتح بعد. افتحها على هذا الحاسوب، ثم اضغط «إعادة المحاولة».";
 "secretsMoveWaitingRetry" = "إعادة المحاولة";
 "secretsMoveWaitingTitle" = "أسرارك تنتظر سلسلة مفاتيح هذا الحاسوب";
+"sentFilePasted" = "نص ملصق";
+"sentPictureGone" = "لم تعد نسختها المحفوظة موجودة";
+"sentPictureUnnamed" = "صورة";
+"sentPicturesViewerTitle" = "الصور التي أرسلتها";
 "settingsAddProjectAdd" = "إضافة";
 "settingsAddProjectAddFolder" = "إضافة مجلد";
 "settingsAddProjectAdded" = "أُضيف %1$@.";

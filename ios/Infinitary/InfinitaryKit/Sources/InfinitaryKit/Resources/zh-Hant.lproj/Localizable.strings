@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "你的機密隨大副一起到達，已密封，只有這台電腦能開啟。它的鑰匙圈當時已鎖定或正忙，所以還沒有開啟。請在這台電腦上解鎖，然後按「再試一次」。";
 "secretsMoveWaitingRetry" = "再試一次";
 "secretsMoveWaitingTitle" = "你的機密正在等待這台電腦的鑰匙圈";
+"sentFilePasted" = "貼上的文字";
+"sentPictureGone" = "已儲存的副本不見了";
+"sentPictureUnnamed" = "圖片";
+"sentPicturesViewerTitle" = "你傳送的圖片";
 "settingsAddProjectAdd" = "加入";
 "settingsAddProjectAddFolder" = "加入資料夾";
 "settingsAddProjectAdded" = "已加入 %1$@。";

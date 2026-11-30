@@ -3051,6 +3051,10 @@
 "secretsMoveWaitingBody" = "Vos Secrets sont arrivés avec votre second, scellés pour que seul cet ordinateur puisse les ouvrir. Son trousseau était verrouillé ou occupé, ils ne sont donc pas encore ouverts. Déverrouillez-le sur cet ordinateur, puis appuyez sur Réessayer.";
 "secretsMoveWaitingRetry" = "Réessayer";
 "secretsMoveWaitingTitle" = "Vos Secrets attendent le trousseau de cet ordinateur";
+"sentFilePasted" = "Texte collé";
+"sentPictureGone" = "Sa copie enregistrée a disparu";
+"sentPictureUnnamed" = "Image";
+"sentPicturesViewerTitle" = "Images que vous avez envoyées";
 "settingsAddProjectAdd" = "Ajouter";
 "settingsAddProjectAddFolder" = "Ajouter le dossier";
 "settingsAddProjectAdded" = "%1$@ ajouté.";

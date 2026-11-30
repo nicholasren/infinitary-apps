@@ -63,8 +63,21 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
     /// the last turn does not hold, or from an older computer.
     public internal(set) var askId: String?
     public internal(set) var sentAt: Double?
+    /// What the captain sent beside his words (`sent-pictures`, `sent-files`): the pictures, read one by one, and the
+    /// text files by name and size, with `words` his typed words without their previews.
+    public let sent: PhoneSentPictures?
+    public let files: [PhoneSentFile]
+    public let words: String?
 
-    private enum Keys: String, CodingKey { case id, at, kind, you, label, card, reply, answer, through, takenBack, replaces }
+    /// The captain's words as the phone shows them: what he typed, never a file's preview the first mate read.
+    public var shown: String { words ?? you }
+    /// One line for the round where it has no room for its rows: the words, or what it sent when it sent nothing else.
+    public var cue: String {
+        guard shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return shown }
+        return files.first?.shownName ?? PhoneMessages.phoneComposerPictureOnly()
+    }
+
+    private enum Keys: String, CodingKey { case id, at, kind, you, label, card, reply, answer, through, takenBack, replaces, sent, files, words }
 
     public init(from decoder: Decoder) throws {
         let keys = try decoder.container(keyedBy: Keys.self)
@@ -81,6 +94,10 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
         takenBack = try keys.decodeIfPresent(Bool.self, forKey: .takenBack) ?? false
         replaces = try keys.decodeIfPresent(String.self, forKey: .replaces)
         askId = nil; sentAt = nil
+        // A shape this phone does not know is left out, as the Mac's view leaves it, never a round lost.
+        sent = (try? keys.decodeIfPresent(PhoneSentPictures.self, forKey: .sent)).flatMap { $0 }
+        files = (try? keys.decodeIfPresent([PhoneSentFile].self, forKey: .files)).flatMap { $0 } ?? []
+        words = try keys.decodeIfPresent(String.self, forKey: .words)
     }
 
     /// A message the phone holds before the computer read it: the last turn's.
@@ -88,6 +105,7 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
         self.id = id; at = 0; kind = .message; you = round.you; card = nil
         reply = round.reply.map(Reply.init); answer = nil; through = false; typedAsMessage = false
         takenBack = round.takenBack == true; replaces = nil; askId = round.askId; sentAt = round.sentAt
+        sent = nil; files = round.files ?? []; words = round.words
     }
 
     /// The same round with what the last turn holds of it: the reply line, which a live reply reaches first, the id and
