@@ -384,13 +384,14 @@ Ubuntu 24.04 and 26.04 added by address run from Infinitary's Ubuntu package, no
 The owner turns on that computer's SSH server, then types the address and, when the package is missing or another version, that account's password once.
 The look also reads whether the account may install software (`sudo -n true`) and the installed `infinitary` version.
 An account that may not is refused as `cannot-install`, unless the package already matches this computer's version, in which case no password is asked.
-This computer gets the deb for its own version from the tap, checks it, and sends it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`).
-Root copies the received deb from the account's cache into a root-owned directory under `/tmp`, checks that copy against the SHA-256, and gives only that copy to `apt-get`.
-A deb whose install does not go ahead, because the computer already runs this computer's version, is deleted from the account's cache as that account (`DISCARD_DEB`): only that file and only while it holds the bytes sent, deleted from inside the folder the receive made directly in the cache once that folder is known again by the inode number the receive read as it made it, so a link, another folder or other bytes put in its place before or during the cleanup are left alone, then the folder, once its name is checked to be that folder again and while it is empty.
-The update's end does not wait for it, and a deb it could not delete is logged.
-Only after verification does root allow apt's unprivileged reader into the directory; unverified contents stay private even if the received path points at a root-only file.
-The directory and package allow apt's unprivileged reader to read, but only root may change them, so replacing the account's received file cannot change what apt installs.
-Root removes its private directory on exit, including a failed copy, check or install; a successful install also removes the received deb.
+This computer gets the deb for its own version from the tap, checks it, and sends it to root there in one session that also installs it (`RemoteLoginUbuntu`, `src/core/devices/remoteLoginUbuntu.ts`; `STAGE_AS_ROOT`).
+That session gives sudo the password first, when one is needed, and sends the deb only once sudo let root's step run, so no byte of it is ever read as a password; a password sudo refused ends the session with nothing sent.
+Root receives the deb into a directory of its own under `/tmp`, checks it against the SHA-256, and installs it only when this computer says the install is still needed; the account's own files, its cache included, are never read, written or deleted.
+A deb whose install does not go ahead, because the computer already runs this computer's version, is never installed: root's step ends and removes its directory as it exits, and the update's end does not wait for it.
+Root then copies the deb into a second root-owned directory, checks that copy, and gives only that copy to `apt-get`.
+Only after verification does root allow apt's unprivileged reader into the directory; unverified contents stay private.
+The directory and package allow apt's unprivileged reader to read, but only root may change them.
+Root removes both directories on exit, including a failed send, check or install.
 `apt-get` brings git, Xvfb and the libraries, and the package's install script loads the AppArmor profile, so Ubuntu's limit and the sandbox both stay on.
 The same step turns on linger for that account, so its work keeps running after that user logs out.
 Where systemd does not run, as in a container or WSL without it, linger fails and the install still stands: the step says so on a line of its own (`LINGER_OFF_LINE`), and the add or update goes on.

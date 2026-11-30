@@ -115,6 +115,8 @@ export type RunSshOptions = {
   idleTimeoutMs?: number;
   /** Returns true for new bytes; activity.end() hands silent checking/start work to its backstop. */
   onLine?: (line: string, activity: SshActivity) => boolean;
+  /** Hears the kept end of stderr each time more of it arrives. */
+  onStderr?: (kept: string) => void;
   /** Backstop for silent work: after activity.end() with an idle deadline, immediately otherwise. */
   timeoutMs?: number;
 };
@@ -208,6 +210,7 @@ export function runSsh(options: RunSshOptions): Promise<SshResult> {
     });
     child.stderr?.on("data", (chunk: Buffer) => {
       stderr = keep(stderr, chunk);
+      options.onStderr?.(stderr);
     });
     const finish = (code: number | null) => {
       if (settled) return;

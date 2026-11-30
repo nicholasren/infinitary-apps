@@ -182,9 +182,33 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     });
     expect(readdirSync(record)).not.toContain("installed.deb");
     writeInstalled(them.work, { app: null, service: null });
+    // Every folder made there is written down, root's staging one included.
+    const made = join(scratchDir("infinitary-ubuntu-made-"), "made");
+    writeFileSync(made, "");
+    writeFileSync(
+      join(there.bin, "mktemp"),
+      `#!/bin/sh\nd="$(/usr/bin/mktemp "$@")" || exit 1\nprintf '%s\\n' "$d" >> ${shellWord(made)}\nprintf '%s\\n' "$d"\n`,
+      { mode: 0o755 },
+    );
+    const stagingFolders = () =>
+      readFileSync(made, "utf8")
+        .split("\n")
+        .filter((dir) => dir.includes("infinitary-stage-"));
+    const stagedNow = () => stagingFolders().some((dir) => existsSync(join(dir, "infinitary.deb")));
+    // The account's own cache, with an earlier staged folder of its own, is never touched.
     const cache = join(them.home, ".cache");
-    const staged = () =>
-      existsSync(cache) && readdirSync(cache).some((name) => name.startsWith("firstmate-"));
+    mkdirSync(join(cache, "firstmate-earlier"), { recursive: true });
+    writeFileSync(join(cache, "firstmate-earlier", "infinitary.deb"), "another installer");
+    writeFileSync(join(cache, "notes"), "kept");
+    const cacheNow = () =>
+      readdirSync(cache, { recursive: true, encoding: "utf8" })
+        .sort()
+        .map((name) =>
+          name.endsWith(".deb") || name === "notes"
+            ? `${name}: ${readFileSync(join(cache, name), "utf8")}`
+            : name,
+        );
+    const cacheBefore = cacheNow();
     /** Brought to this Mac's version once `now` holds, as by an install by hand there. */
     const caughtUpOnce = (now: () => boolean) => () => {
       if (now()) throw caughtUp;
@@ -213,42 +237,35 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     ).rejects.toBe(caughtUp);
     expect(lookup).toHaveBeenCalledTimes(2);
     expect(sendingSince(heardNow)).toEqual([]);
-    expect(staged()).toBe(false);
-    // Brought there while its package was sent: it installs nothing, and its
-    // end waits for no cleanup; the staged package is deleted after, and a
-    // folder the cleanup could not remove is logged.
-    const held = join(record, "rmdir-held");
-    const release = join(record, "rmdir-release");
+    expect(stagingFolders()).toEqual([]);
+    // Brought there once its package arrived: it installs nothing, its end
+    // waits for no cleanup, and root's step removes its staging folder after.
+    const held = join(record, "rm-held");
+    const release = join(record, "rm-release");
     writeFileSync(
-      join(there.bin, "rmdir"),
-      `#!/bin/sh\ntouch ${shellWord(held)}\nn=0\nwhile [ ! -e ${shellWord(release)} ] && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done\nexit 1\n`,
+      join(there.bin, "rm"),
+      `#!/bin/sh\ntouch ${shellWord(held)}\nn=0\nwhile [ ! -e ${shellWord(release)} ] && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done\nexec /bin/rm "$@"\n`,
       { mode: 0o755 },
     );
-    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    // A failed check below still lets the held cleanup go and unmutes warnings.
-    onTestFinished(() => {
-      writeFileSync(release, "");
-      warned.mockRestore();
-    });
+    // A failed check below still lets the held cleanup go.
+    onTestFinished(() => writeFileSync(release, ""));
     await expect(
-      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(staged) }),
+      at.remote.update(grant.deviceId, { ...confirmed, stillNeeded: caughtUpOnce(stagedNow) }),
     ).rejects.toBe(caughtUp);
     expect(readdirSync(record)).not.toContain("installed.deb");
     expect(existsSync(release)).toBe(false);
     await expect.poll(() => existsSync(held)).toBe(true);
-    const left = readdirSync(cache).filter((name) => name.startsWith("firstmate-"));
-    expect(left.flatMap((name) => readdirSync(join(cache, name)))).toEqual([]);
-    expect(warned).not.toHaveBeenCalled();
+    expect(stagedNow()).toBe(true);
     writeFileSync(release, "");
-    await expect
-      .poll(() => warned.mock.calls.map((call) => String(call[0])))
-      .toContain(`[devices] could not delete the package sent to ${deviceLabel(named)}.`);
-    warned.mockRestore();
-    rmSync(join(there.bin, "rmdir"));
-    for (const name of left) rmSync(join(cache, name), { recursive: true });
-    // Brought there once sudo refused its password: nothing was installed,
-    // so no wrong password is said or asked again, and its package is deleted.
+    await expect.poll(() => stagingFolders().filter((dir) => existsSync(dir))).toEqual([]);
+    expect(cacheNow()).toEqual(cacheBefore);
+    rmSync(join(there.bin, "rm"));
+    rmSync(held);
+    rmSync(release);
+    writeFileSync(made, "");
+    // Brought there once sudo refused its password: nothing was sent or
+    // installed, so no wrong password is said or asked again. sudo asks again
+    // on its input, as the real one does, and is given nothing more.
     const sudo = readFileSync(there.sudo);
     const rejected = join(record, "sudo-rejected");
     writeFileSync(
@@ -256,7 +273,10 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       [
         "#!/bin/sh",
         'if [ "$1 $2" = "-n true" ]; then echo "sudo: a password is required" >&2; exit 1; fi',
-        `read -r _; touch ${shellWord(rejected)}; echo "Sorry, try again." >&2; exit 1`,
+        "n=0",
+        `while [ "$n" -lt 3 ] && IFS= read -r _; do printf 'tried\\n' >> ${shellWord(rejected)}; echo "Sorry, try again." >&2; n=$((n + 1)); done`,
+        'echo "sudo: $n incorrect password attempts" >&2',
+        "exit 1",
         "",
       ].join("\n"),
     );
@@ -273,9 +293,10 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         stillNeeded: caughtUpOnce(() => existsSync(rejected)),
       }),
     ).rejects.toBe(caughtUp);
-    expect(existsSync(rejected)).toBe(true);
+    expect(readFileSync(rejected, "utf8")).toBe("tried\n");
     expect(refusedSince(heardNow)).toEqual([]);
-    await expect.poll(staged).toBe(false);
+    expect(stagingFolders()).toEqual([]);
+    expect(cacheNow()).toEqual(cacheBefore);
     writeFileSync(there.sudo, sudo);
     // Brought there once its installer ran: what the installer answered is said.
     const aptGet = readFileSync(join(there.bin, "apt-get"));
@@ -293,6 +314,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     expect(refusedSince(heardNow).map((event) => event.text)).toEqual(failedLines);
     writeFileSync(join(there.bin, "apt-get"), aptGet);
     rmSync(join(record, "apt-get"));
+    const named = at.pairing.list()[0] ?? { name: "Ubuntu worker" };
     // Brought there once its install could not keep its work running after
     // logout: that is still said, with nothing restarted there.
     const loginctl = readFileSync(join(there.bin, "loginctl"));
@@ -404,10 +426,11 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
 
       expect(device).toMatchObject({ kind: "work", remoteLogin: sshd.address });
       expect(at.pairing.list()).toEqual([expect.objectContaining({ id: device.id })]);
-      // apt installed the package the release published, and root's step deleted it after.
+      // apt installed the package the release published, and nothing of it is left in the account's cache.
       expect(readFileSync(join(record, "installed.deb"))).toEqual(deb);
       const cache = join(them.home, ".cache");
-      expect(readdirSync(cache).flatMap((folder) => readdirSync(join(cache, folder)))).toEqual([]);
+      const left = existsSync(cache) ? readdirSync(cache, { recursive: true }) : [];
+      expect(left.filter((name) => String(name).endsWith(".deb"))).toEqual([]);
       expect(readFileSync(join(record, "loginctl"), "utf8")).toContain("enable-linger");
       // The package's own program joined on the captain's yes here, asking nothing there,
       // and starts at the next login there.

@@ -116,67 +116,14 @@ export const UBUNTU_KEPT_LINES: readonly string[] = [
   "fi",
 ];
 
-/**
- * Receives the deb on its input into this user's cache, checks `$1` (its
- * SHA-256) and says where it is and the inode number of the folder it made,
- * read as that folder is made, which `DISCARD_DEB` takes to know that folder
- * again. Exit 4: it did not arrive whole.
- */
-// i18n-exempt: a shell script run on that computer, never shown to a person.
-export const RECEIVE_DEB = [
-  "umask 077",
-  'C="${XDG_CACHE_HOME:-$HOME/.cache}"',
-  'mkdir -p "$C" || exit 3',
-  'T="$(mktemp -d "$C/firstmate-XXXXXX")" || exit 3',
-  'set -- "$1" $(ls -di "$T")',
-  'F="$T/infinitary.deb"',
-  'cat > "$F" || { rm -rf "$T"; exit 4; }',
-  'if command -v sha256sum >/dev/null 2>&1; then H="$(sha256sum "$F")"; else H="$(shasum -a 256 "$F")"; fi',
-  '[ "${H%% *}" = "$1" ] || { rm -rf "$T"; exit 4; }',
-  "printf 'infinitary:deb=%s\\n' \"$F\"",
-  "printf 'infinitary:folder=%s\\n' \"$2\"",
-].join("\n");
-
-/**
- * Deletes a deb `RECEIVE_DEB` kept, with `$1` its path, `$2` its folder's
- * inode number and `$3` its SHA-256, when its install does not go ahead: only
- * `infinitary.deb` holding exactly those bytes, in the folder `RECEIVE_DEB`
- * made directly in the account's cache, then that folder once it is empty. A
- * folder by that name with another inode number, a link in its place or a file
- * with other bytes is left alone; the deb is deleted from inside the folder it
- * checked, so a swap during the cleanup is never followed either. Removing the
- * folder goes by its name, as every folder removal does, once that name was
- * checked to be the folder it made, and removes it only while it is empty.
- * Exit 2: the path is not such a deb; anything else not 0: it could not be deleted.
- */
-// i18n-exempt: a shell script run on that computer, never shown to a person.
-export const DISCARD_DEB = [
-  'C="${XDG_CACHE_HOME:-$HOME/.cache}"',
-  'T="${1%/infinitary.deb}"',
-  'N="${T#"$C"/firstmate-}"',
-  'case "$1" in "$C"/firstmate-*/infinitary.deb) ;; *) exit 2 ;; esac',
-  'case "$N" in "" | */*) exit 2 ;; esac',
-  'I="$2"',
-  'S="$3"',
-  'case "$I" in "" | *[!0-9]*) exit 2 ;; esac',
-  'case "$S" in "" | *[!0-9a-f]*) exit 2 ;; esac',
-  'P="$(cd -P -- "$C" && pwd -P)" || exit 2',
-  'cd -P -- "$T" && [ "$(pwd -P)" = "$P/firstmate-$N" ] || exit 2',
-  'set -- $(ls -di .) && [ "$1" = "$I" ] || exit 2',
-  'if command -v sha256sum >/dev/null 2>&1; then H="$(sha256sum infinitary.deb)"; else H="$(shasum -a 256 infinitary.deb)"; fi',
-  '[ "${H%% *}" = "$S" ] || exit 2',
-  "rm -f -- infinitary.deb && cd .. || exit 1",
-  'set -- $(ls -di "firstmate-$N") && [ "$1" = "$I" ] && rmdir -- "firstmate-$N"',
-].join("\n");
-
 /** What the install says when it could not turn on linger, on a line of its own. */
 export const LINGER_OFF_LINE = "infinitary:linger=off";
 
 /**
  * What root runs, with `$1` the deb and `$2` its SHA-256: copy into a
  * root-owned folder, check and install that copy, turn on linger for the
- * account that asked, and delete the deb. The account can change its cache
- * at any time, but never the checked copy apt reads. Root's copy is removed
+ * account that asked, and delete the deb. What it was given may change after
+ * it is checked, but never the checked copy apt reads. Root's copy is removed
  * on exit, including a failed check or install.
  * Where systemd does not run, as in a container or WSL without it, linger
  * fails and the install still stands: the step says `LINGER_OFF_LINE`, so
@@ -209,17 +156,69 @@ export function lingerOff(stdout: string): boolean {
   return stdout.split("\n").some((line) => line.trim() === LINGER_OFF_LINE);
 }
 
+/** What `STAGE_AS_ROOT` says once sudo let it run, before anything is sent. */
+export const STAGE_READY_LINE = "infinitary:ready";
+/** What this computer writes before the deb's bytes: anything before it is skipped. */
+export const STAGE_DEB_LINE = "infinitary:deb";
+/** What `STAGE_AS_ROOT` says once the deb arrived whole. */
+export const STAGE_RECEIVED_LINE = "infinitary:received";
+/** What this computer writes once the install is still needed; anything else, or the input's end, lets it go. */
+export const STAGE_INSTALL_LINE = "install";
+
 /**
- * The command root runs. A password, when one is needed, is `sudo -S`'s
- * input, never a word of this command.
+ * What root runs to receive the deb on its input, `$1` bytes with `$2` its
+ * SHA-256, and install it with `$3`, `INSTALL_AS_ROOT`. The deb is kept only
+ * in a folder this script makes under `/tmp`, which only root may change and
+ * which it removes on exit however it ends, so an install that does not go
+ * ahead leaves nothing behind and the account's own files are never read,
+ * written or deleted. It says `STAGE_READY_LINE` once sudo let it run, so no
+ * byte of the deb is ever read as a password; a password line sudo did not
+ * read is skipped up to `STAGE_DEB_LINE`. Once the deb arrived whole it says
+ * `STAGE_RECEIVED_LINE` and installs only on `STAGE_INSTALL_LINE`.
+ * Exit 4: it did not arrive whole; exit 6: it was let go.
  */
-export function sudoInstallCommand(
-  debPath: string,
+// i18n-exempt: a shell script run on that computer, never shown to a person.
+export const STAGE_AS_ROOT = [
+  "set -eu",
+  'size="$1"',
+  'sum="$2"',
+  'd="$(mktemp -d /tmp/infinitary-stage-XXXXXX)"',
+  "trap 'rm -rf \"$d\"' EXIT",
+  "trap 'exit 1' HUP INT TERM",
+  `printf '%s\\n' ${STAGE_READY_LINE}`,
+  'line=""',
+  `while IFS= read -r line; do if [ "$line" = ${STAGE_DEB_LINE} ]; then break; fi; done`,
+  `[ "$line" = ${STAGE_DEB_LINE} ] || exit 4`,
+  'deb="$d/infinitary.deb"',
+  'head -c "$size" > "$deb"',
+  'printf \'%s  %s\\n\' "$sum" "$deb" | sha256sum -c --status || exit 4',
+  `printf '%s\\n' ${STAGE_RECEIVED_LINE}`,
+  "IFS= read -r go || exit 6",
+  `[ "$go" = ${STAGE_INSTALL_LINE} ] || exit 6`,
+  '/bin/sh -c "$3" firstmate "$deb" "$sum"',
+].join("\n");
+
+/**
+ * The command root runs to receive and install a deb of `size` bytes. A
+ * password, when one is needed, is `sudo -S`'s input, never a word of this
+ * command.
+ */
+export function sudoStageCommand(
+  size: number,
   sha256: string,
   needsPassword: boolean,
 ): readonly string[] {
   const sudo = needsPassword ? ["sudo", "-S", "-p", "", "--"] : ["sudo", "-n", "--"];
-  return [...sudo, "/bin/sh", "-c", INSTALL_AS_ROOT, "firstmate", debPath, sha256];
+  return [
+    ...sudo,
+    "/bin/sh",
+    "-c",
+    STAGE_AS_ROOT,
+    "firstmate",
+    String(size),
+    sha256,
+    INSTALL_AS_ROOT,
+  ];
 }
 
 /**
