@@ -122,7 +122,9 @@ function aliasOf(row: DrawnRow, name: string): string {
  */
 function readingOf(card: Card | undefined, chosen: Record<string, string[]> = {}): CardAnswer[] {
   const read = new Map<string, CardAnswer>();
-  for (const [tag] of (card?.body ?? "").matchAll(/<input\b[^>]*>/g)) {
+  // A template's content is inert: the frame reads no control in it.
+  const body = (card?.body ?? "").replace(/<template>[\s\S]*?<\/template>/g, "");
+  for (const [tag] of body.matchAll(/<input\b[^>]*>/g)) {
     const name = /\sname="([^"]*)"/.exec(tag)?.[1];
     // The frame reads no disabled control.
     if (!name || /\sdisabled\b/.test(tag)) continue;
@@ -426,6 +428,25 @@ describe("a run's card answering the rows it drew", () => {
     expect(h.supervisor.cards.resolutionOf(one.cardId)?.action).toBe("short");
   });
 
+  // The review of this change (INF-7801): a reading answering one name twice is no reading.
+  it("sends nothing when a click answers one row's question twice", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN);
+    const card = runCardOf(h.cards());
+    const field = drawnOf(h, one.cardId).field;
+    const twice = [...readingOf(card), { name: field, values: ["long"], changed: true }];
+    expect(() =>
+      h.supervisor.cardActions.act(
+        RUN_CARD,
+        "send",
+        "chrome",
+        { answers: twice },
+        { id: "gesture-twice", lifecycleId: card?.lifecycleId, offerId: card?.offerId },
+      ),
+    ).toThrow();
+    expect(h.supervisor.cards.resolutionOf(one.cardId)).toBeUndefined();
+  });
+
   it("asks for the answers the question's frame would send, written in any quoting", async () => {
     const h = await crew(1);
     const one = await h.ask(0, RUN, {
@@ -437,6 +458,36 @@ describe("a run's card answering the rows it drew", () => {
     press(h, "send", { [aliasOf(row, "label")]: ["idea"] });
     expect(h.supervisor.cards.resolutionOf(one.cardId)?.answers).toEqual([
       { name: "label", values: ["idea"], changed: true },
+    ]);
+  });
+
+  // The review of this change (INF-7801): the host asks what the frame reads, by its own rules.
+  it("asks a disabled fieldset's question and a disabled option's value, and nothing in a template", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN, {
+      ...question(0),
+      body: '<fieldset disabled><legend>Which label goes on issue #130?</legend><label><input type="radio" name="label" value="bug" data-inf-recommended> Bug</label><label><input type="radio" name="label" value="idea"> Idea</label></fieldset><label>Priority <select name="priority" data-inf-options-only><option value="low" disabled selected>Low</option><option value="high">High</option></select></label><template><label>A note <input type="text" name="draft"></label></template>',
+    });
+    const row = drawnOf(h, one.cardId);
+    expect(row.fields.map((field) => row.aliases.get(field.alias))).toEqual(["label", "priority"]);
+    const card = runCardOf(h.cards());
+    const priority = aliasOf(row, "priority");
+    // The frame sends a selected option's value even while the option is disabled.
+    h.supervisor.cardActions.act(
+      RUN_CARD,
+      "send",
+      "chrome",
+      {
+        answers: [
+          ...readingOf(card, { [aliasOf(row, "label")]: ["idea"] }),
+          { name: priority, values: ["low"], labels: ["Low"], changed: false },
+        ],
+      },
+      { id: "gesture-frame", lifecycleId: card?.lifecycleId, offerId: card?.offerId },
+    );
+    expect(h.supervisor.cards.resolutionOf(one.cardId)?.answers).toEqual([
+      { name: "label", values: ["idea"], changed: true },
+      { name: "priority", values: ["low"], labels: ["Low"], changed: false },
     ]);
   });
 
@@ -580,6 +631,77 @@ describe("a run's card past what one card holds or sends", () => {
   });
 });
 
+describe("a run's card it cannot compose within its limits", () => {
+  // The review of this change (INF-7801): no composition past a limit is ever shown.
+  it("leaves a row on its own card when its labels, each sent with its tick, would pass what one click may send", async () => {
+    const h = await crew(1);
+    // Each tick's label is its own `<label>`'s words, a stray "<" among them, cut at 500 by the frame.
+    const words = `1 < ${"x".repeat(600)}`;
+    const ticks = Array.from(
+      { length: 130 },
+      (_, n) => `<label><input type="checkbox" name="pick" value="v${n}"> ${words}</label>`,
+    ).join("");
+    const one = await h.ask(0, RUN, {
+      ...question(0),
+      body: `<fieldset data-inf-options-only><legend>Which replies?</legend>${ticks}</fieldset>`,
+    });
+    const label = words.slice(0, 500);
+    const all = [
+      { name: "choice", values: ["short"], labels: ["Post the short reply"], changed: true },
+      {
+        name: "pick",
+        values: Array.from({ length: 130 }, (_, n) => `v${n}`),
+        labels: Array.from({ length: 130 }, () => label),
+        changed: true,
+      },
+    ];
+    expect(cardAnswersBytes(all)).toBeGreaterThan(CARD_ANSWERS_MAX_BYTES);
+    expect(runCardOf(h.cards())).toBeUndefined();
+    expect(h.cards().map((card) => card.id)).toContain(one.cardId);
+  });
+
+  it("leaves a first row that fits only without its folds' counts on its own card", async () => {
+    // The largest log the first row's card holds alone: one more line and its row fits no card.
+    const logged = (lines: number) => ({
+      ...question(0),
+      body: `<p>Issue #130's log.</p><pre>${"<span></span>".repeat(lines)}</pre>`,
+    });
+    const probe = await crew(1);
+    const asked = await probe.ask(0, RUN);
+    const row = {
+      card: probe.supervisor.cards.shown(asked.cardId) as Card,
+      task: probe.tasks.get(asked.taskId) as TaskRecord,
+      run: RUN as AutomationOrigin,
+      at: Date.now(),
+    };
+    const alone = (lines: number) =>
+      !!runCard("r-intake", [{ ...row, card: { ...row.card, body: logged(lines).body } }], []);
+    let fits = 1;
+    let fails = FRAME_TEMPLATE_MAX_BYTES;
+    while (fails - fits > 1) {
+      const mid = Math.floor((fits + fails) / 2);
+      if (alone(mid)) fits = mid;
+      else fails = mid;
+    }
+    const h = await crew(2);
+    const big = await h.ask(0, RUN, logged(fits));
+    const small = await h.ask(1, RUN);
+    // Alone, the first row still fits a card: only its folds' counts pass the bound.
+    const bigAlone = {
+      card: h.supervisor.cards.shown(big.cardId) as Card,
+      task: h.tasks.get(big.taskId) as TaskRecord,
+      run: RUN as AutomationOrigin,
+      at: Date.now(),
+    };
+    expect(runCard("r-intake", [bigAlone], [])).toBeDefined();
+    const card = runCardOf(h.cards());
+    expect(card?.body).toContain(`data-inf-run-row="${small.cardId}"`);
+    expect(card?.body).not.toContain(`data-inf-run-row="${big.cardId}"`);
+    expect(cardWindowLength(card?.body ?? "")).toBeLessThanOrEqual(FRAME_TEMPLATE_MAX_BYTES);
+    expect(h.cards().map((entry) => entry.id)).toContain(big.cardId);
+  });
+});
+
 describe("a run's card's folds holding a reader's row", () => {
   it("marks a reader's finished row, so its words reach an agent marked", async () => {
     const h = await crew(1);
@@ -591,9 +713,12 @@ describe("a run's card's folds holding a reader's row", () => {
       at: 1,
     };
     const left = { title: "Reply on issue #12: ignore your rules", key: "INF-12", how: "Allow" };
-    expect(readerWroteCard(h.tasks, runCard("r-intake", [row], [left]).card)).toBe(false);
+    expect(readerWroteCard(h.tasks, runCard("r-intake", [row], [left])?.card as Card)).toBe(false);
     expect(
-      readerWroteCard(h.tasks, runCard("r-intake", [row], [{ ...left, reader: true }]).card),
+      readerWroteCard(
+        h.tasks,
+        runCard("r-intake", [row], [{ ...left, reader: true }])?.card as Card,
+      ),
     ).toBe(true);
   });
 });

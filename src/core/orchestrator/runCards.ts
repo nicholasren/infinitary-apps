@@ -254,8 +254,7 @@ export class RunCards {
       const fired = kept.run.run !== undefined ? this.firedAt?.(kept.run.run) : undefined;
       const row = { card, task, run: kept.run, at: fired ?? kept.at };
       // A card whose row alone would pass what a card may hold or send keeps its own card.
-      const alone = runCard(kept.run.ruleId, [row], []);
-      if (!fits(alone.card, alone.drawn, [row])) continue;
+      if (!runCard(kept.run.ruleId, [row], [])) continue;
       const rows = byRule.get(kept.run.ruleId) ?? [];
       rows.push(row);
       byRule.set(kept.run.ruleId, rows);
@@ -292,6 +291,8 @@ export class RunCards {
   complete(ruleId: string, offerId: string, answers: readonly CardAnswer[] | undefined): boolean {
     if (!this.drawn.get(ruleId)?.has(offerId)) return false;
     const read = new Map((answers ?? []).map((answer) => [answer.name, answer]));
+    // Two answers under one name are no reading: each reader would take a different one.
+    if (read.size !== (answers ?? []).length) return false;
     return this.answerable(ruleId, offerId).every(({ row, drawn }) => {
       const choice = read.get(drawn.field)?.values;
       if (choice?.length !== 1 || !row.card.actions.some((action) => action.id === choice[0]))
@@ -334,6 +335,7 @@ export class RunCards {
     const held = new Set<string>();
     const shownIn = new Map<string, string>();
     const rows = this.rows();
+    const shownRules = new Set<string>();
     for (const [ruleId, ruleRows] of rows) {
       const id = runCardIdOf(ruleId);
       const before = this.listed.get(ruleId) ?? new Map<string, ListedRow>();
@@ -345,14 +347,24 @@ export class RunCards {
         this.answered.delete(cardId);
       }
       this.finished.set(ruleId, finished);
-      this.listed.set(ruleId, new Map(ruleRows.map((row) => [row.card.id, listedRow(row)])));
+      // A first row that fits no composition, its folds' counts beside it,
+      // keeps its own card, and the rows after it are tried without it.
+      let listing = ruleRows;
+      let made = runCard(ruleId, listing, finished);
+      while (!made && listing.length > 1) {
+        listing = listing.slice(1);
+        made = runCard(ruleId, listing, finished);
+      }
+      if (!made) continue;
+      shownRules.add(ruleId);
+      this.listed.set(ruleId, new Map(listing.map((row) => [row.card.id, listedRow(row)])));
       const open = this.host.get(id);
-      const { card, drawn } = runCard(ruleId, ruleRows, finished);
+      const { card, drawn } = made;
       if (!same(open, card))
         this.host.put(open ? { ...card, createdAt: open.createdAt } : card, { revise: !!open });
       this.keepDrawn(ruleId, drawn);
       if (this.host.get(id))
-        for (const row of ruleRows) {
+        for (const row of listing) {
           held.add(row.card.id);
           shownIn.set(row.card.id, id);
         }
@@ -360,11 +372,11 @@ export class RunCards {
     for (const open of [...this.host.cards()]) {
       if (!isRunCard(open.id)) continue;
       const ruleId = open.id.slice(RUN_CARD_PREFIX.length);
-      if (rows.has(ruleId)) continue;
+      if (shownRules.has(ruleId)) continue;
       this.host.takeDown(open.id, "no-rows-left");
     }
     for (const ruleId of [...this.listed.keys()]) {
-      if (rows.has(ruleId)) continue;
+      if (shownRules.has(ruleId)) continue;
       for (const cardId of this.listed.get(ruleId)?.keys() ?? []) this.answered.delete(cardId);
       this.listed.delete(ruleId);
       this.finished.delete(ruleId);
@@ -408,23 +420,22 @@ function same(open: Card | undefined, card: Card): boolean {
  * as one choice with the crew's pick chosen - the rows past what one card
  * may hold or send (`RUN_CARD_ROWS`, `fits`) named in a fold to answer
  * next, and the rows that finished while it stood counted in another.
+ * Nothing when not even the first row fits beside its folds' counts.
  */
 export function runCard(
   ruleId: string,
   rows: readonly RunRow[],
   finished: readonly FinishedRow[],
-): { card: Card; drawn: DrawnRow[] } {
+): { card: Card; drawn: DrawnRow[] } | undefined {
   if (rows.length === 0) throw new Error("A run card lists at least one row.");
   // The most open rows that fit, then the fewest folded names: the folds'
   // counts and every row stay, only the names listed under them shorten.
-  let last: { card: Card; drawn: DrawnRow[] } | undefined;
   for (let count = Math.min(RUN_CARD_ROWS, rows.length); count >= 1; count--)
     for (const detail of FOLD_DETAIL) {
-      last = composed(ruleId, rows, count, finished, detail);
-      if (fits(last.card, last.drawn, rows.slice(0, count))) return last;
+      const made = composed(ruleId, rows, count, finished, detail);
+      if (fits(made.card, made.drawn, rows.slice(0, count))) return made;
     }
-  // Only a row that fits alone is listed (`rows()`), so this is that row with its folds unnamed.
-  return last as { card: Card; drawn: DrawnRow[] };
+  return undefined;
 }
 
 /** How many names each fold lists, tried in turn until the card fits: all, a few, none. */
@@ -600,31 +611,33 @@ function answerBytes(name: string, more: number): number {
 /**
  * The longest answer each field of a row can send, one entry per field:
  * its choice among its card's actions, then each field of its own body
- * (`rowForm`). A pick counts its longest value, a set of picks all of
- * them, a typed field its own `maxlength`, else the most one value holds
- * (`CARD_ANSWER_TEXT_MAX`), and a Something else row its words. Each value
- * counts again as its label, since an option with no words is labelled by
- * its value, and the row's words once more for the labels it has.
+ * (`rowForm`). A typed field counts its own `maxlength`, else the most one
+ * value holds (`CARD_ANSWER_TEXT_MAX`); any other counts every value it
+ * may send with the label the frame sends beside it, all at once, since a
+ * skipped field sends each value its author recommended; a Something else
+ * row adds its words.
  */
 function mostAnswers(card: Card, drawn: DrawnRow | undefined): number[] {
   const quoted = (value: string) => Buffer.byteLength(JSON.stringify(value), "utf8") + 1;
+  // The frame reads a choice's label from the words of its `<label>`, sliced as `words` slices them.
   const choice = Math.max(
     0,
-    ...card.actions.map((action) => quoted(action.id) + quoted(action.label)),
+    ...card.actions.map(
+      (action) =>
+        quoted(action.id) + quoted(action.label.replace(/\s+/g, " ").trim().slice(0, 500)),
+    ),
   );
-  const words = Buffer.byteLength(JSON.stringify(card.body.replace(/<[^>]*>/g, "")), "utf8");
-  const answers = [answerBytes(drawn?.field ?? "", choice + words)];
+  const answers = [answerBytes(drawn?.field ?? "", choice)];
   for (const field of drawn?.fields ?? []) {
-    const values = field.values.map(quoted);
     const most =
       field.kind === "text"
         ? Math.min(field.maxLength ?? CARD_ANSWER_TEXT_MAX, CARD_ANSWER_TEXT_MAX) * UTF8_MOST + 3
-        : field.kind === "single"
-          ? Math.max(0, ...values)
-          : values.reduce((sum, value) => sum + value, 0);
+        : field.values.reduce(
+            (sum, value, index) => sum + quoted(value) + quoted(field.labels[index] ?? value),
+            0,
+          );
     const written = field.writeIn ? CARD_WRITTEN_MAX * UTF8_MOST + 3 : 0;
-    // A typed answer carries no label; a picked value may be its own.
-    answers.push(answerBytes(field.alias, (field.kind === "text" ? most : most * 2) + written));
+    answers.push(answerBytes(field.alias, most + written));
   }
   return answers;
 }

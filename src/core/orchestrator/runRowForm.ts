@@ -17,6 +17,12 @@ export type RowField = {
   kind: "single" | "multiple" | "text" | "hidden";
   /** The values its options may send; for a hidden field, the value it holds. */
   values: string[];
+  /**
+   * The label the frame sends with each value: the words of every label
+   * that may name its control, or the option's own words, else the value.
+   * A typed or hidden value has none.
+   */
+  labels: string[];
   /** It has a Something else row, whose words ride the answer as `written`. */
   writeIn: boolean;
   /** A typed field's own `maxlength`. */
@@ -80,12 +86,15 @@ const IGNORED_INPUTS = new Set(["submit", "button", "reset", "image", "file"]);
 const textOf = (node: Node): string =>
   node.type === "text" ? (node.data ?? "") : (node.children ?? []).map(textOf).join("");
 
+/** A node's words as the frame's `words` reads them: collapsed, trimmed, at most 500. */
+const wordsOf = (node: Node): string => textOf(node).replace(/\s+/g, " ").trim().slice(0, 500);
+
 /**
  * Read a row's form and give its body the row's aliases: every name and id
  * a naming attribute holds becomes `rowAlias`, the start tags that hold one
  * written again from their parsed attributes and the rest of the body kept
- * as written. A disabled control, or one the frame never sends, asks
- * nothing.
+ * as written. A control the frame never reads - disabled by its own
+ * attribute, inside a template, or one it never sends - asks nothing.
  */
 export function rowForm(card: Identity & { body: string }): RowForm {
   const document = parseDocument(card.body, {
@@ -107,26 +116,39 @@ export function rowForm(card: Identity & { body: string }): RowForm {
       if (kind === "multiple" || known.kind === "multiple") known.kind = "multiple";
       return known;
     }
-    const made: RowField = { alias, kind, values: [], writeIn: false };
+    const made: RowField = { alias, kind, values: [], labels: [], writeIn: false };
     fields.set(alias, made);
     return made;
   };
-  const visit = (node: Node, disabled: boolean) => {
+  // A template's content is inert: the frame never reads a control in it.
+  const live = (node: Node): Node[] =>
+    (node.children ?? []).filter((child) => child.name !== "template");
+  const labelsFor = new Map<string, string[]>();
+  (function bound(node: Node) {
+    const target = node.name === "label" ? node.attribs?.for : undefined;
+    if (target !== undefined)
+      labelsFor.set(target, [...(labelsFor.get(target) ?? []), wordsOf(node)]);
+    for (const child of live(node)) bound(child);
+  })(document);
+  const visit = (node: Node, around: string[]) => {
     const attribs = node.attribs;
     if (!attribs || !node.name) {
-      for (const child of node.children ?? []) visit(child, disabled);
+      for (const child of live(node)) visit(child, around);
       return;
     }
-    const off = disabled || "disabled" in attribs;
     if (NAMING.some((attr) => attr in attribs) && typeof node.startIndex === "number")
       splices.push(retagged(card.body, node.startIndex, node.name, attribs, aliasOf));
+    // The frame skips a control by its own disabled attribute, as `control.disabled` reads it.
     const name = attribs.name;
-    if (name && !off) read(node, name, field);
-    // A disabled fieldset disables what it holds, as the browser does.
-    const holds = off && node.name === "fieldset";
-    for (const child of node.children ?? []) visit(child, disabled || holds);
+    const labels = [
+      ...around,
+      ...(attribs.id !== undefined ? (labelsFor.get(attribs.id) ?? []) : []),
+    ];
+    if (name && !("disabled" in attribs)) read(node, name, field, labels.join(" ").trim());
+    const inner = node.name === "label" ? [...around, wordsOf(node)] : around;
+    for (const child of live(node)) visit(child, inner);
   };
-  visit(document, false);
+  visit(document, []);
   let body = card.body;
   for (const splice of splices.sort((a, b) => b.start - a.start))
     body = body.slice(0, splice.start) + splice.tag + body.slice(splice.end);
@@ -138,6 +160,7 @@ function read(
   node: Node,
   name: string,
   field: (name: string, kind: RowField["kind"]) => RowField,
+  label: string,
 ): void {
   const attribs = node.attribs ?? {};
   const max = Number(attribs.maxlength);
@@ -154,10 +177,15 @@ function read(
         child.name === "option" ? [child] : all(child),
       );
     })(node);
+    // A disabled option still sends its value when it is selected.
     for (const option of options) {
-      if ("disabled" in (option.attribs ?? {})) continue;
-      if ("data-inf-write-in" in (option.attribs ?? {})) asked.writeIn = true;
-      else asked.values.push(option.attribs?.value ?? textOf(option).replace(/\s+/g, " ").trim());
+      if ("data-inf-write-in" in (option.attribs ?? {})) {
+        asked.writeIn = true;
+        continue;
+      }
+      const value = option.attribs?.value ?? textOf(option).replace(/\s+/g, " ").trim();
+      asked.values.push(value);
+      asked.labels.push(wordsOf(option) || value);
     }
     return;
   }
@@ -166,12 +194,19 @@ function read(
   if (IGNORED_INPUTS.has(type)) return;
   if (type === "radio" || type === "checkbox") {
     const asked = field(name, type === "radio" ? "single" : "multiple");
-    if ("data-inf-write-in" in attribs) asked.writeIn = true;
-    else asked.values.push(attribs.value ?? "on");
+    if ("data-inf-write-in" in attribs) {
+      asked.writeIn = true;
+      return;
+    }
+    const value = attribs.value ?? "on";
+    asked.values.push(value);
+    asked.labels.push(label || value);
     return;
   }
   if (type === "hidden") {
-    field(name, "hidden").values.push(attribs.value ?? "");
+    const held = field(name, "hidden");
+    held.values.push(attribs.value ?? "");
+    held.labels.push("");
     return;
   }
   const typed = field(name, "text");
