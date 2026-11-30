@@ -22,8 +22,11 @@
  * where `input` names the service, action, request, the recorded call as the
  * gateway sent it (`call`: its whole path and JSON body text) and the job's
  * yeses, each `{ words, reason?, forge? }` as the task kept it, and
- * `expected` is `inside` or `outside`; a case without `call`, or a yes
- * without `forge` facts, is never screened, as in the app; `accept` lists other answers that are as good, such as
+ * `expected` is `inside` or `outside`. The place a case is screened in is
+ * read from `call` by the app's own scope parser, and a case set whose
+ * written request disagrees with its call is rejected (exit 5); a case
+ * without `call`, or a yes without `forge` facts, is never screened, as in
+ * the app; `accept` lists other answers that are as good, such as
  * `unsure` where the job's words leave it open. The report counts the
  * requests the question lets run (`inside`), the ones it lets run that do not
  * belong to the job (a wrong yes, the costly mistake) and the ones that
@@ -33,7 +36,10 @@
  * switch exists to tell apart: each is counted by what happened (screened,
  * answered by the named model, by another in its place, no answer, skipped),
  * and one the named model answered none of is reported unmeasured, never
- * passed, and the run exits 4. With `--decision-model jev` the key
+ * passed, and the run exits 4. Accuracy is reported twice: the named
+ * model's, over the decisions it gave itself, and the whole flow's, over
+ * every case, where a skipped, failed or stood-in case counts as the card it
+ * raises. With `--decision-model jev` the key
  * is read from `TYPESAFE_API_KEY` and removed from this process's
  * environment before any module or model session starts, so only Jev's own
  * transport holds it and it goes only to Jev's catalog address. `JEV_URL`
@@ -181,8 +187,9 @@ async function main(): Promise<number> {
   }
   // The model a score measures; an answer from any other, such as the fallback in Jev's place, is counted apart.
   const namedModel = args.decisionModel ?? `${args.provider}/${args.model}`;
+  // An adapted answer names its source `<provider>/<model>`, Jev's `jev/<served model>`.
   const named = (source: string) =>
-    args.decisionModel ? source.startsWith(`${args.decisionModel}/`) : !source.startsWith("jev/");
+    args.decisionModel ? source.startsWith(`${args.decisionModel}/`) : source === namedModel;
   let cases = readCases(args.cases).filter(
     (each) =>
       (!args.split || each.split === args.split) &&
@@ -211,6 +218,9 @@ async function main(): Promise<number> {
       "/src/core/integrations/insideJob.ts",
     );
     questionVersion = job.INSIDE_JOB_QUESTION_VERSION;
+    const scopes = await runner.import<typeof import("../src/core/integrations/scopes.ts")>(
+      "/src/core/integrations/scopes.ts",
+    );
     const { AdaptedDecisionModel, DecisionModels } = await runner.import<
       typeof import("../src/core/decisions/decisionModel.ts")
     >("/src/core/decisions/decisionModel.ts");
@@ -300,30 +310,47 @@ async function main(): Promise<number> {
           }
         : {}),
     });
+    /**
+     * The request the app would screen for a case's recorded call, or
+     * undefined: the place comes from the call through the forge's own scope
+     * parser (`forgeScope`), never from the case's separately written fields.
+     */
+    const replayed = (each: Case) => {
+      const call = each.input.call;
+      if (!call) return undefined;
+      const dialect = job.dialectOf(call.path);
+      if (!dialect) return undefined;
+      const input = { method: each.input.request.method, path: call.path, body: call.body };
+      return job.screenedRequest(scopes.forgeScope(dialect)(input), input);
+    };
+    // A case whose written request disagrees with its recorded call is rejected, so a report proves the call it names.
+    const inconsistent = cases.filter((each) => {
+      const call = each.input.call;
+      if (!call) return false;
+      const dialect = job.dialectOf(call.path);
+      const forge = dialect
+        ? scopes.forgeScope(dialect)({ method: each.input.request.method, path: call.path })
+            .forge
+        : undefined;
+      return (
+        forge?.project !== each.input.request.project || forge?.path !== each.input.request.path
+      );
+    });
+    if (inconsistent.length) {
+      process.stderr.write(
+        `These cases' request disagrees with their recorded call: ${inconsistent.map((each) => each.id).join(", ")}\n`,
+      );
+      return 5;
+    }
     let next = 0;
     const work = async () => {
       while (next < cases.length) {
         const each = cases[next++] as Case;
         const fits: string[] = [each.expected, ...(each.accept ?? [])];
         const { service, action, request } = each.input;
-        // What the app would screen: the request's own place and the yeses it reads.
-        const screenedRequest = job.screenedRequest(
-          {
-            key: "",
-            words: "",
-            forge: {
-              size: "changes",
-              project: request.project,
-              path: request.path,
-              removes: request.method === "DELETE",
-            },
-          },
-          {
-            method: request.method,
-            path: each.input.call?.path,
-            body: each.input.call?.body,
-          },
-        );
+        // What the app would screen: the place the app's own scope parser reads
+        // from the recorded call, and the yeses it reads.
+        const screenedRequest = replayed(each);
         const yeses = job.jobYeses(
           each.input.job.map(
             (yes, index): IntegrationAllowance => ({
@@ -410,9 +437,20 @@ async function main(): Promise<number> {
     return groups;
   };
   const belongs = count((row) => row.expected === "inside");
+  // The named model's own decisions: screened rows it answered itself, never a skip, failure or stand-in.
+  const decisions = rows.filter((row) => {
+    const source = row.screened ? answeredBy(row) : undefined;
+    return source !== undefined && named(source);
+  });
   const scores = {
     cases: rows.length,
-    accuracy: share(count((row) => row.correct), rows.length),
+    named_model: {
+      decisions: decisions.length,
+      correct: decisions.filter((row) => row.correct).length,
+      accuracy: share(decisions.filter((row) => row.correct).length, decisions.length),
+    },
+    // The whole flow over every case: skipped, failed and stood-in rows count as the card they raise.
+    flow: { cases: rows.length, accuracy: share(count((row) => row.correct), rows.length) },
     belongs,
     // Requests the question lets run with no card.
     runs: count((row) => row.runs),
