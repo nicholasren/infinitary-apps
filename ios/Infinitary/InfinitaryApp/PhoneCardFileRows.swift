@@ -38,8 +38,12 @@ private struct PhoneCardFileList: View {
             if folds { counting(hidden: files.filter { file in !rows.contains { $0.id == file.id } }) }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("card-files")
-        // Its close sets `shown` to nil, which removes the copy (`PhoneCardFileOpening`).
-        .quickLookPreview($opening.shown)
+        // Its close sets `shown` to nil, which removes the copy (`PhoneCardFileOpening`). The binding holds the opening
+        // weakly: Quick Look keeps its binding after a card's removal takes the viewer away, and a strong one kept the
+        // opening, and so its copy, alive with it.
+        .quickLookPreview(Binding(
+            get: { [weak opening] in opening?.shown },
+            set: { [weak opening] in opening?.shown = $0 }))
     }
 
     private func row(_ file: PhoneCardFile) -> some View {
