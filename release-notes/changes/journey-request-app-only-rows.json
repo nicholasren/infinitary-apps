@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-request-app-only-rows",
+      "reason": "A task branch's journey request now also runs the journeys that reach host cards, the thread view or a continued merge only through the running app; this changes only which checks run before a merge, and nothing in the app changes."
+    }
+  ]
+}

@@ -107,8 +107,56 @@ export type Reasons = Map<string, string[]>;
 // words. Union them with the existing selection, never replace it. A row
 // marked `request` also runs on a task branch's request (requested()).
 const REQUESTED_FALLBACK = "targeted fallback a request runs";
+// The host's own cards: what it raises, threads and releases, whatever task wrote them.
+const HOST_CARD_PATHS = [
+  "src/shared/cardLeave.ts",
+  "src/shared/cards.ts",
+  "src/core/orchestrator/cardService.ts",
+  "src/core/orchestrator/hostCardStack.ts",
+  "src/core/orchestrator/cardStackTypes.ts",
+  "src/core/orchestrator/cardEmit.ts",
+  "src/core/orchestrator/cardEvidence.ts",
+  "src/core/orchestrator/cardRelease.ts",
+  "src/core/orchestrator/cardThreads.ts",
+  "src/core/orchestrator/hostCards.ts",
+  "src/core/orchestrator/settleCardFacts.ts",
+  "src/core/orchestrator/crewSupervisor.ts",
+  "src/core/orchestrator/cardActions.ts",
+  "src/core/orchestrator/mergeCardActions.ts",
+  "src/core/orchestrator/cardBrowserClicks.ts",
+  "src/core/orchestrator/cardWriteAsks.ts",
+  "src/core/orchestrator/crewmateCards.ts",
+  "src/renderer/src/design/cards/",
+];
 const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
-  { paths: ["src/shared/cardLeave.ts", "src/shared/cards.ts", "src/core/orchestrator/cardService.ts", "src/core/orchestrator/hostCardStack.ts", "src/core/orchestrator/cardStackTypes.ts", "src/core/orchestrator/cardEmit.ts", "src/core/orchestrator/cardEvidence.ts", "src/core/orchestrator/cardRelease.ts", "src/core/orchestrator/cardThreads.ts", "src/core/orchestrator/hostCards.ts", "src/core/orchestrator/settleCardFacts.ts", "src/core/orchestrator/crewSupervisor.ts", "src/core/orchestrator/cardActions.ts", "src/core/orchestrator/mergeCardActions.ts", "src/core/orchestrator/cardBrowserClicks.ts", "src/core/orchestrator/cardWriteAsks.ts", "src/core/orchestrator/crewmateCards.ts", "src/renderer/src/design/cards/"], specs: ["card-leave.spec.ts"] },
+  { paths: HOST_CARD_PATHS, specs: ["card-leave.spec.ts"] },
+  {
+    // These journeys answer a secret's or a joined Mac's card in the running
+    // app, and no import, hook or word reaches them from the cards' core;
+    // INF-7820's weekly audit found them broken in the swept batch.
+    paths: HOST_CARD_PATHS,
+    specs: ["secret-ask.spec.ts", "secret-bring.spec.ts", "devices-work-setup.spec.ts"],
+    request: true,
+  },
+  {
+    // The thread journey reads the last turn, the conversation card and the
+    // prompt only as the app draws them (INF-7820's weekly audit).
+    paths: [
+      "src/renderer/src/app/LastTurn.tsx",
+      "src/renderer/src/app/ConversationCard.tsx",
+      "src/renderer/src/app/HomePrompt.tsx",
+    ],
+    specs: ["card-threads.spec.ts"],
+    request: true,
+  },
+  {
+    // The continued merge republishes a change's story at its repaired
+    // version through these modules, which the journey reaches only through
+    // the running app (INF-7820's weekly audit).
+    paths: ["src/core/orchestrator/changePresentations.ts", "src/core/orchestrator/changePublication.ts"],
+    specs: ["continued-merge.spec.ts"],
+    request: true,
+  },
   {
     paths: [
       "src/renderer/src/cards/",
