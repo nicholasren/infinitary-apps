@@ -1249,20 +1249,6 @@
       <string>%2$@ · %3$@ · 经由 %1$ld 个任务</string>
     </dict>
   </dict>
-  <key>phoneCardFiles</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>other</key>
-      <string>此卡片有 %1$ld 个文件。请在电脑上保存。</string>
-    </dict>
-  </dict>
   <key>phoneCardsReplyTooLong</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

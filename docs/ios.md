@@ -390,8 +390,18 @@ The press sets the sound session for playback, so the clip plays with the silent
 The player and the session are used only on a queue of their own, never the main thread, because starting the sound can wait on the system's sound service (a test simulator held it for minutes); the strip's button stays held until the sound is playing.
 Leaving the app pauses the clip, and the strip goes, stopping it, when its card leaves the front: another card shows, it is answered, or it goes.
 Assets and drafts are memory-only and are cleared when their owner goes away; a draft is never written to the phone's saved connection file.
+The one exception is a card's file the captain opens, whose copy waits on disk only while its viewer shows it ("Files on a card" below).
 An out-of-reach session refuses changes, except a card's draft, which waits in memory and goes on return ("Unsent picks on the phone" below); a lost reply has an unknown result and is never retried or queued across reconnection.
 The phone containment review is in `docs/live-prototype-security.md`, “Phone cards”.
+
+### Files on a card
+
+A card that can still be answered draws its files for the captain (`docs/card-authoring.md`, "Files for the captain") as the desktop's rows with Open in place of Save (`PhoneCardFileRows`; INF-7850 part 2): the micro label, the name in mono and its size, folding at five files into three rows and a counting row with Show all and Show fewer, and no Save all; a past card draws none.
+Open asks the computer for the file a piece of 1 MB at a time through the same `inf:cards:file` read the desktop's Save makes, and the row reads how much has arrived with a progress bar and Cancel.
+Each piece must answer the offset asked, the card's size and sha256, and at most 1 MB, and the whole file's sha256 must match before it takes its name (`PhoneCardFileFetch`); a mismatch, a refusal or Cancel removes everything it wrote, and the row reads why in the refusal's own words.
+One file reads at a time, and a file over 1 GB, the most a card carries, is refused before any read.
+The captain's while-open answer on INF-7850 decides where the copy waits: in a folder of its own inside `card-files` in the app's temporary folder, protected while the phone is locked unless still open, and excluded from backup as that folder is (`PhoneCardFileStore`).
+The system viewer shows it (Quick Look), whose Share hands it to another app, to Files or, for a picture or video, to Photos (`NSPhotoLibraryAddUsageDescription`); the copy goes when the viewer closes, and each start of the app removes the whole folder, a copy the app was closed over included.
 
 ### Unsent picks on the phone
 

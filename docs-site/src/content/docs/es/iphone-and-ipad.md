@@ -1,5 +1,5 @@
 ---
-source: da19b10c457c3ff5
+source: aeee49b27c530d53
 title: iPhone y iPad
 description: Pide una invitación privada de TestFlight para Infinitary en iPhone y iPad, y luego únete a tu computadora para leer tarjetas y enviar mensajes.
 ---
@@ -53,6 +53,14 @@ Con dos proyectos o más, **Filtro** a la derecha de la barra superior centra el
 - **Actividad** muestra lo que pasó, lo más reciente abajo.
 
 Cuando tus paneles están activados, una cuarta pestaña, **Paneles**, los muestra uno debajo de otro.
+
+## Abrir los archivos de una tarjeta {#open-a-cards-files}
+
+Cuando un tripulante te entrega archivos en una tarjeta, cada uno aparece bajo la tarjeta con su nombre, su tamaño y **Abrir**.
+Con cinco archivos o más, la tarjeta muestra los tres primeros; **Mostrar todo** lista el resto.
+**Abrir** trae el archivo desde tu computadora y muestra cuánto ha llegado, con **Cancelar** para detenerlo.
+Después el archivo se abre en el visor de tu teléfono, donde **Compartir** lo envía a otra app, a Archivos o, si es una imagen o un video, a Fotos.
+Tu teléfono guarda el archivo solo mientras el visor lo muestra.
 
 ## El tema propio de tu teléfono {#your-phones-own-theme}
 

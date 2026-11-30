@@ -77,6 +77,8 @@ const cardRequests = {
   noteDone: "inf:cards:note-done",
   // INF-5445 piece 2: each open card's unsent draft, read at each welcome and changed once the captain pauses.
   drafts: "inf:cards:drafts", draft: "inf:cards:draft",
+  // INF-7850 part 2: a card's file for the captain, a piece of 1 MB at a time, which the phone opens in its viewer.
+  file: "inf:cards:file",
 };
 for (const channel of Object.values(cardRequests)) {
   if (contract.requests[channel]?.reach !== "views") throw new Error(`The phone cannot ask ${channel}`);

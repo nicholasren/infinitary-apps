@@ -18,7 +18,7 @@ import { httpSecretBroker } from "@core/secrets/httpBroker";
 import { forkChildProcess } from "@core/sql/forkChildProcess";
 import { seedTask } from "@core/tasks/seedTask";
 import { AFTER_MERGE_LEAD } from "@shared/afterMerge";
-import { cardFileId, cardFileStoredName } from "@shared/cardFiles";
+import { fileSizeWords } from "@shared/attachments";
 import { CARD_LEAVE } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
 import { cardLogUrl } from "@shared/cardPictures";
@@ -62,6 +62,7 @@ import { budgetTimer, type DeadlineTimer, keepControlConnection } from "./budget
 import { claimedPort } from "./claimedPort";
 import { disposableCustody } from "./disposableCustody";
 import { standInDnsSd } from "./dnsSdStandIn";
+import { keepHarbourCardFiles } from "./phoneCardFiles";
 import { phoneCardReadControls } from "./phoneCardReads";
 import { carriedHeard, raiseCarriedCard, showCarriedPast } from "./phoneCarried";
 import { awayTraffic, closeCatchUpBoard, openCatchUpBoard } from "./phoneCatchUp";
@@ -1370,15 +1371,8 @@ export async function startPhoneHome(
           });
           const cards = core.services.supervisor.cards;
           const answerText = "The review stays beside the launch checklist.";
-          // INF-4427: two files the crewmate kept for the captain, which the phone counts and leaves to a computer.
-          const files = [
-            { name: "harbour-launch-window.pdf", bytes: 184_320 },
-            { name: "tide-table.csv", bytes: 6_144 },
-          ].map(({ name, bytes }) => {
-            const sha256 = createHash("sha256").update(name).digest("hex");
-            const id = cardFileId(answer.id, sha256);
-            return { id, name, bytes, sha256, path: `/kept/${cardFileStoredName(id)}` };
-          });
+          // INF-7850 part 2: five files the crewmate kept for the captain, which the phone folds and opens.
+          const files = keepHarbourCardFiles(paths, answer.id);
           const id = cards.emitCrewmateCard(
             answer.id,
             {
@@ -1398,6 +1392,7 @@ export async function startPhoneHome(
             title: "The harbour launch window is ready",
             answerText,
             hideLabel: CARD_LEAVE.record.label,
+            files: files.map(({ name, bytes }) => ({ name, size: fileSizeWords(bytes) })),
           };
           break;
         }

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "phone-open-card-files",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Open a card's files on your iPhone or iPad",
+      "body": "A file a crewmate hands you on a card now shows under the card on your iPhone or iPad with its name, its size and Open, as on your computer, folding at five files. Open brings the file from your computer with a progress bar and Cancel, then shows it in your phone's viewer, where Share sends it to another app, to Files or to Photos. Your phone keeps the file only while the viewer shows it.",
+      "noPicture": "The hero pair is cut from the phone check's pictures of the folded rows, taken in both themes, and replaces this reason before the change merges.",
+      "docsSite": ["iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

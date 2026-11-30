@@ -2034,6 +2034,9 @@
 "phoneAskedPicture" = "一张图片";
 "phoneAskedSaid" = "你说了";
 "phoneCardBrowser" = "浏览器";
+"phoneCardFileMismatch" = "收到的文件与这张卡片不符。请重试。";
+"phoneCardFileProgress" = "%1$@ / %2$@";
+"phoneCardFileTooLarge" = "这个文件超过 1 GB，太大，无法在这里打开。";
 "phoneCardNoAnswer" = "未回答";
 "phoneCardOpenBrowser" = "打开浏览器";
 "phoneCardRisk" = "风险";
@@ -2222,6 +2225,7 @@
 "phonePromptCamera" = "Infinitary 会扫描你在电脑上“设备”中打开的二维码，让这台手机加入它，也会拍摄你添加到回复中的照片。";
 "phonePromptFaceId" = "每次使用你允许从这台设备使用的机密之前，Infinitary 都会请求面容 ID。";
 "phonePromptLocalNetwork" = "Infinitary 会在你的网络上找到你的电脑并读取它的卡片和动态；当你通过地址加入时，还会在这里列出开启了“远程登录”的电脑。";
+"phonePromptPhotosAdd" = "在你选择时，Infinitary 会把卡片文件中的图片或视频存储到你的照片中。";
 "phonePushAskLine" = "%1$@ 会把每张新卡片和回复只为这台 %2$@ 封好。Infinitary 的中转服务只把它转交给 Apple，无法读取内容。";
 "phonePushAskTitle" = "每张卡片都发通知吗？";
 "phonePushNotNow" = "暂不";

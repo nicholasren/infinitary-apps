@@ -2034,6 +2034,9 @@
 "phoneAskedPicture" = "画像";
 "phoneAskedSaid" = "あなたの発言";
 "phoneCardBrowser" = "ブラウザ";
+"phoneCardFileMismatch" = "届いたファイルがこのカードと一致しません。もう一度試してください。";
+"phoneCardFileProgress" = "%1$@ / %2$@";
+"phoneCardFileTooLarge" = "このファイルは 1 GB を超えているため、ここでは開けません。";
 "phoneCardNoAnswer" = "回答なし";
 "phoneCardOpenBrowser" = "ブラウザを開く";
 "phoneCardRisk" = "リスク";
@@ -2222,6 +2225,7 @@
 "phonePromptCamera" = "Infinitary は、このスマートフォンをコンピューターに接続するために、コンピューターの「デバイス」で開いたコードを読み取ります。また、返信に添付する写真を撮影します。";
 "phonePromptFaceId" = "Infinitary は、このデバイスから許可するシークレットの使用のたびに Face ID を求めます。";
 "phonePromptLocalNetwork" = "Infinitary は、ネットワーク上でコンピューターを見つけてそのカードとアクティビティを読み込みます。また、アドレスで接続するときに、リモートログインがオンのコンピューターをここに一覧表示します。";
+"phonePromptPhotosAdd" = "カードのファイルの画像やビデオを、選んだときに Infinitary が写真に保存します。";
 "phonePushAskLine" = "%1$@ は新しいカードと返信をこの %2$@ だけのために封じます。Infinitary の中継サーバーはそれを Apple に渡すだけで、読むことはできません。";
 "phonePushAskTitle" = "カードごとに通知を受け取りますか？";
 "phonePushNotNow" = "今はしない";

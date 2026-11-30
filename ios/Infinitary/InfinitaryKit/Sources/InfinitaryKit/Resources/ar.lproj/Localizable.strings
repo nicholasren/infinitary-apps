@@ -2034,6 +2034,9 @@
 "phoneAskedPicture" = "صورة";
 "phoneAskedSaid" = "قلت";
 "phoneCardBrowser" = "المتصفح";
+"phoneCardFileMismatch" = "الملف الذي وصل لا يطابق هذه البطاقة. أعد المحاولة.";
+"phoneCardFileProgress" = "%1$@ من %2$@";
+"phoneCardFileTooLarge" = "هذا الملف أكبر من 1 غيغابايت، وهو أكبر من أن يُفتح هنا.";
 "phoneCardNoAnswer" = "بلا إجابة";
 "phoneCardOpenBrowser" = "فتح المتصفح";
 "phoneCardRisk" = "المخاطر";
@@ -2222,6 +2225,7 @@
 "phonePromptCamera" = "يمسح Infinitary الرمز الذي تفتحه في «الأجهزة» على حاسوبك ليتمكن هذا الهاتف من الانضمام إليه، ويلتقط الصور التي تضيفها إلى رد.";
 "phonePromptFaceId" = "يطلب Infinitary بصمة الوجه قبل كل استخدام لأسرارك تسمح به من هذا الجهاز.";
 "phonePromptLocalNetwork" = "يعثر Infinitary على حاسوبك ويقرأ بطاقاته ونشاطه على شبكتك، ويعرض هنا الحواسيب التي فُعّل فيها تسجيل الدخول عن بُعد عندما تنضم بعنوان.";
+"phonePromptPhotosAdd" = "يحفظ Infinitary صورة أو فيديو من ملف بطاقة في صورك عندما تختار ذلك.";
 "phonePushAskLine" = "يختم %1$@ كل بطاقة ورد جديدين لجهاز %2$@ هذا وحده. يمرّرهما خادم Infinitary الوسيط إلى Apple ولا يستطيع قراءتهما.";
 "phonePushAskTitle" = "هل تريد إشعارًا لكل بطاقة؟";
 "phonePushNotNow" = "ليس الآن";

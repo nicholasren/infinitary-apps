@@ -2139,30 +2139,6 @@
       <string>%2$@ · %3$@ · عبر %1$ld مهمة</string>
     </dict>
   </dict>
-  <key>phoneCardFiles</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>zero</key>
-      <string>في هذه البطاقة %1$ld ملف. احفظها على حاسوب.</string>
-      <key>one</key>
-      <string>في هذه البطاقة ملف واحد. احفظه على حاسوب.</string>
-      <key>two</key>
-      <string>في هذه البطاقة ملفان. احفظهما على حاسوب.</string>
-      <key>few</key>
-      <string>في هذه البطاقة %1$ld ملفات. احفظها على حاسوب.</string>
-      <key>many</key>
-      <string>في هذه البطاقة %1$ld ملفًا. احفظها على حاسوب.</string>
-      <key>other</key>
-      <string>في هذه البطاقة %1$ld ملف. احفظها على حاسوب.</string>
-    </dict>
-  </dict>
   <key>phoneCardsReplyTooLong</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

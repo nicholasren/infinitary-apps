@@ -2,3 +2,4 @@
 "NSCameraUsageDescription" = "Infinitary scannt den Code, den du auf deinem Computer unter „Geräte“ öffnest, damit sich dieses Telefon mit ihm verbinden kann, und nimmt die Fotos auf, die du einer Antwort hinzufügst.";
 "NSFaceIDUsageDescription" = "Infinitary fragt vor jeder Nutzung deiner Geheimnisse, die du auf diesem Gerät erlaubst, nach Face ID.";
 "NSLocalNetworkUsageDescription" = "Infinitary findet deinen Computer und liest seine Karten und Aktivität in deinem Netzwerk. Wenn du dich über eine Adresse verbindest, listet es hier die Computer mit aktivierter „Entfernter Anmeldung“ auf.";
+"NSPhotoLibraryAddUsageDescription" = "Infinitary sichert ein Bild oder Video aus der Datei einer Karte in deinen Fotos, wenn du das auswählst.";

@@ -24,6 +24,7 @@
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>NSLocalNetworkUsageDescription</key><string>Infinitary finds your computer and reads its cards and Activity on your network, and lists the computers here with Remote Login on when you join by an address.</string>
 <key>NSFaceIDUsageDescription</key><string>Infinitary asks for Face ID before each use of your secrets you allow from this device.</string>
+<key>NSPhotoLibraryAddUsageDescription</key><string>Infinitary saves a picture or video from a card’s file to your photos when you choose to.</string>
 <key>NSCameraUsageDescription</key><string>Infinitary scans the code you open in Devices on your computer so this phone can join it, and takes the photos you add to a reply.</string>
 <key>NSBonjourServices</key><array><string>_infinitary._tcp</string><string>_ssh._tcp</string></array>
 <!-- INF-1903: iOS counts a Tailscale address (100.64.0.0/10) as not local and fails the Mac's self-signed certificate there; PinnedTransport checks the Mac's pin itself (docs/ios.md). -->

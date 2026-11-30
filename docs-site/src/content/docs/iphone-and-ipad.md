@@ -53,6 +53,14 @@ With two projects or more, **Filter** at the right of the top bar focuses the ph
 
 When your panels are on, a fourth tab, **Panels**, shows them one under another.
 
+## Open a card's files
+
+When a crewmate hands you files on a card, each one shows under the card with its name, its size and **Open**.
+With five files or more, the card shows the first three; **Show all** lists the rest.
+**Open** brings the file from your computer and shows how much has arrived, with **Cancel** to stop.
+The file then opens in your phone's viewer, where **Share** sends it to another app, to Files or, for a picture or video, to Photos.
+Your phone keeps the file only while the viewer shows it.
+
 ## Your phone's own theme
 
 Settings → Appearance → **Theme** on your iPhone or iPad is its own.

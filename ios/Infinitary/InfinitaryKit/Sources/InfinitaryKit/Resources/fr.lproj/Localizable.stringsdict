@@ -1605,24 +1605,6 @@
       <string>%2$@ · %3$@ · via %1$ld tâches</string>
     </dict>
   </dict>
-  <key>phoneCardFiles</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>one</key>
-      <string>Cette carte contient %1$ld fichier. Enregistrez-le sur un ordinateur.</string>
-      <key>many</key>
-      <string>Cette carte contient %1$ld fichiers. Enregistrez-les sur un ordinateur.</string>
-      <key>other</key>
-      <string>Cette carte contient %1$ld fichiers. Enregistrez-les sur un ordinateur.</string>
-    </dict>
-  </dict>
   <key>phoneCardsReplyTooLong</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

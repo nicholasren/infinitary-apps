@@ -1,5 +1,5 @@
 ---
-source: da19b10c457c3ff5
+source: aeee49b27c530d53
 title: iPhone und iPad
 description: Fordere eine private TestFlight-Einladung für Infinitary auf iPhone und iPad an und verbinde dich dann mit deinem Computer, um Karten zu lesen und Nachrichten zu senden.
 ---
@@ -53,6 +53,14 @@ Ab zwei Projekten konzentriert **Filter** rechts in der oberen Leiste das Telefo
 - **Aktivität** zeigt, was passiert ist, das Neueste unten.
 
 Wenn deine Panels eingeschaltet sind, zeigt ein vierter Tab, **Panels**, sie untereinander.
+
+## Dateien einer Karte öffnen {#open-a-cards-files}
+
+Wenn dir ein Crewmitglied Dateien auf einer Karte gibt, steht jede unter der Karte mit Namen, Größe und **Öffnen**.
+Bei fünf Dateien oder mehr zeigt die Karte die ersten drei; **Alle anzeigen** listet den Rest.
+**Öffnen** holt die Datei von deinem Computer und zeigt, wie viel schon angekommen ist, mit **Abbrechen** zum Stoppen.
+Dann öffnet sich die Datei in der Vorschau deines Telefons, wo **Teilen** sie an eine andere App, an Dateien oder, bei einem Bild oder Video, an Fotos gibt.
+Dein Telefon behält die Datei nur, solange die Vorschau sie zeigt.
 
 ## Die eigene Darstellung deines Telefons {#your-phones-own-theme}
 

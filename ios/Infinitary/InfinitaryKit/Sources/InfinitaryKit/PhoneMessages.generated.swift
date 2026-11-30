@@ -2128,7 +2128,9 @@ public enum PhoneMessages {
     public static func `phoneAskedPicture`() -> String { PhoneWords.format("phoneAskedPicture", []) }
     public static func `phoneAskedSaid`() -> String { PhoneWords.format("phoneAskedSaid", []) }
     public static func `phoneCardBrowser`() -> String { PhoneWords.format("phoneCardBrowser", []) }
-    public static func `phoneCardFiles`(`count`: Int) -> String { PhoneWords.format("phoneCardFiles", [`count`]) }
+    public static func `phoneCardFileMismatch`() -> String { PhoneWords.format("phoneCardFileMismatch", []) }
+    public static func `phoneCardFileProgress`(`received`: String, `total`: String) -> String { PhoneWords.format("phoneCardFileProgress", [`received`, `total`]) }
+    public static func `phoneCardFileTooLarge`() -> String { PhoneWords.format("phoneCardFileTooLarge", []) }
     public static func `phoneCardNoAnswer`() -> String { PhoneWords.format("phoneCardNoAnswer", []) }
     public static func `phoneCardOpenBrowser`() -> String { PhoneWords.format("phoneCardOpenBrowser", []) }
     public static func `phoneCardRisk`() -> String { PhoneWords.format("phoneCardRisk", []) }
@@ -2321,6 +2323,7 @@ public enum PhoneMessages {
     public static func `phonePromptCamera`() -> String { PhoneWords.format("phonePromptCamera", []) }
     public static func `phonePromptFaceId`() -> String { PhoneWords.format("phonePromptFaceId", []) }
     public static func `phonePromptLocalNetwork`() -> String { PhoneWords.format("phonePromptLocalNetwork", []) }
+    public static func `phonePromptPhotosAdd`() -> String { PhoneWords.format("phonePromptPhotosAdd", []) }
     public static func `phonePushAskLine`(`computer`: String, `device`: String) -> String { PhoneWords.format("phonePushAskLine", [`computer`, `device`]) }
     public static func `phonePushAskTitle`() -> String { PhoneWords.format("phonePushAskTitle", []) }
     public static func `phonePushNotNow`() -> String { PhoneWords.format("phonePushNotNow", []) }
@@ -7280,7 +7283,9 @@ extension PhoneWords {
         "phoneAskedPicture": [],
         "phoneAskedSaid": [],
         "phoneCardBrowser": [],
-        "phoneCardFiles": ["count"],
+        "phoneCardFileMismatch": [],
+        "phoneCardFileProgress": ["received", "total"],
+        "phoneCardFileTooLarge": [],
         "phoneCardNoAnswer": [],
         "phoneCardOpenBrowser": [],
         "phoneCardRisk": [],
@@ -7473,6 +7478,7 @@ extension PhoneWords {
         "phonePromptCamera": [],
         "phonePromptFaceId": [],
         "phonePromptLocalNetwork": [],
+        "phonePromptPhotosAdd": [],
         "phonePushAskLine": ["computer", "device"],
         "phonePushAskTitle": [],
         "phonePushNotNow": [],
@@ -10396,7 +10402,6 @@ extension PhoneWords {
         "panelFailingPlace": "count",
         "phoneAddressSweeping": "count",
         "phoneAskedLabelThrough": "count",
-        "phoneCardFiles": "count",
         "phoneCardsReplyTooLong": "count",
         "phoneChecksCounted": "count",
         "phoneFilterWaitingElsewhere": "count",

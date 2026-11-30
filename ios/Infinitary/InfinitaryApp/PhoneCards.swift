@@ -1390,10 +1390,9 @@ struct PhoneCardPane: View {
             if !card.isPast, CardSound.shared.clip?.cardID == card.id {
                 CardSoundStrip(sound: CardSound.shared)
             }
-            // INF-4427: a card's files are saved on a computer, so the phone counts them and says where.
-            if !card.isPast, !card.value["files"].list.isEmpty {
-                Text(PhoneMessages.phoneCardFiles(count: card.value["files"].list.count))
-                    .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).accessibilityIdentifier("card-files-line")
+            // INF-7850 part 2: a card's files, each with Open; a past card draws none, as on the desktop.
+            if !card.isPast, case let files = PhoneCardFile.list(card.value["files"]), !files.isEmpty {
+                PhoneCardFileRows(cardID: card.id, files: files, session: session)
             }
             // A computer from before every note had its button still sends only an answer's Done here.
             if !card.isPast, card.value["noteDone"] == .null, let taskID = card.value["answerDone"]["taskId"].text {

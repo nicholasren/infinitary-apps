@@ -377,8 +377,73 @@ extension PhoneJourney {
         XCTAssertEqual(state["open"] as? Bool, false)
     }
 
-    /// INF-1879: putting an answer aside never completes it; Done remains available on its record. INF-4427: the note's
-    /// files are counted on one line that says to save them on a computer.
+    /// INF-7850 part 2, as the captain approved it: a card's files show as rows on the phone, each with Open, which reads
+    /// the file from the computer with a progress bar and Cancel and shows it in the system viewer; five or more fold to
+    /// three rows and a counting row with Show all, and no Save all. Data: the harbour answer note's five files, real
+    /// copies the test home's core keeps and serves through its own `inf:cards:file` read, with their names and sizes as
+    /// the computer words them. Completion: the rows fold and open, a held read shows progress and Cancel stops it, a
+    /// refused read shows the computer's words, and the PDF opens in the viewer and closes back to its row.
+    private func verifyCardFiles(_ files: [[String: String]]) async throws {
+        XCTAssertEqual(files.count, 5)
+        let lines = files.map { "\($0["name"] ?? "") · \($0["size"] ?? "")" }
+        let rows = app.otherElements.matching(identifier: "card-file-row")
+        let toggle = app.buttons["card-files-toggle"]
+        XCTAssertTrue(toggle.waitForPresence(timeout: 10), app.debugDescription)
+        reveal(toggle)
+        // Folded: the first three in the crewmate's order, then the count of the other two.
+        XCTAssertEqual(rows.count, 3, app.debugDescription)
+        XCTAssertEqual(rows.staticTexts.matching(identifier: "card-file-line").allElementsBoundByIndex.map(\.label),
+                       Array(lines.prefix(3)))
+        XCTAssertTrue(app.staticTexts["card-files-count"].label.hasPrefix("2 more files · "), app.debugDescription)
+        XCTAssertEqual(toggle.label, "Show all")
+        XCTAssertFalse(app.buttons["Save all"].exists, "The phone offers no Save all")
+        // Both appearances: the release note's hero pair is cut from them.
+        try await appearances("card-files-folded", showing: app.otherElements["card-files"])
+        tapOnPhone(toggle)
+        XCTAssertTrue(rows.element(boundBy: 4).waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(rows.count, 5)
+        XCTAssertEqual(rows.staticTexts.matching(identifier: "card-file-line").allElementsBoundByIndex.map(\.label), lines)
+        XCTAssertEqual(toggle.label, "Show fewer")
+        tapOnPhone(toggle)
+        XCTAssertTrue(rows.element(boundBy: 3).waitForAbsence(timeout: 10), app.debugDescription)
+
+        // The computer holds the tide table's first piece: the row shows its progress and Cancel, and Cancel stops it.
+        let tides = rows.element(boundBy: 1)
+        _ = try await home("hold-card-action", body: #"{"channel":"inf:cards:file"}"#)
+        tapOnPhone(tides.buttons["card-file-open"])
+        _ = try await home("card-action-held")
+        let cancel = tides.buttons["card-file-cancel"]
+        XCTAssertTrue(cancel.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(tides.progressIndicators["card-file-progress"].exists, app.debugDescription)
+        picture("card-file-reading")
+        tapOnPhone(cancel)
+        XCTAssertTrue(tides.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(cancel.exists)
+        _ = try await home("release-card-action")
+        let viewerDone = app.navigationBars.buttons["Done"]
+
+        // The computer refuses the next read: the row says why, in the computer's words, and offers Open again.
+        let refusal = "The app no longer keeps tide-table.csv: its card copies were removed. Ask for the file again."
+        _ = try await home("refuse-next-change", body: #"{"channel":"inf:cards:file","words":"\#(refusal)"}"#)
+        tapOnPhone(tides.buttons["card-file-open"])
+        let failure = tides.staticTexts.matching(identifier: "card-file-line").matching(NSPredicate(format: "label == %@", refusal))
+        XCTAssertTrue(failure.firstMatch.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(tides.buttons["card-file-open"].exists, app.debugDescription)
+        // The held read was answered before this refused one, and its file never opened.
+        XCTAssertFalse(viewerDone.exists, "A cancelled read opened its file")
+
+        // The PDF arrives whole and opens in the system viewer; Done closes it back to its row.
+        let pdf = rows.element(boundBy: 0)
+        tapOnPhone(pdf.buttons["card-file-open"])
+        XCTAssertTrue(viewerDone.waitForPresence(timeout: 30), app.debugDescription)
+        picture("card-file-viewer")
+        tapOnPhone(viewerDone)
+        XCTAssertTrue(viewerDone.waitForAbsence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(pdf.buttons["card-file-open"].waitForPresence(timeout: 10), app.debugDescription)
+    }
+
+    /// INF-1879: putting an answer aside never completes it; Done remains available on its record. INF-7850 part 2: the
+    /// note's files show as rows with Open (`verifyCardFiles`).
     private func verifyAnswerDone() async throws {
         let fixture = try await home("answer-note-fixture")
         let title = try XCTUnwrap(fixture["title"] as? String)
@@ -389,10 +454,7 @@ extension PhoneJourney {
         XCTAssertTrue(noteDone.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(noteDone.label, "Done")
         XCTAssertTrue(app.webViews.staticTexts[try XCTUnwrap(fixture["answerText"] as? String)].waitForPresence(timeout: 10), app.debugDescription)
-        // INF-4427: the note's two files are counted on one line that says to save them on a computer; no row offers Save.
-        let filesLine = app.staticTexts["card-files-line"]
-        XCTAssertTrue(filesLine.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(filesLine.label, "This card has 2 files. Save them on a computer.")
+        try await verifyCardFiles(try XCTUnwrap(fixture["files"] as? [[String: String]]))
         reveal(noteDone)
         tapOnPhone(app.buttons["put-aside-card"])
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)

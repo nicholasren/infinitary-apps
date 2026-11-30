@@ -64,12 +64,9 @@
   "phoneAskedPicture": "Una imagen",
   "phoneAskedSaid": "Dijiste",
   "phoneCardBrowser": "Navegador",
-  "phoneCardFiles": {
-    "plural": "count",
-    "one": "Esta tarjeta tiene {count} archivo. Guárdalo en una computadora.",
-    "many": "Esta tarjeta tiene {count} de archivos. Guárdalos en una computadora.",
-    "other": "Esta tarjeta tiene {count} archivos. Guárdalos en una computadora."
-  },
+  "phoneCardFileMismatch": "El archivo que llegó no coincide con esta tarjeta. Reintenta.",
+  "phoneCardFileProgress": "{received} de {total}",
+  "phoneCardFileTooLarge": "Este archivo ocupa más de 1 GB y es demasiado grande para abrirlo aquí.",
   "phoneCardNoAnswer": "sin respuesta",
   "phoneCardOpenBrowser": "Abrir navegador",
   "phoneCardRisk": "Riesgo",
@@ -282,6 +279,7 @@
   "phonePromptCamera": "Infinitary escanea el código que abres en Dispositivos en tu computadora para que este teléfono pueda unirse a ella, y toma las fotos que agregas a una respuesta.",
   "phonePromptFaceId": "Infinitary pide Face ID antes de cada uso de tus secretos que permitas desde este dispositivo.",
   "phonePromptLocalNetwork": "Infinitary encuentra tu computadora y lee sus tarjetas y su Actividad en tu red, y muestra aquí las computadoras con Sesión remota activada cuando te unes por una dirección.",
+  "phonePromptPhotosAdd": "Infinitary guarda en tus fotos una imagen o un video del archivo de una tarjeta cuando tú lo eliges.",
   "phonePushAskLine": "{computer} sella cada tarjeta y respuesta nuevas solo para este {device}. El relé de Infinitary las pasa a Apple y no puede leerlas.",
   "phonePushAskTitle": "¿Recibir una notificación por cada tarjeta?",
   "phonePushNotNow": "Ahora no",

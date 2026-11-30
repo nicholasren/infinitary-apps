@@ -1427,22 +1427,6 @@
       <string>%2$@ · %3$@ · über %1$ld Aufgaben</string>
     </dict>
   </dict>
-  <key>phoneCardFiles</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%1$#@count@</string>
-    <key>count</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key>
-      <string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key>
-      <string>ld</string>
-      <key>one</key>
-      <string>Diese Karte hat %1$ld Datei. Sichere sie auf einem Computer.</string>
-      <key>other</key>
-      <string>Diese Karte hat %1$ld Dateien. Sichere sie auf einem Computer.</string>
-    </dict>
-  </dict>
   <key>phoneCardsReplyTooLong</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

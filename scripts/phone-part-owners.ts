@@ -190,6 +190,12 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: ["cards-reads"], files: ["tests/helpers/phoneCardReads.ts"] },
   // A card's sound strip: the cards-media part plays, pauses and leaves a clip.
   { parts: ["cards-media"], files: ["ios/Infinitary/InfinitaryApp/CardSoundStrip.swift"] },
+  // INF-7850 part 2: a card's file rows and their Open, read, checks and copy, which the cards-merge part opens.
+  { parts: ["cards-merge"], files: [
+    "ios/Infinitary/InfinitaryApp/PhoneCardFileRows.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCardFiles.swift",
+    "tests/helpers/phoneCardFiles.ts",
+  ] },
   { parts: family("rest"), files: [
     "ios/Infinitary/InfinitaryApp/CharacterCatalog.swift",
     "ios/Infinitary/InfinitaryApp/CharacterCinch.swift",

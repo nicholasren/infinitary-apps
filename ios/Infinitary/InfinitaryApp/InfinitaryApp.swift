@@ -25,6 +25,8 @@ import SwiftUI
         }
         #endif
         _appearance = State(initialValue: PhoneAppearance())
+        // A card file's copy lives only while its viewer shows it; one the app was closed over goes here.
+        PhoneCardFileStore.shared.sweep()
     }
 
     var body: some Scene {

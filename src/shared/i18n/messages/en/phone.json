@@ -62,11 +62,9 @@
   "phoneAskedPicture": "A picture",
   "phoneAskedSaid": "You said",
   "phoneCardBrowser": "Browser",
-  "phoneCardFiles": {
-    "plural": "count",
-    "one": "This card has {count} file. Save it on a computer.",
-    "other": "This card has {count} files. Save them on a computer."
-  },
+  "phoneCardFileMismatch": "The file that arrived does not match this card. Try again.",
+  "phoneCardFileProgress": "{received} of {total}",
+  "phoneCardFileTooLarge": "This file is larger than 1 GB, too large to open here.",
   "phoneCardNoAnswer": "no answer",
   "phoneCardOpenBrowser": "Open browser",
   "phoneCardRisk": "Risk",
@@ -275,6 +273,7 @@
   "phonePromptCamera": "Infinitary scans the code you open in Devices on your computer so this phone can join it, and takes the photos you add to a reply.",
   "phonePromptFaceId": "Infinitary asks for Face ID before each use of your secrets you allow from this device.",
   "phonePromptLocalNetwork": "Infinitary finds your computer and reads its cards and Activity on your network, and lists the computers here with Remote Login on when you join by an address.",
+  "phonePromptPhotosAdd": "Infinitary saves a picture or video from a card’s file to your photos when you choose to.",
   "phonePushAskLine": "{computer} seals each new card and reply for this {device} alone. Infinitary’s relay passes it on to Apple and cannot read it.",
   "phonePushAskTitle": "Get a notification for each card?",
   "phonePushNotNow": "Not now",

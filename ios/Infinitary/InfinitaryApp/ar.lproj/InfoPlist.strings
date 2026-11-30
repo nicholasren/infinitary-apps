@@ -2,3 +2,4 @@
 "NSCameraUsageDescription" = "يمسح Infinitary الرمز الذي تفتحه في «الأجهزة» على حاسوبك ليتمكن هذا الهاتف من الانضمام إليه، ويلتقط الصور التي تضيفها إلى رد.";
 "NSFaceIDUsageDescription" = "يطلب Infinitary بصمة الوجه قبل كل استخدام لأسرارك تسمح به من هذا الجهاز.";
 "NSLocalNetworkUsageDescription" = "يعثر Infinitary على حاسوبك ويقرأ بطاقاته ونشاطه على شبكتك، ويعرض هنا الحواسيب التي فُعّل فيها تسجيل الدخول عن بُعد عندما تنضم بعنوان.";
+"NSPhotoLibraryAddUsageDescription" = "يحفظ Infinitary صورة أو فيديو من ملف بطاقة في صورك عندما تختار ذلك.";

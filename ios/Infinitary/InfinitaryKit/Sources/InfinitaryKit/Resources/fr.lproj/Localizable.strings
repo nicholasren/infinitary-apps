@@ -2034,6 +2034,9 @@
 "phoneAskedPicture" = "Une image";
 "phoneAskedSaid" = "Vous avez dit";
 "phoneCardBrowser" = "Navigateur";
+"phoneCardFileMismatch" = "Le fichier reçu ne correspond pas à cette carte. Réessayez.";
+"phoneCardFileProgress" = "%1$@ sur %2$@";
+"phoneCardFileTooLarge" = "Ce fichier dépasse 1 Go, il est trop volumineux pour être ouvert ici.";
 "phoneCardNoAnswer" = "aucune réponse";
 "phoneCardOpenBrowser" = "Ouvrir le navigateur";
 "phoneCardRisk" = "Risque";
@@ -2222,6 +2225,7 @@
 "phonePromptCamera" = "Infinitary scanne le code que vous ouvrez dans Appareils sur votre ordinateur pour que ce téléphone puisse le rejoindre, et prend les photos que vous ajoutez à une réponse.";
 "phonePromptFaceId" = "Infinitary demande Face ID avant chaque utilisation de vos secrets que vous autorisez depuis cet appareil.";
 "phonePromptLocalNetwork" = "Infinitary trouve votre ordinateur et lit ses cartes et son Activité sur votre réseau, et liste ici les ordinateurs où Session à distance est activée lorsque vous les rejoignez par une adresse.";
+"phonePromptPhotosAdd" = "Infinitary enregistre dans vos photos une image ou une vidéo provenant du fichier d’une carte quand vous le choisissez.";
 "phonePushAskLine" = "%1$@ scelle chaque nouvelle carte et réponse pour cet %2$@ seul. Le relais d’Infinitary les transmet à Apple sans pouvoir les lire.";
 "phonePushAskTitle" = "Recevoir une notification pour chaque carte ?";
 "phonePushNotNow" = "Pas maintenant";
