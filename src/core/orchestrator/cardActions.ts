@@ -1009,7 +1009,7 @@ export class CardActions {
           },
         };
       case "host":
-        // A run card answers the rows the clicked offer drew, so it reads that card's body.
+        // A run card answers the rows the host kept for the clicked offer, so it takes that card.
         if (effect.op === "answer-run-card") {
           this.answerRunCard(card, effect.arg, answers);
           return {};

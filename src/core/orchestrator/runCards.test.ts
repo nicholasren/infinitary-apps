@@ -10,6 +10,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DECLINE_ACTION_ID } from "@shared/cardLeave";
+import { cardWindowLength } from "@shared/cardSize";
 import {
   CARD_ANSWER_NAME_MAX,
   CARD_ANSWER_TEXT_MAX,
@@ -21,6 +22,7 @@ import {
 } from "@shared/cards";
 import { formatTime } from "@shared/i18n/format";
 import { allowFieldOf, NOT_ALLOWED_WHY } from "@shared/integrations";
+import { FRAME_TEMPLATE_MAX_BYTES } from "@shared/plugins/frameDocument";
 import {
   type BuildRowAsk,
   buildRowFieldOf,
@@ -37,7 +39,6 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import type { IntegrationAskTaken } from "../integrations";
-import { MAX_CARD_BODY_LENGTH } from "../pi/cardBodyFile";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { AutomationOrigin, SavedOrigin } from "../tasks/taskOrigin";
 import { seedProject } from "../workspace/seedProject";
@@ -123,7 +124,8 @@ function readingOf(card: Card | undefined, chosen: Record<string, string[]> = {}
   const read = new Map<string, CardAnswer>();
   for (const [tag] of (card?.body ?? "").matchAll(/<input\b[^>]*>/g)) {
     const name = /\sname="([^"]*)"/.exec(tag)?.[1];
-    if (!name) continue;
+    // The frame reads no disabled control.
+    if (!name || /\sdisabled\b/.test(tag)) continue;
     const values = chosen[name];
     if (values) read.set(name, { name, values, changed: true });
     else if (/data-inf-recommended/.test(tag))
@@ -399,6 +401,45 @@ describe("a run's card answering the rows it drew", () => {
     ]);
   });
 
+  it("keeps a restored pick on the row it was made on once an earlier row leaves", async () => {
+    const h = await crew(2);
+    const one = await h.ask(0, RUN);
+    const two = await h.ask(1, RUN);
+    // The views keep a draft of the run card's picks by field name.
+    const draft = { [drawnOf(h, one.cardId).field]: ["long"] };
+    h.supervisor.cardActions.act(one.cardId, "short", "chrome");
+    await reportTurn(one.crewmate, one.taskId, "");
+    expect(runCardOf(h.cards())?.body).not.toContain(`data-inf-run-row="${one.cardId}"`);
+    press(h, "send", draft);
+    expect(h.supervisor.cards.resolutionOf(two.cardId)?.action).toBe("short");
+  });
+
+  it("keeps a restored pick off a row whose card changed since it was made", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN);
+    const draft = { [drawnOf(h, one.cardId).field]: ["long"] };
+    const asked = h.supervisor.cards.shown(one.cardId) as Card;
+    h.supervisor.cards.put({ ...asked, title: "Which reply now?" }, { revise: true });
+    await tick();
+    expect(drawnOf(h, one.cardId).field).not.toBe(Object.keys(draft)[0]);
+    press(h, "send", draft);
+    expect(h.supervisor.cards.resolutionOf(one.cardId)?.action).toBe("short");
+  });
+
+  it("asks for the answers the question's frame would send, written in any quoting", async () => {
+    const h = await crew(1);
+    const one = await h.ask(0, RUN, {
+      ...question(0),
+      body: "<fieldset data-inf-options-only><legend>Which label goes on issue #130?</legend><label><input type=radio name=label value=bug data-inf-recommended> Bug</label><label><input type=radio name=label value=idea> Idea</label><label><input type=radio name=retired value=old disabled> Retired</label></fieldset>",
+    });
+    const row = drawnOf(h, one.cardId);
+    expect(row.fields.map((field) => row.aliases.get(field.alias))).toEqual(["label"]);
+    press(h, "send", { [aliasOf(row, "label")]: ["idea"] });
+    expect(h.supervisor.cards.resolutionOf(one.cardId)?.answers).toEqual([
+      { name: "label", values: ["idea"], changed: true },
+    ]);
+  });
+
   it("points a task waiting on a row at the run card that shows it", async () => {
     const h = await crew(1);
     const one = await h.ask(0, RUN);
@@ -502,16 +543,40 @@ describe("a run's card past what one card holds or sends", () => {
     const h = await crew(3);
     const long = (n: number) => ({
       ...question(n),
-      // The reporter's log, one line to a span: markup a card holds, but no answer sends.
-      body: `<p>Issue #${130 + n}'s log.</p><pre>${"<span></span>".repeat(2000)}</pre>`,
+      // The reporter's log, one line to a span: markup the window opens, but no answer sends.
+      body: `<p>Issue #${130 + n}'s log.</p><pre>${"<span></span>".repeat(15_000)}</pre>`,
     });
     const asked = [];
     for (let n = 0; n < 3; n++) asked.push(await h.ask(n, RUN, long(n)));
     const card = runCardOf(h.cards());
-    expect(card?.body.length).toBeLessThanOrEqual(MAX_CARD_BODY_LENGTH);
+    expect(cardWindowLength(card?.body ?? "")).toBeLessThanOrEqual(FRAME_TEMPLATE_MAX_BYTES);
     const drawn = asked.filter(({ cardId }) => card?.body.includes(`data-inf-run-row="${cardId}"`));
     expect(drawn.length).toBe(2);
     expect(card?.body).toContain("1 more waits for the next round");
+  });
+  it("names fewer folded rows, never fewer open ones, when the names would pass what the window opens", async () => {
+    const total = 20;
+    const h = await crew(total);
+    const asked = [];
+    // Long titles: the names in the fold alone would pass what the window's card frame opens.
+    for (let n = 0; n < total; n++)
+      asked.push(
+        await h.ask(n, RUN, {
+          ...question(n),
+          title: `Reply on issue #${130 + n}: ${"a".repeat(30_000)}`,
+        }),
+      );
+    const card = runCardOf(h.cards());
+    expect(cardWindowLength(card?.body ?? "")).toBeLessThanOrEqual(FRAME_TEMPLATE_MAX_BYTES);
+    const open = asked.filter(({ cardId }) => card?.body.includes(`data-inf-run-row="${cardId}"`));
+    expect(open.length).toBe(RUN_CARD_ROWS);
+    expect(card?.body).toContain(`${total - RUN_CARD_ROWS} more wait for the next round`);
+    press(h, "send");
+    const [first] = asked;
+    if (first) await reportTurn(first.crewmate, first.taskId, "");
+    // The rows that waited come up with their choices on the next card.
+    const next = runCardOf(h.cards());
+    expect(next?.body).toContain(`data-inf-run-row="${asked[RUN_CARD_ROWS]?.cardId}"`);
   });
 });
 
@@ -533,83 +598,92 @@ describe("a run's card's folds holding a reader's row", () => {
   });
 });
 
+/**
+ * A reader's round from an outside intake run: a kept comment, a Build row
+ * for issue 14 and a note to another place, all on the reader's approval card.
+ */
+async function readerRound() {
+  const sent = vi.fn(
+    async (_taskId: string, taken: IntegrationAskTaken): Promise<WriteAskSent> =>
+      "ask" in taken
+        ? {
+            ok: true,
+            ask: taken.ask,
+            call: "",
+            place: "",
+            outcome: { kind: "ran" },
+            answer: "ok",
+          }
+        : { ok: false, call: "", place: "", outcome: { kind: "refused", why: taken.refused } },
+  );
+  const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk: sent });
+  const folder = join(h.paths.fleetDir, "meter");
+  mkdirSync(join(folder, ".git"), { recursive: true });
+  const repo = seedProject(h.db, { id: "meter", name: "meter", path: folder, setupKind: "init" });
+  h.repos.configure(repo.id, { origin: "https://github.com/octo/meter.git" });
+  const { taskId } = await h.supervisor.intake.commission({
+    title: "Read the waiting issues",
+    intent: {
+      ...intentOf("read the waiting issues and note the real ones"),
+      constraints: [{ kind: "read-only" as const }],
+    },
+    repoId: repo.id,
+    origin: RUN,
+    shape: { unsafe_data_reader: true },
+  });
+  await tick();
+  const comment: ForgeWriteAsk = {
+    id: "comment",
+    kind: "github",
+    host: "github.com",
+    place: "GitHub",
+    via: "project",
+    method: "POST",
+    path: "/repos/octo/meter/issues/12/comments",
+    body: JSON.stringify({ body: "Thanks, this reproduces." }),
+    at: 1,
+  };
+  const note: IntegrationAsk = {
+    id: "note",
+    kind: "integration",
+    integration: "mcp-notes",
+    connection: "mcp-notes#1",
+    place: "Notes",
+    action: "add_note",
+    label: "Add a note",
+    description: "Adds a note to the end of the list.",
+    effect: "changes",
+    reason: "Remember issue 12 for the captain.",
+    signature: "add_note:changes",
+    input: JSON.stringify({ text: "Issue 12 reproduces" }),
+    at: 2,
+  };
+  // An offer to start work rides the same approval card as a Build row.
+  const build: BuildRowAsk = {
+    id: "row",
+    kind: "build",
+    place: "GitHub",
+    issue: 14,
+    issueUrl: "https://github.com/octo/meter/issues/14",
+    start: "reproduce",
+    title: "Reproduce the meter's stuck reading",
+    goal: "The meter's reading updates within a minute after it wakes from sleep.",
+    why: "The reporter sees the same reading for an hour after the meter wakes.",
+    at: 3,
+  };
+  h.tasks.delivery.keepWriteAsk(taskId, comment);
+  h.supervisor.integrationAsks.askForge(taskId, comment);
+  h.tasks.delivery.keepWriteAsk(taskId, build);
+  h.supervisor.integrationAsks.askForge(taskId, build);
+  h.tasks.delivery.keepWriteAsk(taskId, note);
+  h.supervisor.integrationAsks.askIntegration(taskId, note);
+  await tick();
+  return { h, sent, taskId };
+}
+
 describe("a run's card listing an unsafe data reader's approval card", () => {
   it("sends the rows it ticked through that card, and serves its words marked", async () => {
-    const sent = vi.fn(
-      async (_taskId: string, taken: IntegrationAskTaken): Promise<WriteAskSent> =>
-        "ask" in taken
-          ? {
-              ok: true,
-              ask: taken.ask,
-              call: "",
-              place: "",
-              outcome: { kind: "ran" },
-              answer: "ok",
-            }
-          : { ok: false, call: "", place: "", outcome: { kind: "refused", why: taken.refused } },
-    );
-    const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk: sent });
-    const folder = join(h.paths.fleetDir, "meter");
-    mkdirSync(join(folder, ".git"), { recursive: true });
-    const repo = seedProject(h.db, { id: "meter", name: "meter", path: folder, setupKind: "init" });
-    h.repos.configure(repo.id, { origin: "https://github.com/octo/meter.git" });
-    const { taskId } = await h.supervisor.intake.commission({
-      title: "Read the waiting issues",
-      intent: {
-        ...intentOf("read the waiting issues and note the real ones"),
-        constraints: [{ kind: "read-only" as const }],
-      },
-      repoId: repo.id,
-      origin: RUN,
-      shape: { unsafe_data_reader: true },
-    });
-    await tick();
-    const comment: ForgeWriteAsk = {
-      id: "comment",
-      kind: "github",
-      host: "github.com",
-      place: "GitHub",
-      via: "project",
-      method: "POST",
-      path: "/repos/octo/meter/issues/12/comments",
-      body: JSON.stringify({ body: "Thanks, this reproduces." }),
-      at: 1,
-    };
-    const note: IntegrationAsk = {
-      id: "note",
-      kind: "integration",
-      integration: "mcp-notes",
-      connection: "mcp-notes#1",
-      place: "Notes",
-      action: "add_note",
-      label: "Add a note",
-      description: "Adds a note to the end of the list.",
-      effect: "changes",
-      reason: "Remember issue 12 for the captain.",
-      signature: "add_note:changes",
-      input: JSON.stringify({ text: "Issue 12 reproduces" }),
-      at: 2,
-    };
-    // An offer to start work rides the same approval card as a Build row.
-    const build: BuildRowAsk = {
-      id: "row",
-      kind: "build",
-      place: "GitHub",
-      issue: 14,
-      issueUrl: "https://github.com/octo/meter/issues/14",
-      start: "reproduce",
-      title: "Reproduce the meter's stuck reading",
-      goal: "The meter's reading updates within a minute after it wakes from sleep.",
-      why: "The reporter sees the same reading for an hour after the meter wakes.",
-      at: 3,
-    };
-    h.tasks.delivery.keepWriteAsk(taskId, comment);
-    h.supervisor.integrationAsks.askForge(taskId, comment);
-    h.tasks.delivery.keepWriteAsk(taskId, build);
-    h.supervisor.integrationAsks.askForge(taskId, build);
-    h.tasks.delivery.keepWriteAsk(taskId, note);
-    h.supervisor.integrationAsks.askIntegration(taskId, note);
-    await tick();
+    const { h, sent, taskId } = await readerRound();
 
     const card = runCardOf(h.cards());
     const drawn = drawnOf(h, "write-ask-comment");
@@ -641,5 +715,39 @@ describe("a run's card listing an unsafe data reader's approval card", () => {
       why: "The captain chose Don't file. Nothing was filed.",
     });
     expect(runCardOf(h.cards())).toBeUndefined();
+  });
+  it("sends nothing when a held pick is missing or reads a value its field never offered", async () => {
+    const { h, sent, taskId } = await readerRound();
+    const drawn = drawnOf(h, "write-ask-comment");
+    const own = (name: string) => aliasOf(drawn, name);
+    const card = runCardOf(h.cards());
+    const base = {
+      [own(allowFieldOf("comment"))]: ["allow"],
+      [own(allowFieldOf("note"))]: ["allow"],
+      [own(buildRowFieldOf("row"))]: ["skip"],
+      [drawn.field]: ["once"],
+    };
+    const send = (answers: CardAnswer[]) =>
+      h.supervisor.cardActions.act(
+        RUN_CARD,
+        "send",
+        "chrome",
+        { answers },
+        { id: "gesture-held", lifecycleId: card?.lifecycleId, offerId: card?.offerId },
+      );
+    const readings = [
+      // A tick reading a value the box never had.
+      readingOf(card, { ...base, [own(allowFieldOf("comment"))]: ["yes"] }),
+      // A Build row with no pick, and one with a pick it never offered.
+      readingOf(card, { ...base, [own(buildRowFieldOf("row"))]: [] }),
+      readingOf(card, { ...base, [own(buildRowFieldOf("row"))]: ["file-it"] }),
+      // A Build row's answer left out of the reading.
+      readingOf(card, base).filter((answer) => answer.name !== own(buildRowFieldOf("row"))),
+    ];
+    for (const answers of readings) expect(() => send(answers)).toThrow();
+    await tick();
+    expect(sent).not.toHaveBeenCalled();
+    const asks = h.tasks.get(taskId)?.delivery?.writeAsks ?? [];
+    expect(asks.every((ask) => ask.outcome === undefined)).toBe(true);
   });
 });

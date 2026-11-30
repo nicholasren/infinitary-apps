@@ -1,3 +1,4 @@
+import { cardWindowLength } from "@shared/cardSize";
 import {
   ANYTHING_ELSE_ANSWER,
   ANYTHING_ELSE_MAX_CHARS,
@@ -13,12 +14,13 @@ import {
 } from "@shared/cards";
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { MAX_CARD_BODY_LENGTH } from "../pi/cardBodyFile";
+import { FRAME_TEMPLATE_MAX_BYTES } from "@shared/plugins/frameDocument";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { AutomationOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
 import { escapeCardText } from "./cardText";
 import { RUN_READER_ROW } from "./readerData";
+import { type RowField, rowAlias, rowForm } from "./runRowForm";
 
 /**
  * One card per automation rule (INF-7712 part 2, docs/automation.md, "A
@@ -34,15 +36,6 @@ export const RUN_CARD_PREFIX = "card-run-";
 /** How many rows take an answer at once; the rest wait in the card's fold, never dropped. */
 export const RUN_CARD_ROWS = 8;
 
-/**
- * A row's fields on the run card, by its place on the card: its choice is
- * `inf-run-<n>`, and each name or id of its own body becomes a short alias,
- * `inf-run-<n>-<k>`, which the host maps back (`DrawnRow.aliases`). The
- * alias keeps every name within the wire's bound (`CARD_ANSWER_NAME_MAX`)
- * and two rows' questions named alike apart.
- */
-const RUN_ROW_FIELD = "inf-run-";
-
 export function runCardIdOf(ruleId: string): string {
   return `${RUN_CARD_PREFIX}${ruleId}`;
 }
@@ -54,20 +47,22 @@ export function isRunCard(cardId: string): boolean {
 /**
  * One row as an offer of the run card drew it, kept by the host beside
  * that offer: the card it answers and the offer of it shown, the row's
- * choice field, and its own fields under their aliases. A click answers
- * from this list alone, never from the markup, which a row's own body
- * shares.
+ * choice field, and the fields of its own body under their aliases
+ * (`rowForm`). A click answers from this list alone, never from the
+ * markup, which a row's own body shares.
  */
 export type DrawnRow = {
   cardId: string;
   offerId: string;
   lifecycleId?: string;
-  /** The row's choice: one of its card's actions. */
+  /** The row's choice: one of its card's actions (`rowAlias`). */
   field: string;
-  /** Each alias the row's body names a field with, mapped to the name its own card gave it. */
+  /** Each alias the row's body names a field or an id with, mapped to the name its own card gave it. */
   aliases: ReadonlyMap<string, string>;
-  /** The aliases its controls answer under, each one a click must read. */
-  names: readonly string[];
+  /** The fields its body asks, each one a send must read. */
+  fields: readonly RowField[];
+  /** The app's own approval card: each of its picks says yes or no to held work, so none may be left empty. */
+  held: boolean;
 };
 
 /** The answers a click carried for one drawn row's own fields, under the names its own card gave them. */
@@ -75,20 +70,25 @@ export function rowOwnAnswers(
   row: DrawnRow,
   answers: readonly CardAnswer[] | undefined,
 ): CardAnswer[] {
+  const asked = new Set(row.fields.map((field) => field.alias));
   return (answers ?? []).flatMap((answer) => {
-    if (!row.names.includes(answer.name)) return [];
-    const name = row.aliases.get(answer.name);
+    const name = asked.has(answer.name) ? row.aliases.get(answer.name) : undefined;
     return name ? [{ ...answer, name }] : [];
   });
 }
 
-function unescapeAttr(value: string): string {
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#0*39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
+/**
+ * Whether one answer is a reading its field could send: its values among
+ * the field's own, at most one for a single pick and exactly one on a held
+ * pick, and words written only where the field has a Something else row.
+ */
+export function validAnswer(field: RowField, answer: CardAnswer, held: boolean): boolean {
+  if (answer.written !== undefined && !field.writeIn) return false;
+  if (field.kind === "text") return answer.values.length <= 1;
+  if (new Set(answer.values).size !== answer.values.length) return false;
+  if (!answer.values.every((value) => field.values.includes(value))) return false;
+  if (field.kind !== "single") return true;
+  return held ? answer.values.length + (answer.written ? 1 : 0) === 1 : answer.values.length <= 1;
 }
 
 /** The two buttons' host operation argument: which answer, and for which rule. */
@@ -135,8 +135,8 @@ export type RunCardsHost = {
 
 /**
  * Whether the run card takes a card as a row (INF-7712 part 2): a decision
- * the captain answers with one of its buttons and nothing else, from the
- * crew's own work an automation run led to. The task is the crew's (its
+ * the captain answers with one of its buttons and the fields of its own
+ * body, from the crew's own work an automation run led to. The task is the crew's (its
  * `internal_step`, which the host sets from an automation's origin or the
  * first mate declares) and keeps a run; a task the captain started, or the
  * one the first mate kept as a run's answer, keeps its own cards.
@@ -145,8 +145,8 @@ export type RunCardsHost = {
  * put-off, a browser or a picture keeps its own card: those decide a change
  * or need the card's own frame. A crewmate's decision joins with a body the
  * run card can draw as it is - words, and a question's own choices, ticks,
- * selects and written-in fields under the row's aliases - but no script,
- * button, picture or media, and no field named outside quotes. Whether it
+ * selects and written-in fields under the row's aliases (`rowForm`) - but
+ * no script, button, picture or media. Whether it
  * declared itself a question (`asking`) is not read, since the card store
  * keeps no such column and a restart would put every row back on the stack.
  * The app's own approval card of the task's held calls joins whole, since
@@ -171,58 +171,16 @@ export function takesRow(card: Card, task: TaskRecord | undefined): boolean {
     return card.actions.every(
       (action) => action.effect?.kind === "request_write" && action.effect.integration,
     );
-  return card.author === "crewmate" && !OWN_CONTROLS.test(card.body) && !UNQUOTED.test(card.body);
+  return card.author === "crewmate" && !OWN_CONTROLS.test(card.body);
 }
 
 /**
  * What only a card's own frame can draw: a script, a button, a picture or a
  * recording. A question's own fields - choices, ticks, a written-in answer -
- * are drawn in its row under the row's aliases (`aliasedRow`).
+ * are drawn in its row under the row's aliases (`rowForm`).
  */
 const OWN_CONTROLS =
   /<script\b|<(?:button|iframe|img|video|audio|object|embed|form)\b|<input\b[^>]*\btype=["']?(?:file|password|image|submit|reset|button)\b|data-inf-(?:demo|sound)/i;
-
-/** A name, id or pointer outside quotes, which no alias could reach. */
-const UNQUOTED =
-  /\s(?:name|id|for|list|aria-labelledby|aria-describedby|aria-controls)\s*=\s*(?!["'])/i;
-
-/** The attributes that name a field or point at one; the aria ones hold a list of ids. */
-const NAMING =
-  /(\s)(name|id|for|list|aria-labelledby|aria-describedby|aria-controls)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-
-/**
- * A row's body under its aliases: each distinct name or id, read from its
- * attribute as the browser would, becomes `inf-run-<n>-<k>`, and every
- * attribute naming it the same alias, so a label still points at its box.
- */
-function aliasedRow(
-  n: number,
-  body: string,
-): { body: string; aliases: Map<string, string>; names: string[] } {
-  const byName = new Map<string, string>();
-  const aliases = new Map<string, string>();
-  const names = new Set<string>();
-  const aliasOf = (original: string) => {
-    const known = byName.get(original);
-    if (known) return known;
-    const alias = `${RUN_ROW_FIELD}${n}-${byName.size}`;
-    byName.set(original, alias);
-    aliases.set(alias, original);
-    return alias;
-  };
-  const aliased = body.replace(
-    NAMING,
-    (_all, space: string, attr: string, double?: string, single?: string) => {
-      const value = unescapeAttr(double ?? single ?? "");
-      const list = /^aria-/i.test(attr);
-      const parts = list ? value.split(/\s+/).filter(Boolean) : [value];
-      const named = parts.map(aliasOf);
-      if (attr.toLowerCase() === "name") for (const alias of named) names.add(alias);
-      return `${space}${attr}="${named.join(" ")}"`;
-    },
-  );
-  return { body: aliased, aliases, names: [...names] };
-}
 
 /** The action Not now answers a row with: its own way to say no, or a Not now on an approval card. */
 export function decliningAction(card: Pick<Card, "actions">): CardAction | undefined {
@@ -296,7 +254,8 @@ export class RunCards {
       const fired = kept.run.run !== undefined ? this.firedAt?.(kept.run.run) : undefined;
       const row = { card, task, run: kept.run, at: fired ?? kept.at };
       // A card whose row alone would pass what a card may hold or send keeps its own card.
-      if (!fits(runCard(kept.run.ruleId, [row], []).card, [row])) continue;
+      const alone = runCard(kept.run.ruleId, [row], []);
+      if (!fits(alone.card, alone.drawn, [row])) continue;
       const rows = byRule.get(kept.run.ruleId) ?? [];
       rows.push(row);
       byRule.set(kept.run.ruleId, rows);
@@ -324,20 +283,23 @@ export class RunCards {
   }
 
   /**
-   * Whether a Send my picks carries a whole reading of the offer it
+   * Whether a Send my picks carries a whole, valid reading of the offer it
    * answers: the offer's rows are known, and each row it would answer has
-   * its choice, one of its card's actions, and an answer for every field of
-   * its own. A missing reading never stands for a yes.
+   * its choice, one of its card's actions, and for every field of its own
+   * an answer that field could send (`validAnswer`). A missing or unknown
+   * reading never stands for a yes.
    */
   complete(ruleId: string, offerId: string, answers: readonly CardAnswer[] | undefined): boolean {
     if (!this.drawn.get(ruleId)?.has(offerId)) return false;
     const read = new Map((answers ?? []).map((answer) => [answer.name, answer]));
     return this.answerable(ruleId, offerId).every(({ row, drawn }) => {
-      const choice = read.get(drawn.field)?.values[0];
-      return (
-        row.card.actions.some((action) => action.id === choice) &&
-        drawn.names.every((name) => read.has(name))
-      );
+      const choice = read.get(drawn.field)?.values;
+      if (choice?.length !== 1 || !row.card.actions.some((action) => action.id === choice[0]))
+        return false;
+      return drawn.fields.every((field) => {
+        const answer = read.get(field.alias);
+        return !!answer && validAnswer(field, answer, drawn.held);
+      });
     });
   }
 
@@ -453,18 +415,27 @@ export function runCard(
   finished: readonly FinishedRow[],
 ): { card: Card; drawn: DrawnRow[] } {
   if (rows.length === 0) throw new Error("A run card lists at least one row.");
-  // The most rows that fit, and never fewer than one: a row that fits alone is all `rows()` lists.
-  for (let count = Math.min(RUN_CARD_ROWS, rows.length); ; count--) {
-    const drawn = composed(ruleId, rows, count, finished);
-    if (count === 1 || fits(drawn.card, rows.slice(0, count))) return drawn;
-  }
+  // The most open rows that fit, then the fewest folded names: the folds'
+  // counts and every row stay, only the names listed under them shorten.
+  let last: { card: Card; drawn: DrawnRow[] } | undefined;
+  for (let count = Math.min(RUN_CARD_ROWS, rows.length); count >= 1; count--)
+    for (const detail of FOLD_DETAIL) {
+      last = composed(ruleId, rows, count, finished, detail);
+      if (fits(last.card, last.drawn, rows.slice(0, count))) return last;
+    }
+  // Only a row that fits alone is listed (`rows()`), so this is that row with its folds unnamed.
+  return last as { card: Card; drawn: DrawnRow[] };
 }
+
+/** How many names each fold lists, tried in turn until the card fits: all, a few, none. */
+const FOLD_DETAIL = [Number.POSITIVE_INFINITY, 20, 0];
 
 function composed(
   ruleId: string,
   rows: readonly RunRow[],
   count: number,
   finished: readonly FinishedRow[],
+  detail: number,
 ): { card: Card; drawn: DrawnRow[] } {
   const first = rows[0] as RunRow;
   const text = escapeCardText;
@@ -474,15 +445,16 @@ function composed(
   const waiting = rows.slice(count);
   const drawn: DrawnRow[] = [];
   const rowLines = shown.map((row, index) => {
-    const field = `${RUN_ROW_FIELD}${index}`;
-    const own = aliasedRow(index, row.card.body);
+    const field = rowAlias(row.card);
+    const own = rowForm(row.card);
     drawn.push({
       cardId: row.card.id,
       offerId: row.card.offerId ?? "",
       ...(row.card.lifecycleId ? { lifecycleId: row.card.lifecycleId } : {}),
       field,
       aliases: own.aliases,
-      names: own.names,
+      fields: own.fields,
+      held: row.card.author === "host",
     });
     const pick = crewPick(row.card);
     return [
@@ -523,14 +495,20 @@ function composed(
         ? [
             `<details class="inf-run-waiting"><summary>${text(m.cardRunWaiting({ count: waiting.length }))}</summary>`,
             `<p>${text(m.cardRunWaitingHow())}</p>`,
-            `<ul>${waiting.map((row) => nameRow(listedRow(row))).join("")}</ul>`,
+            `<ul>${waiting
+              .slice(0, detail)
+              .map((row) => nameRow(listedRow(row)))
+              .join("")}</ul>`,
             "</details>",
           ]
         : []),
       ...(finished.length > 0
         ? [
             `<details class="inf-run-finished"><summary>${text(m.cardRunFinished({ count: finished.length }))}</summary>`,
-            `<ul>${finished.map((row) => nameRow(row, row.how)).join("")}</ul>`,
+            `<ul>${finished
+              .slice(detail === 0 ? finished.length : -Math.min(detail, finished.length))
+              .map((row) => nameRow(row, row.how))
+              .join("")}</ul>`,
             "</details>",
           ]
         : []),
@@ -579,19 +557,20 @@ function listedRow(row: RunRow): ListedRow {
 }
 
 /**
- * Whether a composed run card stays within what a card may hold
- * (`MAX_CARD_BODY_LENGTH`) and its click may send: every answer it can
- * carry - each row's choice and own fields at their longest, their labels,
- * written-in words, and the card's own field - within `CARD_MAX_ANSWERS`
- * and `CARD_ANSWERS_MAX_BYTES`, so no drawn choice is ever unsendable.
+ * Whether a composed run card stays within what the window's card frame
+ * opens (`cardWindowLength`, `FRAME_TEMPLATE_MAX_BYTES`) and its click may
+ * send: every answer it can carry - each row's choice and own fields at
+ * their longest, their labels, written-in words, and the card's own field -
+ * within `CARD_MAX_ANSWERS` and `CARD_ANSWERS_MAX_BYTES`, so no drawn
+ * choice is ever unsendable.
  */
-function fits(card: Card, rows: readonly RunRow[]): boolean {
-  if (card.body.length > MAX_CARD_BODY_LENGTH) return false;
+function fits(card: Card, drawn: readonly DrawnRow[], rows: readonly RunRow[]): boolean {
+  if (cardWindowLength(card.body) > FRAME_TEMPLATE_MAX_BYTES) return false;
   // The card's own field: its name and the longest words it takes.
   let fields = 1;
-  let bytes = answerBytes(ANYTHING_ELSE_ANSWER, 0, ANYTHING_ELSE_MAX_CHARS * UTF8_MOST);
+  let bytes = answerBytes(ANYTHING_ELSE_ANSWER, ANYTHING_ELSE_MAX_CHARS * UTF8_MOST);
   rows.forEach((row, index) => {
-    const most = mostAnswers(index, row.card);
+    const most = mostAnswers(row.card, drawn[index]);
     fields += most.length;
     for (const answer of most) bytes += answer;
   });
@@ -603,10 +582,10 @@ const UTF8_MOST = 3;
 
 /**
  * The JSON bytes of one answer at its longest, as `cardAnswersBytes`
- * counts: the record around it, its name, its values and their labels, and
- * the words of a Something else row.
+ * counts: the record around it and its name, with `more` for its values,
+ * labels and written words.
  */
-function answerBytes(name: string, values: number, written: number): number {
+function answerBytes(name: string, more: number): number {
   const shell = JSON.stringify({
     name,
     values: [],
@@ -615,72 +594,37 @@ function answerBytes(name: string, values: number, written: number): number {
     written: "",
     skipped: true,
   });
-  return Buffer.byteLength(shell, "utf8") + values + written + 1;
+  return Buffer.byteLength(shell, "utf8") + more + 1;
 }
 
 /**
  * The longest answer each field of a row can send, one entry per field:
- * its choice among its card's actions, then each name of its own body. A
- * typed field counts its own `maxlength`, else the most one value may hold
- * (`CARD_ANSWER_TEXT_MAX`); labels count once per row as the row's words.
+ * its choice among its card's actions, then each field of its own body
+ * (`rowForm`). A pick counts its longest value, a set of picks all of
+ * them, a typed field its own `maxlength`, else the most one value holds
+ * (`CARD_ANSWER_TEXT_MAX`), and a Something else row its words. Each value
+ * counts again as its label, since an option with no words is labelled by
+ * its value, and the row's words once more for the labels it has.
  */
-function mostAnswers(index: number, card: Card): number[] {
+function mostAnswers(card: Card, drawn: DrawnRow | undefined): number[] {
   const quoted = (value: string) => Buffer.byteLength(JSON.stringify(value), "utf8") + 1;
   const choice = Math.max(
     0,
     ...card.actions.map((action) => quoted(action.id) + quoted(action.label)),
   );
-  const own = aliasedRow(index, card.body);
-  const byName = new Map<string, { single: number; multiple: number }>();
-  const add = (alias: string, value: number, multiple: boolean) => {
-    const entry = byName.get(alias) ?? { single: 0, multiple: 0 };
-    if (multiple) entry.multiple += value;
-    else entry.single = Math.max(entry.single, value);
-    byName.set(alias, entry);
-  };
-  for (const tag of own.body.match(/<input\b[^>]*>/gi) ?? []) {
-    const name = attrOf(tag, "name");
-    if (!name) continue;
-    const type = (attrOf(tag, "type") ?? "text").toLowerCase();
-    const value = attrOf(tag, "value") ?? "";
-    if (type === "radio") add(name, quoted(value), false);
-    else if (type === "checkbox") add(name, quoted(value), true);
-    else if (type === "hidden") add(name, quoted(value), false);
-    else add(name, typed(tag), false);
+  const words = Buffer.byteLength(JSON.stringify(card.body.replace(/<[^>]*>/g, "")), "utf8");
+  const answers = [answerBytes(drawn?.field ?? "", choice + words)];
+  for (const field of drawn?.fields ?? []) {
+    const values = field.values.map(quoted);
+    const most =
+      field.kind === "text"
+        ? Math.min(field.maxLength ?? CARD_ANSWER_TEXT_MAX, CARD_ANSWER_TEXT_MAX) * UTF8_MOST + 3
+        : field.kind === "single"
+          ? Math.max(0, ...values)
+          : values.reduce((sum, value) => sum + value, 0);
+    const written = field.writeIn ? CARD_WRITTEN_MAX * UTF8_MOST + 3 : 0;
+    // A typed answer carries no label; a picked value may be its own.
+    answers.push(answerBytes(field.alias, (field.kind === "text" ? most : most * 2) + written));
   }
-  for (const tag of own.body.match(/<textarea\b[^>]*>/gi) ?? []) {
-    const name = attrOf(tag, "name");
-    if (name) add(name, typed(tag), false);
-  }
-  for (const select of own.body.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)) {
-    const name = attrOf(select[1] ?? "", "name");
-    if (!name) continue;
-    const multiple = /\smultiple\b/i.test(select[1] ?? "");
-    for (const option of (select[2] ?? "").matchAll(/<option\b([^>]*)>([^<]*)/gi))
-      add(name, quoted(attrOf(option[1] ?? "", "value") ?? option[2] ?? ""), multiple);
-  }
-  const writeIns = (own.body.match(/data-inf-write-in/gi) ?? []).length;
-  const words = Buffer.byteLength(JSON.stringify(own.body.replace(/<[^>]*>/g, "")), "utf8");
-  const answers = [answerBytes(`${RUN_ROW_FIELD}${index}`, choice, 0)];
-  for (const alias of own.names) {
-    const entry = byName.get(alias) ?? { single: 0, multiple: 0 };
-    answers.push(answerBytes(alias, entry.single + entry.multiple, 0));
-  }
-  // The labels the row's answers carry are its own words, and each written-in row adds its words.
-  answers[0] = (answers[0] ?? 0) + words + writeIns * CARD_WRITTEN_MAX * UTF8_MOST;
   return answers;
-}
-
-/** The longest words a typed field takes, as JSON. */
-function typed(tag: string): number {
-  const max = Number(attrOf(tag, "maxlength"));
-  const chars =
-    Number.isInteger(max) && max >= 0 ? Math.min(max, CARD_ANSWER_TEXT_MAX) : CARD_ANSWER_TEXT_MAX;
-  return chars * UTF8_MOST + 3;
-}
-
-/** An attribute of one tag, in double or single quotes, as the browser reads it. */
-function attrOf(tag: string, attr: string): string | undefined {
-  const found = new RegExp(`\\s${attr}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
-  return found ? unescapeAttr(found[1] ?? found[2] ?? "") : undefined;
 }
