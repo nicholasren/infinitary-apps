@@ -169,7 +169,9 @@ export class RunCards {
       byRule.set(kept.run.ruleId, rows);
     }
     for (const rows of byRule.values())
-      rows.sort((a, b) => a.card.createdAt - b.card.createdAt || a.card.id.localeCompare(b.card.id));
+      rows.sort(
+        (a, b) => a.card.createdAt - b.card.createdAt || a.card.id.localeCompare(b.card.id),
+      );
     return byRule;
   }
 
@@ -337,7 +339,11 @@ export function runCard(ruleId: string, rows: readonly RunRow[], finished: reado
         label: m.cardRunSend(),
         variant: "primary" as const,
         default: true,
-        effect: { kind: "host" as const, op: "answer-run-card" as const, arg: runCardArg("send", ruleId) },
+        effect: {
+          kind: "host" as const,
+          op: "answer-run-card" as const,
+          arg: runCardArg("send", ruleId),
+        },
       },
       {
         id: "decline",

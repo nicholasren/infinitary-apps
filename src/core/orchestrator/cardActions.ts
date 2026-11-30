@@ -56,6 +56,7 @@ import {
   type NotePress,
   withoutCarried,
 } from "./cardSubmissionValue";
+import { escapeCardText } from "./cardText";
 import { CardWriteAsks } from "./cardWriteAsks";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
@@ -65,7 +66,6 @@ import type { ProjectFilter } from "./projectFilter";
 import { reviewedTaskOf } from "./reviewCard";
 import { reviewHistory } from "./reviewHistory";
 import { decliningAction, parseRunCardArg, runRowFieldOf } from "./runCards";
-import { escapeCardText } from "./cardText";
 import { holdsMerge, type MergeBehind } from "./settleCardFacts";
 import { askedUnderCardLine } from "./threadWords";
 import type { TypedWake } from "./wakes";
@@ -699,11 +699,7 @@ export class CardActions {
     }
     // A rule's run card answers the rows of the offer it showed, whose
     // body draws each row's card as it stood (docs/automation.md, "A run's card").
-    if (
-      effect?.kind === "host" &&
-      effect.op === "answer-run-card" &&
-      submission !== undefined
-    ) {
+    if (effect?.kind === "host" && effect.op === "answer-run-card" && submission !== undefined) {
       const gesture = gestureSchema.safeParse(submission);
       if (!gesture.success || gesture.data.remounted || gesture.data.offerId !== card.offerId) {
         this.core.cards.showOpenCard(card.id);

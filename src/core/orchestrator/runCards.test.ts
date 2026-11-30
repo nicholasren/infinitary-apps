@@ -6,10 +6,11 @@
  * to raise their questions, and the stack the views draw shows one run card
  * whose Send my picks and Not now answer each through its own card.
  */
-import { DECLINE_ACTION_ID } from "@shared/cardLeave";
-import type { Card, CardAnswer } from "@shared/cards";
+
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { DECLINE_ACTION_ID } from "@shared/cardLeave";
+import type { Card, CardAnswer } from "@shared/cards";
 import { allowFieldOf, NOT_ALLOWED_WHY } from "@shared/integrations";
 import type { ForgeWriteAsk, IntegrationAsk } from "@shared/writeAsk";
 import { describe, expect, it, vi } from "vitest";
@@ -29,7 +30,12 @@ import { RUN_CARD_ROWS, runCardIdOf, runRowFieldOf } from "./runCards";
 
 fakeCrewTimersEachTest();
 
-const RUN: SavedOrigin = { kind: "automation", ruleId: "r-intake", name: "Outside intake", run: 41 };
+const RUN: SavedOrigin = {
+  kind: "automation",
+  ruleId: "r-intake",
+  name: "Outside intake",
+  run: 41,
+};
 const RUN_CARD = runCardIdOf("r-intake");
 
 /** A crewmate's question with two answers, the way intake's send tasks ask which replies to post. */
@@ -61,7 +67,9 @@ async function crew(count: number, extras: { run?: number } = {}) {
     await tick();
     const crewmate = crewmates[n] ?? first;
     const cardId = `card-${taskId}-ask`;
-    await h.specs.find((spec) => spec.taskId === taskId)?.onCard?.({ ...card, id: cardId } as never);
+    await h.specs
+      .find((spec) => spec.taskId === taskId)
+      ?.onCard?.({ ...card, id: cardId } as never);
     await reportTurn(crewmate, taskId, "I asked which reply to post.");
     return { taskId, cardId, crewmate };
   };
@@ -110,7 +118,7 @@ describe("a run's card", () => {
     h.supervisor.cardActions.act(RUN_CARD, "send", "chrome", {
       answers: [pick(two.cardId, "long")],
     });
-    await reportTurn(h.crewmates[0]!, one.taskId, "");
+    await reportTurn(one.crewmate, one.taskId, "");
     expect(h.supervisor.cards.resolutionOf(one.cardId)?.action).toBe("short");
     expect(h.supervisor.cards.resolutionOf(two.cardId)?.action).toBe("long");
     expect(runCardOf(h.cards())).toBeUndefined();
@@ -122,10 +130,7 @@ describe("a run's card", () => {
     const one = await h.ask(0, RUN);
     const two = await h.ask(1, RUN, {
       ...question(1),
-      actions: [
-        ...question(1).actions,
-        { id: "skip", label: "Post nothing", declines: true },
-      ],
+      actions: [...question(1).actions, { id: "skip", label: "Post nothing", declines: true }],
     });
     h.supervisor.cardActions.act(RUN_CARD, "decline", "chrome", { answers: [] });
     // The app's own Decline on a question with no way to say no, and the crewmate's own on one with it.
@@ -158,7 +163,8 @@ describe("a run's card", () => {
     expect(radios.size).toBe(RUN_CARD_ROWS);
     expect(card?.body).toContain("2 more wait for the next round");
     h.supervisor.cardActions.act(RUN_CARD, "send", "chrome", { answers: [] });
-    await reportTurn(h.crewmates[0]!, asked[0]!.taskId, "");
+    const [first] = asked;
+    if (first) await reportTurn(first.crewmate, first.taskId, "");
     for (const { cardId } of asked.slice(0, RUN_CARD_ROWS))
       expect(h.supervisor.cards.resolutionOf(cardId)?.action).toBe("short");
     // The two left come up on a fresh card, beside a count of the finished rows.
@@ -196,10 +202,16 @@ describe("a run's card", () => {
     const shown = runCardOf(h.cards());
     await h.ask(1, { ...RUN, run: 42 });
     expect(() =>
-      h.supervisor.cardActions.act(RUN_CARD, "send", "chrome", { answers: [] }, {
-        offerId: shown?.offerId,
-        lifecycleId: shown?.lifecycleId,
-      }),
+      h.supervisor.cardActions.act(
+        RUN_CARD,
+        "send",
+        "chrome",
+        { answers: [] },
+        {
+          offerId: shown?.offerId,
+          lifecycleId: shown?.lifecycleId,
+        },
+      ),
     ).toThrow();
     expect(h.supervisor.cards.get(one.cardId)).toBeDefined();
   });
@@ -210,7 +222,14 @@ describe("a run's card listing an unsafe data reader's approval card", () => {
     const sent = vi.fn(
       async (_taskId: string, taken: IntegrationAskTaken): Promise<WriteAskSent> =>
         "ask" in taken
-          ? { ok: true, ask: taken.ask, call: "", place: "", outcome: { kind: "ran" }, answer: "ok" }
+          ? {
+              ok: true,
+              ask: taken.ask,
+              call: "",
+              place: "",
+              outcome: { kind: "ran" },
+              answer: "ok",
+            }
           : { ok: false, call: "", place: "", outcome: { kind: "refused", why: taken.refused } },
     );
     const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk: sent });

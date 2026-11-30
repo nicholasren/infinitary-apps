@@ -114,6 +114,24 @@ export interface ActionReads {
   runCard?: boolean;
 }
 
+/** Which buttons a view reads, from what its hello says. */
+export function actionReadsFor(hello: {
+  protocolVersion: string;
+  changes?: readonly string[];
+  system?: string;
+}): ActionReads {
+  return {
+    taskAllow: readsTaskAllow(hello.protocolVersion, hello.changes),
+    keepGoing: readsKeepGoing(hello.protocolVersion, hello.changes, hello.system),
+    secretKeep: readsSecretKeep(hello.changes),
+    eventScreen: readsEventScreenOffer(hello.changes, hello.system),
+    secretBring: readsSecretBring(hello.changes),
+    savedReset: readsSavedReset(hello.changes),
+    autoSavedResets: readsAutoSavedResets(hello.changes),
+    runCard: readsRunCard(hello.changes, hello.system),
+  };
+}
+
 /** The markers only a frame carrying one of those buttons holds, so most frames pass as they are. */
 const TASK_ALLOW_MARK = '"integration":"task"';
 const KEEP_GOING_MARK = '"op":"keep-going-on-credits"';

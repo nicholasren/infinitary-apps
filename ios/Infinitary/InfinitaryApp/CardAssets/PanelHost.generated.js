@@ -24253,6 +24253,615 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Show fewer`;
   }
+  function cardRunDecline() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ليس الآن`;
+      case "de":
+        return `Nicht jetzt`;
+      case "es":
+        return `Ahora no`;
+      case "fr":
+        return `Pas maintenant`;
+      case "ja":
+        return `今はしない`;
+      case "ko":
+        return `나중에`;
+      case "pt-BR":
+        return `Agora não`;
+      case "zh-Hans":
+        return `暂不`;
+      case "zh-Hant":
+        return `暫時不要`;
+      case "en-XA":
+        return `[Ñöţ ñöŵ ~~~]`;
+      case "ar-XB":
+        return `‮Not now‬`;
+    }
+    return `Not now`;
+  }
+  function cardRunDeclineWords() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يجيب بلا عن كل صف أعلاه، كلٌّ بطريقته.`;
+      case "de":
+        return `Sagt Nein zu jeder Zeile oben, jeweils auf ihre eigene Art.`;
+      case "es":
+        return `Responde que no a cada fila de arriba, cada una a su manera.`;
+      case "fr":
+        return `Répond non à chaque ligne ci-dessus, chacune à sa façon.`;
+      case "ja":
+        return `上の各行に、それぞれの方法で「いいえ」と答えます。`;
+      case "ko":
+        return `위의 모든 행에 각자의 방식으로 아니요라고 답합니다.`;
+      case "pt-BR":
+        return `Responde não a cada linha acima, cada uma do seu jeito.`;
+      case "zh-Hans":
+        return `对上面每一行都回答不，各按其方式。`;
+      case "zh-Hant":
+        return `對上面每一列都回答不，各依其方式。`;
+      case "en-XA":
+        return `[Åñšŵéŕš ñö ţö éṽéŕý ŕöŵ áƀöṽé, éáçĥ îñ îţš öŵñ ŵáý. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Answers no to every row above, each in its own way.‬`;
+    }
+    return `Answers no to every row above, each in its own way.`;
+  }
+  function cardRunFinished(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `لم يكتمل شيء`;
+          case "one":
+            return `اكتمل صف واحد`;
+          case "two":
+            return `اكتمل صفان`;
+          case "few":
+            return `اكتملت ${count} صفوف`;
+          case "many":
+            return `اكتمل ${count} صفًا`;
+          default:
+            return `اكتمل ${count} صف`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 erledigt`;
+          default:
+            return `${count} erledigt`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 terminada`;
+          case "many":
+            return `${count} terminadas`;
+          default:
+            return `${count} terminadas`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 terminée`;
+          case "many":
+            return `${count} terminées`;
+          default:
+            return `${count} terminées`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 件完了`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count}개 완료`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 concluída`;
+          case "many":
+            return `${count} concluídas`;
+          default:
+            return `${count} concluídas`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `已完成 ${count} 个`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `已完成 ${count} 個`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[1 ƒîñîšĥéð ~~~~]`;
+          default:
+            return `[${count} ƒîñîšĥéð ~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `‮1 finished‬`;
+          default:
+            return `${count}‮ finished‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `1 finished`;
+      default:
+        return `${count} finished`;
+    }
+  }
+  function cardRunHow() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يأتي كل صف واختيار الطاقم محدد فيه. غيّر ما تشاء ثم أرسلها كلها دفعة واحدة.`;
+      case "de":
+        return `In jeder Zeile ist die Wahl der Crew schon ausgewählt. Ändere, was du willst, und sende dann alles auf einmal.`;
+      case "es":
+        return `Cada fila trae elegida la opción de la tripulación. Cambia la que quieras y envíalas todas a la vez.`;
+      case "fr":
+        return `Chaque ligne arrive avec le choix de l'équipage sélectionné. Modifie ce que tu veux, puis envoie tout d'un coup.`;
+      case "ja":
+        return `各行にはクルーの選択があらかじめ選ばれています。必要なら変えてから、まとめて送信してください。`;
+      case "ko":
+        return `각 행에는 크루의 선택이 미리 골라져 있습니다. 원하는 대로 바꾼 뒤 한꺼번에 보내세요.`;
+      case "pt-BR":
+        return `Cada linha vem com a escolha da tripulação marcada. Mude o que quiser e envie tudo de uma vez.`;
+      case "zh-Hans":
+        return `每一行都已选好船员的选择。按需修改后一次全部发送。`;
+      case "zh-Hant":
+        return `每一列都已選好船員的選擇。依需要修改後一次全部送出。`;
+      case "en-XA":
+        return `[Éáçĥ ŕöŵ çöɱéš ŵîţĥ ţĥé çŕéŵ'š þîçķ çĥöšéñ. Çĥáñĝé áñý þîçķ, ţĥéñ šéñð ţĥéɱ áļļ áţ öñçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Each row comes with the crew's pick chosen. Change any pick, then send them all at once.‬`;
+    }
+    return `Each row comes with the crew's pick chosen. Change any pick, then send them all at once.`;
+  }
+  function cardRunLead(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `لا توجد مهام تحتاج إلى إجابتك.`;
+          case "one":
+            return `مهمة واحدة من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.`;
+          case "two":
+            return `مهمتان من تشغيلات هذه الأتمتة تحتاجان إلى إجابتك.`;
+          case "few":
+            return `${count} مهام من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.`;
+          case "many":
+            return `${count} مهمة من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.`;
+          default:
+            return `${count} مهمة من تشغيلات هذه الأتمتة تحتاج إلى إجابتك.`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `Eine Aufgabe aus den Läufen dieser Automatisierung braucht deine Antwort.`;
+          default:
+            return `${count} Aufgaben aus den Läufen dieser Automatisierung brauchen deine Antwort.`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `Una tarea de las ejecuciones de esta automatización necesita tu respuesta.`;
+          case "many":
+            return `${count} tareas de las ejecuciones de esta automatización necesitan tu respuesta.`;
+          default:
+            return `${count} tareas de las ejecuciones de esta automatización necesitan tu respuesta.`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `Une tâche issue des exécutions de cette automatisation attend ta réponse.`;
+          case "many":
+            return `${count} tâches issues des exécutions de cette automatisation attendent ta réponse.`;
+          default:
+            return `${count} tâches issues des exécutions de cette automatisation attendent ta réponse.`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `この自動化の実行から生まれた ${count} 件のタスクが回答を待っています。`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `이 자동화의 실행에서 나온 작업 ${count}개가 답을 기다립니다.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `Uma tarefa das execuções desta automação precisa da sua resposta.`;
+          case "many":
+            return `${count} tarefas das execuções desta automação precisam da sua resposta.`;
+          default:
+            return `${count} tarefas das execuções desta automação precisam da sua resposta.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `这项自动化的运行带来的 ${count} 个任务需要你回答。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `這項自動化的執行帶來的 ${count} 個任務需要你回答。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[Öñé ţášķ ƒŕöɱ ţĥîš áûţöɱáţîöñ'š ŕûñš ñééðš ýöûŕ áñšŵéŕ. ~~~~~~~~~~~~~~~~~~~]`;
+          default:
+            return `[${count} ţášķš ƒŕöɱ ţĥîš áûţöɱáţîöñ'š ŕûñš ñééð ýöûŕ áñšŵéŕ. ~~~~~~~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `‮One task from this automation's runs needs your answer.‬`;
+          default:
+            return `${count}‮ tasks from this automation's runs need your answer.‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `One task from this automation's runs needs your answer.`;
+      default:
+        return `${count} tasks from this automation's runs need your answer.`;
+    }
+  }
+  function cardRunMeta() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الأتمتة`;
+      case "de":
+        return `Automatisierung`;
+      case "es":
+        return `Automatización`;
+      case "fr":
+        return `Automatisation`;
+      case "ja":
+        return `自動化`;
+      case "ko":
+        return `자동화`;
+      case "pt-BR":
+        return `Automação`;
+      case "zh-Hans":
+        return `自动化`;
+      case "zh-Hant":
+        return `自動化`;
+      case "en-XA":
+        return `[Åûţöɱáţîöñ ~~~~]`;
+      case "ar-XB":
+        return `‮Automation‬`;
+    }
+    return `Automation`;
+  }
+  function cardRunRowChoice(input2) {
+    const task = input2.task;
+    switch (currentLanguage()) {
+      case "ar":
+        return `إجابتك عن ${task}`;
+      case "de":
+        return `Deine Antwort für ${task}`;
+      case "es":
+        return `Tu respuesta para ${task}`;
+      case "fr":
+        return `Ta réponse pour ${task}`;
+      case "ja":
+        return `${task} への回答`;
+      case "ko":
+        return `${task}에 대한 답`;
+      case "pt-BR":
+        return `Sua resposta para ${task}`;
+      case "zh-Hans":
+        return `你对 ${task} 的回答`;
+      case "zh-Hant":
+        return `你對 ${task} 的回答`;
+      case "en-XA":
+        return `[Ýöûŕ áñšŵéŕ ƒöŕ ${task} ~~~~~~]`;
+      case "ar-XB":
+        return `‮Your answer for ‬${task}`;
+    }
+    return `Your answer for ${task}`;
+  }
+  function cardRunRowLeft() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُجيب عنها أو أُغلقت في مكان آخر`;
+      case "de":
+        return `anderswo beantwortet oder geschlossen`;
+      case "es":
+        return `respondida o cerrada en otro lugar`;
+      case "fr":
+        return `répondue ou fermée ailleurs`;
+      case "ja":
+        return `別の場所で回答または終了`;
+      case "ko":
+        return `다른 곳에서 답했거나 닫힘`;
+      case "pt-BR":
+        return `respondida ou fechada em outro lugar`;
+      case "zh-Hans":
+        return `已在别处回答或关闭`;
+      case "zh-Hant":
+        return `已在別處回答或關閉`;
+      case "en-XA":
+        return `[áñšŵéŕéð öŕ çļöšéð éļšéŵĥéŕé ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮answered or closed elsewhere‬`;
+    }
+    return `answered or closed elsewhere`;
+  }
+  function cardRunRowUnsafe() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تقرأ هذه المهمة بيانات خارجية غير موثوقة، فتعامل مع كلماتها بحذر.`;
+      case "de":
+        return `Diese Aufgabe liest nicht vertrauenswürdige Daten von außen; lies ihre Worte mit Vorsicht.`;
+      case "es":
+        return `Esta tarea lee datos externos no confiables; trata sus palabras con cuidado.`;
+      case "fr":
+        return `Cette tâche lit des données extérieures non fiables ; lis ses mots avec prudence.`;
+      case "ja":
+        return `このタスクは信頼できない外部データを読みます。その言葉は慎重に扱ってください。`;
+      case "ko":
+        return `이 작업은 신뢰할 수 없는 외부 데이터를 읽으니 그 내용을 조심해서 읽으세요.`;
+      case "pt-BR":
+        return `Esta tarefa lê dados externos não confiáveis; trate as palavras dela com cuidado.`;
+      case "zh-Hans":
+        return `这个任务会读取不可信的外部数据，请谨慎对待它的话。`;
+      case "zh-Hant":
+        return `這個任務會讀取不可信的外部資料，請謹慎看待它的話。`;
+      case "en-XA":
+        return `[Ţĥîš ţášķ ŕéáðš ûñţŕûšţéð öûţšîðé ðáţá, šö ţŕéáţ îţš ŵöŕðš ŵîţĥ çáŕé. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This task reads untrusted outside data, so treat its words with care.‬`;
+    }
+    return `This task reads untrusted outside data, so treat its words with care.`;
+  }
+  function cardRunSend() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أرسل اختياراتي`;
+      case "de":
+        return `Meine Wahl senden`;
+      case "es":
+        return `Enviar mis opciones`;
+      case "fr":
+        return `Envoyer mes choix`;
+      case "ja":
+        return `選択を送信`;
+      case "ko":
+        return `내 선택 보내기`;
+      case "pt-BR":
+        return `Enviar minhas escolhas`;
+      case "zh-Hans":
+        return `发送我的选择`;
+      case "zh-Hant":
+        return `送出我的選擇`;
+      case "en-XA":
+        return `[Šéñð ɱý þîçķš ~~~~~]`;
+      case "ar-XB":
+        return `‮Send my picks‬`;
+    }
+    return `Send my picks`;
+  }
+  function cardRunSendWords() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يرسل اختيار كل صف إلى المهمة التي سألت.`;
+      case "de":
+        return `Sendet die Wahl jeder Zeile an die Aufgabe, die gefragt hat.`;
+      case "es":
+        return `Envía la opción de cada fila a la tarea que preguntó.`;
+      case "fr":
+        return `Envoie le choix de chaque ligne à la tâche qui a demandé.`;
+      case "ja":
+        return `各行の選択を、尋ねたタスクに送ります。`;
+      case "ko":
+        return `각 행의 선택을 물어본 작업에 보냅니다.`;
+      case "pt-BR":
+        return `Envia a escolha de cada linha para a tarefa que perguntou.`;
+      case "zh-Hans":
+        return `把每一行的选择发送给提问的任务。`;
+      case "zh-Hant":
+        return `把每一列的選擇送給提問的任務。`;
+      case "en-XA":
+        return `[Šéñðš ţĥé þîçķ îñ éáçĥ ŕöŵ ţö ţĥé ţášķ ţĥáţ ášķéð. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Sends the pick in each row to the task that asked.‬`;
+    }
+    return `Sends the pick in each row to the task that asked.`;
+  }
+  function cardRunTitle(input2) {
+    const rule = input2.rule;
+    const time2 = input2.time;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${rule} · ${time2}`;
+      case "de":
+        return `${rule} · ${time2}`;
+      case "es":
+        return `${rule} · ${time2}`;
+      case "fr":
+        return `${rule} · ${time2}`;
+      case "ja":
+        return `${rule} · ${time2}`;
+      case "ko":
+        return `${rule} · ${time2}`;
+      case "pt-BR":
+        return `${rule} · ${time2}`;
+      case "zh-Hans":
+        return `${rule} · ${time2}`;
+      case "zh-Hant":
+        return `${rule} · ${time2}`;
+      case "en-XA":
+        return `[${rule} · ${time2} ~]`;
+      case "ar-XB":
+        return `${rule}‮ · ‬${time2}`;
+    }
+    return `${rule} · ${time2}`;
+  }
+  function cardRunUnnamed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أتمتة`;
+      case "de":
+        return `Eine Automatisierung`;
+      case "es":
+        return `Una automatización`;
+      case "fr":
+        return `Une automatisation`;
+      case "ja":
+        return `自動化`;
+      case "ko":
+        return `자동화`;
+      case "pt-BR":
+        return `Uma automação`;
+      case "zh-Hans":
+        return `一项自动化`;
+      case "zh-Hant":
+        return `一項自動化`;
+      case "en-XA":
+        return `[Åñ áûţöɱáţîöñ ~~~~~]`;
+      case "ar-XB":
+        return `‮An automation‬`;
+    }
+    return `An automation`;
+  }
+  function cardRunWaiting(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `لا شيء ينتظر`;
+          case "one":
+            return `صف آخر ينتظر الجولة التالية`;
+          case "two":
+            return `صفان آخران ينتظران الجولة التالية`;
+          case "few":
+            return `${count} صفوف أخرى تنتظر الجولة التالية`;
+          case "many":
+            return `${count} صفًا آخر ينتظر الجولة التالية`;
+          default:
+            return `${count} صف آخر ينتظر الجولة التالية`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 weitere wartet auf die nächste Runde`;
+          default:
+            return `${count} weitere warten auf die nächste Runde`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 más espera a la siguiente ronda`;
+          case "many":
+            return `${count} más esperan a la siguiente ronda`;
+          default:
+            return `${count} más esperan a la siguiente ronda`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `1 autre attend le tour suivant`;
+          case "many":
+            return `${count} autres attendent le tour suivant`;
+          default:
+            return `${count} autres attendent le tour suivant`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `あと ${count} 件が次の回を待っています`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count}개가 다음 차례를 기다립니다`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `Mais 1 espera a próxima rodada`;
+          case "many":
+            return `Mais ${count} esperam a próxima rodada`;
+          default:
+            return `Mais ${count} esperam a próxima rodada`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `还有 ${count} 个等待下一轮`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `還有 ${count} 個等待下一輪`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[1 ɱöŕé ŵáîţš ƒöŕ ţĥé ñéẋţ ŕöûñð ~~~~~~~~~~~]`;
+          default:
+            return `[${count} ɱöŕé ŵáîţ ƒöŕ ţĥé ñéẋţ ŕöûñð ~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `‮1 more waits for the next round‬`;
+          default:
+            return `${count}‮ more wait for the next round‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `1 more waits for the next round`;
+      default:
+        return `${count} more wait for the next round`;
+    }
+  }
+  function cardRunWaitingHow() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بمجرد أن ترسل هذه الإجابات، تظهر الصفوف التالية على هذه البطاقة.`;
+      case "de":
+        return `Sobald du diese Antworten sendest, erscheinen die nächsten Zeilen auf dieser Karte.`;
+      case "es":
+        return `Cuando envíes estas respuestas, las siguientes filas aparecerán en esta tarjeta.`;
+      case "fr":
+        return `Dès que tu envoies ces réponses, les lignes suivantes apparaissent sur cette carte.`;
+      case "ja":
+        return `これらの回答を送ると、次の行がこのカードに表示されます。`;
+      case "ko":
+        return `이 답을 보내면 다음 행이 이 카드에 나타납니다.`;
+      case "pt-BR":
+        return `Quando você enviar essas respostas, as próximas linhas aparecem neste cartão.`;
+      case "zh-Hans":
+        return `你发送这些回答后，接下来的行会出现在这张卡片上。`;
+      case "zh-Hant":
+        return `你送出這些回答後，接下來的列會出現在這張卡片上。`;
+      case "en-XA":
+        return `[Öñçé ýöû šéñð ţĥéšé áñšŵéŕš, ţĥé ñéẋţ ŕöŵš çöɱé ûþ öñ ţĥîš çáŕð. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Once you send these answers, the next rows come up on this card.‬`;
+    }
+    return `Once you send these answers, the next rows come up on this card.`;
+  }
   function cardSavedResetCrewWaits() {
     switch (currentLanguage()) {
       case "ar":
@@ -124691,6 +125300,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardRevisionLinksUnavailable,
     cardRevisionMore,
     cardRevisionShowFewer,
+    cardRunDecline,
+    cardRunDeclineWords,
+    cardRunFinished,
+    cardRunHow,
+    cardRunLead,
+    cardRunMeta,
+    cardRunRowChoice,
+    cardRunRowLeft,
+    cardRunRowUnsafe,
+    cardRunSend,
+    cardRunSendWords,
+    cardRunTitle,
+    cardRunUnnamed,
+    cardRunWaiting,
+    cardRunWaitingHow,
     cardSavedResetCrewWaits,
     cardSavedResetCrewWaitsThere,
     cardSavedResetsNow,
@@ -128680,6 +129304,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardRevisionLinksUnavailable": [],
     "cardRevisionMore": ["count"],
     "cardRevisionShowFewer": [],
+    "cardRunDecline": [],
+    "cardRunDeclineWords": [],
+    "cardRunFinished": ["count"],
+    "cardRunHow": [],
+    "cardRunLead": ["count"],
+    "cardRunMeta": [],
+    "cardRunRowChoice": ["task"],
+    "cardRunRowLeft": [],
+    "cardRunRowUnsafe": [],
+    "cardRunSend": [],
+    "cardRunSendWords": [],
+    "cardRunTitle": ["rule", "time"],
+    "cardRunUnnamed": [],
+    "cardRunWaiting": ["count"],
+    "cardRunWaitingHow": [],
     "cardSavedResetCrewWaits": [],
     "cardSavedResetCrewWaitsThere": ["where"],
     "cardSavedResetsNow": ["account", "count"],
@@ -134173,7 +134812,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "secrets-decision",
     "secrets-keep",
     "turn-on-event-screen",
-    "secrets-bring"
+    "secrets-bring",
+    "answer-run-card"
   ];
   const settleEffectSchema = object({
     kind: literal("settle"),
