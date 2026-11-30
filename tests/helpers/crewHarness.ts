@@ -353,6 +353,8 @@ export type SetupExtras = {
   bind?: CrewSupervisorOptions["bind"];
   /** The backends besides Pi the fake crewmate opens for (`crewSessions`). */
   alsoServes?: readonly "claude"[];
+  /** Opens each crewmate session in place of the fake, as a live probe opens a real client. */
+  open?: (spec: SessionSpec) => Promise<ModelSession>;
   /** Open cards a previous build saved, there before the supervisor starts. */
   savedCards?: Card[];
   /** The computers that run work for this one, as the crew reads them. */
@@ -467,6 +469,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
   const sessionSpecs: SessionSpec[] = [];
   const open = vi.fn(async (spec: SessionSpec): Promise<ModelSession> => {
     sessionSpecs.push(spec);
+    if (extras.open) return extras.open(spec);
     if (sessionSpecs.length > 1 && extras.crewmates) {
       return extras.crewmates[sessionSpecs.length - 2] ?? crewmate;
     }
