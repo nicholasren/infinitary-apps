@@ -344,12 +344,6 @@ export type CrewSupervisorOptions = {
    */
   reviewerChooser?: import("./reviewerChoice").ReviewerChooser;
   /**
-   * Whether Screen approval requests is on (INF-7339 piece 6), so a task's
-   * approval card says a decision model may run an add or change that
-   * belongs to the job. Absent, it is off.
-   */
-  screensAsks?: () => boolean;
-  /**
    * Whether the account-less runtime serves any model of its own (a
    * models.json provider): a start on this Mac that routing placed on no
    * model opens there. With none, that session has nothing to answer it and

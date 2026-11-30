@@ -272,7 +272,7 @@
   "settingsCostLimitSwitchLabel": "任務花更多錢前先問過你",
   "settingsCostLimitTitle": "任務花費超過此金額前先問過你",
   "settingsDecisionUseInsideJobChoice": "只有明確屬於那項工作的請求才會不經你答覆執行一次，並記在任務記錄裡。刪除、專案設定以及任何不確定的請求仍會詢問你。你可以隨時關閉。",
-  "settingsDecisionUseInsideJobCost": "每個原本要等你答覆的請求問一個簡短問題。由你自己的模型回答時，每次需要幾秒鐘和少量方案額度。",
+  "settingsDecisionUseInsideJobCost": "每個原本要等你答覆的請求，會就你允許該任務的每項工作最多問一個簡短問題，總共不超過 15 秒。若所選的決策模型無法回答，可能改由你自己的某個模型回答。由你自己的模型回答時，每個問題需要幾秒鐘和少量方案額度。",
   "settingsDecisionUseInsideJobName": "篩查核准請求",
   "settingsDecisionUseInsideJobReads": "當船員的請求需要等你答覆時，它會先檢查這個請求是否屬於你已允許該任務做的工作，明確屬於時就讓它執行一次。它會讀取那項工作，以及新請求的專案和路徑。",
   "settingsDecisionUseInsideJobShared": "你允許某項任務做的工作的各行和理由，以及該任務新請求的方法、專案和路徑，會傳送給回答判斷的模型。新請求本身的理由不會傳送。",

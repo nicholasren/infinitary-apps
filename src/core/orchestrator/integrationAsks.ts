@@ -150,7 +150,6 @@ export class IntegrationAsks {
     const options = {
       id: cardId,
       ...(joined ? { joined } : {}),
-      ...(this.options.screensAsks?.() ? { screening: true } : {}),
     };
     // A reader's one card lists every kind of call it makes; any other
     // crewmate's card lists asks of one kind, each joining only its own.

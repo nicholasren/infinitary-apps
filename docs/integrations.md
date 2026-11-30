@@ -131,8 +131,9 @@ It is off until the person agrees to its disclosure; off, every call asks as abo
 The order is the rules, then the model, then the person: the question is asked only after Off, the input and key checks and every yes (Always allowed, a place, the task's own) leave a crewmate's call uncovered, and only when all of these hold (`IntegrationsService.insideJob`, `src/core/integrations/insideJob.ts`):
 
 - The call carries a reason, as any uncovered call must (`keepAsk` refuses one without); the question never reads it.
-- The call is a forge's POST, PATCH or PUT inside one project (`ForgePlace` size `changes`) whose path is an ordinary add or change (`ordinaryChange`): its first segment one of a known list (files, commits, branches and refs, issues, pull and merge requests, comments, labels, milestones, commit statuses, a fork) and no segment that merges, approves, reviews or reaches a project's settings, keys, members, hooks, secrets or runners.
-  Anything else asks, so an operation the list does not know never runs on a model's word.
+- The call is a forge's add or change inside one project (`ForgePlace` size `changes`) that matches one of that forge's ordinary routes exactly, by method and route (`ordinaryChange`): a file written, a branch made, an issue, pull or merge request opened or edited, a comment, a label, a milestone or a fork.
+  A GitLab commit counts only when every action creates or updates a file, read from its body.
+  A child operation of these routes (a merge, a review, a lock), a path with an escape outside a GitLab project's id or a query, Bitbucket Data Center's other APIs and every route the list does not know ask, so an operation the list does not know never runs on a model's word.
 - The task holds a live Allow for this task on the same connection and action typed as adds and changes in one project (`ForgePlace` size `changes`), with the reason of the card it was given on, no longer than the question reads whole (`jobYeses`).
   An older yes with no `forge` facts or no reason is never screened against.
 - The captain has not said Not now to, or left unticked, an ask of the same connection and action on this task (`integrationDeclines` on the task's delivery facts, kept until it closes).
@@ -141,10 +142,10 @@ The order is the rules, then the model, then the person: the question is asked o
 Each qualifying yes is read on its own, in turn: its lines (adds and changes in octo/meterlab), its reason, and the new call's method, project and path; the question never reads the new call's reason, which the person has not seen, and never joins two yeses into one job.
 It answers `inside`, `outside` or `unsure`, and one screening, every yes and any fallback model together, ends after 15 seconds (`INSIDE_JOB_DEADLINE_MS`); a later answer is ignored.
 An answered `inside` counts only while the switch is on and untouched since the screening began (`DecisionModels.switchMark`).
-Then, before the call is sent, everything the captain's click would check is read again (`stillPlaced`): the task is open and not an unsafe data reader, the connection is the same one and not paused, the action is on with the same signature, the input still fits, no Not now came since, and the very yes the call was placed under is still held under the action's current rule.
-Only then the call runs, once, keeping no new yes, and one line on the task's timeline names the request, the yes's card and lines, and how it ended: ran, refused by the service, or an unknown outcome that is never sent again.
+Then, before the call is sent, everything the captain's click would check is read again (`stillHeld`): the task is open and not an unsafe data reader, the connection is the same one and not paused, the action is on with the same signature, the input still fits, no Not now came since, and the very yes the call was placed under is still held under the action's current rule.
+Only then the call runs, once, keeping no new yes, and one line on the task's timeline names the request, the card the captain said yes on (the shared card a grouped or asked-ahead row was on, with the row kept apart as the allowance's `ask`) and its lines, and how it ended: ran, refused with nothing run, or an unknown outcome that is never sent again.
 `outside`, `unsure`, a failed call, no answer in time, or any of those checks failing raise the card as before.
-While the switch is on, a forge's approval card adds to its line on what still asks that a decision model may run an add or change in another project that plainly belongs to the job (`screenedWords`).
+A forge's approval card adds to its line on what still asks that, with Screen approval requests on, a decision model may run an add or change in another project that plainly belongs to the job (`screenedWords`); it names the switch rather than reading it, so a card that waits while the switch changes stays true.
 
 ## Data from outside
 

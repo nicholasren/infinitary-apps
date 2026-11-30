@@ -282,7 +282,7 @@
   "settingsCostLimitSwitchLabel": "Perguntar antes que uma tarefa gaste mais",
   "settingsCostLimitTitle": "Perguntar antes que uma tarefa gaste mais de",
   "settingsDecisionUseInsideJobChoice": "Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.",
-  "settingsDecisionUseInsideJobCost": "Uma pergunta curta para cada solicitação que de outro modo esperaria sua resposta. Com seus próprios modelos respondendo, cada uma leva alguns segundos e um pouco da franquia do seu plano.",
+  "settingsDecisionUseInsideJobCost": "Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.",
   "settingsDecisionUseInsideJobName": "Triar pedidos de aprovação",
   "settingsDecisionUseInsideJobReads": "Quando uma solicitação de um tripulante ficaria esperando sua resposta, verifica se ela pertence a um trabalho que você já permitiu para essa tarefa e a deixa rodar uma vez se claramente pertencer. Lê esse trabalho e o projeto e o caminho da nova solicitação.",
   "settingsDecisionUseInsideJobShared": "As linhas e o motivo de um trabalho que você permitiu para uma tarefa, e o método, o projeto e o caminho da nova solicitação dessa tarefa, vão para o modelo que responde às decisões. O motivo da própria nova solicitação, não.",

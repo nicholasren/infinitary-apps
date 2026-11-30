@@ -73448,29 +73448,29 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsDecisionUseInsideJobCost() {
     switch (currentLanguage()) {
       case "ar":
-        return `سؤال قصير لكل طلب كان سينتظر ردك. وحين تجيب نماذجك أنت، يستغرق كل سؤال بضع ثوانٍ وقدرًا قليلًا من رصيد باقتك.`;
+        return `لكل طلب كان سينتظر ردك، سؤال قصير واحد على الأكثر عن كل مهمة سمحت بها لتلك المهمة، وكلها خلال 15 ثانية. وإن لم يستطع نموذج القرارات المختار أن يجيب، فقد يجيب أحد نماذجك بدلًا منه. وحين تجيب نماذجك أنت، يستغرق كل سؤال بضع ثوانٍ وقدرًا قليلًا من رصيد باقتك.`;
       case "de":
-        return `Eine kurze Frage für jede Anfrage, die sonst auf deine Antwort warten würde. Wenn deine eigenen Modelle antworten, dauert jede ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.`;
+        return `Für jede Anfrage, die sonst auf deine Antwort warten würde, höchstens eine kurze Frage pro Auftrag, den du dieser Aufgabe erlaubt hast, alle zusammen innerhalb von 15 Sekunden. Kann das gewählte Entscheidungsmodell nicht antworten, antwortet stattdessen vielleicht eines deiner eigenen Modelle. Wenn deine eigenen Modelle antworten, dauert jede Frage ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.`;
       case "es":
-        return `Una pregunta breve por cada solicitud que de otro modo esperaría tu respuesta. Si responden tus propios modelos, cada una tarda unos segundos y gasta un poco de la asignación de tu plan.`;
+        return `Por cada solicitud que de otro modo esperaría tu respuesta, como mucho una pregunta breve por cada trabajo que permitiste a esa tarea, todas en 15 segundos. Si el modelo de decisiones elegido no puede responder, puede responder en su lugar uno de tus propios modelos. Si responden tus propios modelos, cada pregunta tarda unos segundos y gasta un poco de la asignación de tu plan.`;
       case "fr":
-        return `Une courte question pour chaque demande qui attendrait sinon votre réponse. Si vos propres modèles répondent, chacune prend quelques secondes et un peu de l’allocation de votre forfait.`;
+        return `Pour chaque demande qui attendrait sinon votre réponse, au plus une courte question par travail que vous avez autorisé à cette tâche, le tout en 15 secondes. Si le modèle de décision choisi ne peut pas répondre, l’un de vos propres modèles peut répondre à sa place. Si vos propres modèles répondent, chaque question prend quelques secondes et un peu de l’allocation de votre forfait.`;
       case "ja":
-        return `返事を待つことになるリクエストごとに短い質問を1つ。あなた自身のモデルが答える場合、それぞれ数秒とプランの利用枠を少し使います。`;
+        return `返事を待つことになるリクエストごとに、そのタスクに許可した作業1つにつき短い質問を最大1つ、合わせて15秒以内に行います。選んだ判断モデルが答えられない場合は、代わりにあなた自身のモデルが答えることがあります。あなた自身のモデルが答える場合、質問ごとに数秒とプランの利用枠を少し使います。`;
       case "ko":
-        return `내 답을 기다리게 될 요청마다 짧은 질문 하나. 내 모델이 답하면 매번 몇 초와 사용 한도를 조금 써요.`;
+        return `내 답을 기다리게 될 요청마다, 그 작업에 허락한 일 하나당 짧은 질문을 최대 하나씩, 모두 15초 안에 해요. 고른 결정 모델이 답하지 못하면 내 모델 중 하나가 대신 답할 수 있어요. 내 모델이 답하면 질문마다 몇 초와 사용 한도를 조금 써요.`;
       case "pt-BR":
-        return `Uma pergunta curta para cada solicitação que de outro modo esperaria sua resposta. Com seus próprios modelos respondendo, cada uma leva alguns segundos e um pouco da franquia do seu plano.`;
+        return `Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.`;
       case "zh-Hans":
-        return `每个原本要等你答复的请求问一个简短问题。由你自己的模型回答时，每次需要几秒钟和少量套餐额度。`;
+        return `每个原本要等你答复的请求，会就你允许该任务的每项工作最多问一个简短问题，总共不超过 15 秒。若所选的决策模型无法回答，可能改由你自己的某个模型回答。由你自己的模型回答时，每个问题需要几秒钟和少量套餐额度。`;
       case "zh-Hant":
-        return `每個原本要等你答覆的請求問一個簡短問題。由你自己的模型回答時，每次需要幾秒鐘和少量方案額度。`;
+        return `每個原本要等你答覆的請求，會就你允許該任務的每項工作最多問一個簡短問題，總共不超過 15 秒。若所選的決策模型無法回答，可能改由你自己的某個模型回答。由你自己的模型回答時，每個問題需要幾秒鐘和少量方案額度。`;
       case "en-XA":
-        return `[Öñé šĥöŕţ ǫûéšţîöñ ƒöŕ éáçĥ ŕéǫûéšţ ţĥáţ ŵöûļð öţĥéŕŵîšé ŵáîţ ƒöŕ ýöûŕ áñšŵéŕ. Ŵîţĥ ýöûŕ öŵñ ɱöðéļš áñšŵéŕîñĝ, éáçĥ ţáķéš á ƒéŵ šéçöñðš áñð á ļîţţļé öƒ ýöûŕ þļáñ'š áļļöŵáñçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ƒöŕ éáçĥ ŕéǫûéšţ ţĥáţ ŵöûļð öţĥéŕŵîšé ŵáîţ ƒöŕ ýöûŕ áñšŵéŕ, ûþ ţö öñé šĥöŕţ ǫûéšţîöñ ƒöŕ éáçĥ ĵöƀ ýöû áļļöŵéð ţĥáţ ţášķ, áļļ ŵîţĥîñ 15 šéçöñðš. Îƒ ţĥé çĥöšéñ ðéçîšîöñ ɱöðéļ çáññöţ áñšŵéŕ, öñé öƒ ýöûŕ öŵñ ɱöðéļš ɱáý áñšŵéŕ îñšţéáð. Ŵîţĥ ýöûŕ öŵñ ɱöðéļš áñšŵéŕîñĝ, éáçĥ ǫûéšţîöñ ţáķéš á ƒéŵ šéçöñðš áñð á ļîţţļé öƒ ýöûŕ þļáñ'š áļļöŵáñçé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮One short question for each request that would otherwise wait for your answer. With your own models answering, each takes a few seconds and a little of your plan's allowance.‬`;
+        return `‮For each request that would otherwise wait for your answer, up to one short question for each job you allowed that task, all within 15 seconds. If the chosen decision model cannot answer, one of your own models may answer instead. With your own models answering, each question takes a few seconds and a little of your plan's allowance.‬`;
     }
-    return `One short question for each request that would otherwise wait for your answer. With your own models answering, each takes a few seconds and a little of your plan's allowance.`;
+    return `For each request that would otherwise wait for your answer, up to one short question for each job you allowed that task, all within 15 seconds. If the chosen decision model cannot answer, one of your own models may answer instead. With your own models answering, each question takes a few seconds and a little of your plan's allowance.`;
   }
   function settingsDecisionUseInsideJobName() {
     switch (currentLanguage()) {

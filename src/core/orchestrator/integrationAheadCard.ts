@@ -75,7 +75,6 @@ export function integrationAheadCard(
         screenedWords(
           AHEAD_CARD_WORDS.note,
           listed.map((ask) => ask.scope),
-          options.screening === true,
         ),
       )}</p>`,
     ].join(""),
