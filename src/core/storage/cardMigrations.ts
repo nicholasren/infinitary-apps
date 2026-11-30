@@ -284,4 +284,49 @@ export function addCardMessageFiles(db: AppDatabase): void {
     const files = sentFilesOf(askFiles(row.images_json));
     if (files) link.run(JSON.stringify(files), row.typed_line, row.typed_card_id);
   }
+  addAskFileReceipts(db);
+}
+
+/**
+ * A message that sent text files before the receipt was kept gets one from
+ * the words the captain typed, so every reader of its text (Edited, Ask
+ * again, the notice, a task's excerpt) shows their words and the files'
+ * names, never the preview the first mate read. A message whose words were
+ * never kept takes an empty receipt, which shows the files' names alone.
+ */
+function addAskFileReceipts(db: AppDatabase): void {
+  const rows = db
+    .prepare(
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT a.id, a.images_json, a.delivery_facts,
+         COALESCE(a.captain_text, (SELECT m.captain_text FROM card_messages AS m
+           WHERE m.id = a.typed_line AND m.card_id = a.typed_card_id AND m.who = 'captain')) AS typed
+       FROM captain_asks AS a WHERE a.images_json IS NOT NULL`,
+    )
+    .all() as {
+    id: string;
+    images_json: string;
+    delivery_facts: string | null;
+    typed: string | null;
+  }[];
+  const keep = db.prepare("UPDATE captain_asks SET delivery_facts = ? WHERE id = ?");
+  for (const row of rows) {
+    if (!askFiles(row.images_json).length) continue;
+    const facts = savedFacts(row.delivery_facts);
+    if (facts === null || typeof facts.receipt === "string") continue;
+    keep.run(JSON.stringify({ entries: [], ...facts, receipt: row.typed ?? "" }), row.id);
+  }
+}
+
+/** The saved facts as written, or null when they do not read as an object. */
+function savedFacts(json: string | null): Record<string, unknown> | null {
+  if (!json) return {};
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
 }

@@ -100,6 +100,17 @@ export type AskRecord = {
 };
 
 /**
+ * The saved facts, or null when they hold nothing. A receipt, even an empty
+ * one, is kept through every write: it is what the captain is shown in place
+ * of the model's text, so dropping it would show the preview again.
+ */
+function factsJson(facts: DeliveryFacts): string | null {
+  return facts.entries.length > 0 || facts.retryOf || facts.receipt !== undefined
+    ? JSON.stringify(facts)
+    : null;
+}
+
+/**
  * Captain-facing words; model readers keep the original text and its full
  * target detail. A message that sent text files names them after its
  * receipt, never their previews, so a reader that draws no file row still
@@ -279,11 +290,7 @@ export class AskStore {
         ask.attachedAt,
         ask.turnState,
         ask.delivery,
-        ask.deliveryFacts.entries.length > 0 ||
-          ask.deliveryFacts.retryOf ||
-          ask.deliveryFacts.receipt !== undefined
-          ? JSON.stringify(ask.deliveryFacts)
-          : null,
+        factsJson(ask.deliveryFacts),
         ask.noticeCardId,
         ask.followed ? 1 : null,
         ask.continues,
@@ -348,7 +355,7 @@ export class AskStore {
     }
     this.db
       .prepare("UPDATE captain_asks SET delivery = ?, delivery_facts = ? WHERE id = ?")
-      .run(delivery, facts.entries.length > 0 || facts.retryOf ? JSON.stringify(facts) : null, id);
+      .run(delivery, factsJson(facts), id);
   }
 
   setNoticeCard(id: string, cardId: string): void {

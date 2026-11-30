@@ -315,6 +315,12 @@ Choices saved before it read the same and draw no file row.
 An older build reads a record holding `sentFiles` as unreadable, because its schema is strict, so it reads that choice as one that carried nothing; nothing is rewritten or deleted, and a build that knows the field reads it whole again.
 The format revision therefore stays at 1.
 
+## A message's receipt for the files it sent
+
+A message to the first mate that sent text files keeps a `receipt` in `captain_asks.delivery_facts`: the words the captain typed, shown with the files' names wherever the message's text is shown, in place of the preview the first mate read (docs/composer.md, "Files you sent").
+The migration that adds `card_messages.files_json` also gives every older such message a receipt from the words it kept (`captain_text`, or its card line's), or an empty one when none were kept; it only adds the key and keeps every other fact.
+An older build ignores the key, so it reads these messages as it did before.
+
 ## Brief receipts by reference
 
 A `briefed` receipt stores each long report its brief copied as a short stand-in, such as `[report event 9540 of task 68d38170, kept on the record by reference]`, with the reference in the event's `data.reports` (FI3-390).

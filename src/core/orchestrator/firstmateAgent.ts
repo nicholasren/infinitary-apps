@@ -233,6 +233,7 @@ export class FirstmateAgent {
       await this.converse({
         text: ask.text,
         receipt: ask.deliveryFacts.receipt,
+        captainText: this.options.tasks.capture.captainAskText(askId),
         ...(images.length ? { images } : {}),
         ...(ask.messageFiles?.length ? { messageFiles: ask.messageFiles } : {}),
         ...(ask.hintTaskId ? { taskId: ask.hintTaskId } : {}),

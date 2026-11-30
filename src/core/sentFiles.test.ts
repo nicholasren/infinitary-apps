@@ -55,6 +55,13 @@ function expectNoPreview(value: unknown) {
   expect(shown).not.toContain(CUT_FILE_FIRSTMATE_HINT);
 }
 
+/** The message the first mate was sent, by its id. */
+function askOf(events: readonly { type: string; askId?: string }[]): string {
+  const sent = events.find((event) => event.type === "user_turn");
+  if (!sent?.askId) throw new Error("no message was sent");
+  return sent.askId;
+}
+
 async function crewmateCard() {
   prepared();
   const crewmate = fakeCrewmate();
@@ -195,6 +202,38 @@ describe("a text the captain pasted shows as a file row, never its preview", () 
     // The first mate still reads the preview.
     const askId = sent?.type === "user_turn" ? sent.askId : undefined;
     expect(askId && h.tasks.capture.getAsk(askId)?.text).toContain("vite: transformed module");
+  });
+
+  it("keeps a message's words and file name when a turn that never read it lets it go", async () => {
+    prepared();
+    const h = setupFirstmate();
+    await h.agent.converse(
+      prepareComposerTurn({ text: "Why is this slow", files: [{ text: LOG }] }),
+    );
+    await drained(h.session, 1);
+    const askId = askOf(h.events);
+    h.tasks.capture.releaseAskDelivery(askId);
+    expect(h.tasks.capture.getAsk(askId)?.deliveryFacts.receipt).toBe("Why is this slow");
+    const [after] = h.tasks.capture.conversation().rounds;
+    expect(after).toMatchObject({ you: "Why is this slow\n[attached pasted-text.txt]" });
+    expectNoPreview(after);
+  });
+
+  it("shows an older message that sent a file by its words and the file's name", async () => {
+    prepared();
+    const h = setupFirstmate();
+    await h.agent.converse(
+      prepareComposerTurn({ text: "Why is this slow", files: [{ text: LOG }] }),
+    );
+    await drained(h.session, 1);
+    // A message saved before its receipt was kept.
+    h.db.prepare("UPDATE captain_asks SET delivery_facts = NULL").run();
+    h.db.prepare("UPDATE card_messages SET files_json = NULL").run();
+    addCardMessageFiles(h.db);
+    const [round] = h.tasks.capture.conversation().rounds;
+    if (round?.kind !== "message") throw new Error("the message drew no round");
+    expect(round.you).toBe("Why is this slow\n[attached pasted-text.txt]");
+    expect(h.tasks.capture.getAsk(askOf(h.events))?.deliveryFacts.receipt).toBe("Why is this slow");
   });
 
   it("gives an older reply under the first mate's card its file by name and size alone", async () => {
