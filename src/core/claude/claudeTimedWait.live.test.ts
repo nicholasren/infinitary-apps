@@ -25,11 +25,12 @@ import { createClaudeSessionFactory } from "./session";
  * after the reopen read the conversation from the cache.
  *
  * OPT-IN ONLY (`INFINITARY_CLAUDE_TIMED_WAIT_LIVE=1`), never in CI: it spends
- * two turns of the person's plan and waits several minutes. It stops itself
- * at a third turn, and once `MAX_REQUESTS` model requests have started it
- * cuts the turn at its next tool call, before the request that would
- * follow; the cost the captain was asked to allow counts one more request,
- * which the client may send before the cut lands. It never starts a sign-in. `INFINITARY_CLAUDE_TIMED_WAIT_OUT` names a file for the
+ * two turns of the person's plan and waits several minutes. The Claude
+ * client itself sends at most `MODEL_TURNS_PER_PROMPT` model requests a
+ * turn (its `maxTurns`, checked before each request), and the probe refuses
+ * a third turn: at most 8 requests, the cost the captain was asked to allow,
+ * besides the client's own recovery of an answer cut short by its output
+ * cap. It never starts a sign-in. `INFINITARY_CLAUDE_TIMED_WAIT_OUT` names a file for the
  * readings. Stand-ins: the workspace (a plain folder), the routing (this
  * model) and the first mate (its wakes are only kept).
  */
@@ -43,8 +44,8 @@ const SHORTEST_WAIT_MINUTES = 5;
 const LONGEST_WAIT_MINUTES = 15;
 /** The brief's turn and the sweep's steer; a third is a turn the probe did not ask for. */
 const MAX_TURNS = 2;
-/** The requests after which the probe stops the crewmate; the declared cost counts one more. */
-const MAX_REQUESTS = 7;
+/** The client's own bound on model requests in one turn: two turns make the declared 8. */
+const MODEL_TURNS_PER_PROMPT = 4;
 const TICK_MS = 15_000;
 const MODEL = "claude-opus-5-5";
 const VERSION = `4.${randomBytes(1)[0]}.${randomBytes(1)[0]}`;
@@ -148,11 +149,11 @@ async function until(what: string, done: () => boolean, withinMs: number): Promi
 describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () => {
   it("waits by check_back with no sleep, its client lets go, and the sweep's steer carries it on from the cache", async () => {
     const configDir = defaultClaudeConfigDir();
-    // The factory's own clock, running on real time from the open through
-    // cleanup: its pass stops a client that has not answered the probe's
-    // interrupt within a minute, and closes one that has not exited.
+    // The factory's own clock, started on real time just before the task is
+    // commissioned and stopped in cleanup: its pass stops a client that has
+    // not answered an interrupt within a minute, and closes one that has not
+    // exited.
     const clientClock = new Ticker();
-    clientClock.start();
     const factory = createClaudeSessionFactory({ configDir, clock: clientClock });
     const events: SessionEvent[] = [];
     const turns: {
@@ -177,24 +178,18 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       const live = await factory.open({
         ...spec,
         model: { provider: CLAUDE_MODEL_PROVIDER, id: MODEL },
+        bounds: {
+          ...spec.bounds,
+          request: { ...spec.bounds?.request, maxModelTurns: MODEL_TURNS_PER_PROMPT },
+        },
       });
       live.subscribe((event) => {
         events.push(event);
         if (event.type === "request_started") requests += 1;
-        // A tool call ends the request that made it: cutting the turn there
-        // keeps the next request from being sent. A request past the ceiling
-        // that started anyway is cut at once.
-        const over =
-          (event.type === "tool_start" && requests >= MAX_REQUESTS) ||
-          (event.type === "request_started" && requests > MAX_REQUESTS);
-        if (over && !stopped) {
-          stopped = `${requests} model requests, the probe's ceiling`;
-          void live.abort(stopped);
-        }
       });
       const prompt = live.prompt.bind(live);
       live.prompt = async (text, ...rest) => {
-        if (turns.length >= MAX_TURNS || requests >= MAX_REQUESTS || stopped) {
+        if (turns.length >= MAX_TURNS || stopped) {
           refused.push(text);
           stopped ||= `an unasked turn: ${text.slice(0, 120)}`;
           return;
@@ -243,6 +238,7 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
     const transcriptFile = () =>
       session ? clientTranscriptAt(configDir, cwd, session.sessionId) : null;
     try {
+      clientClock.start();
       const { taskId } = await supervisor.intake.commission({
         title: "Report the published version",
         intent: intentOf(
@@ -315,6 +311,7 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
       log(`shell commands: ${JSON.stringify(shellCommands(entries))}`);
       expect(stopped).toBe("");
       expect(turns).toHaveLength(2);
+      expect(requests).toBeLessThanOrEqual(MAX_TURNS * MODEL_TURNS_PER_PROMPT);
       expect(letGo?.before).toBeGreaterThan(0);
       expect(letGo?.after).toBe(0);
       expect(turns[1]?.text).toContain(steer);
