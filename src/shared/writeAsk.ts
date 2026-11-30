@@ -293,6 +293,12 @@ export type IntegrationAllowance = {
   mark: string;
   at: number;
   card: string;
+  /**
+   * The crewmate's reason on the card the captain said yes on, which a
+   * decision model reads as the job's reason (INF-7339 piece 6); absent on
+   * older allowances and an ask kept without one.
+   */
+  reason?: string;
 };
 
 /**

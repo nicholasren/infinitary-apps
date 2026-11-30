@@ -837,6 +837,7 @@ export async function createServices(
     tasks,
     panelOutside,
     crew: () => supervisor,
+    decisions: () => decisions,
     deleteOutside: () => savedOutsideData.deleteNow(),
     now: ticker.now,
     emit,

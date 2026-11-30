@@ -8,6 +8,7 @@ import type {
   IntegrationEventSpec,
   IntegrationLook,
 } from "./binding";
+import type { InsideJobModels } from "./insideJob";
 import type { IntegrationSettingsStore } from "./store";
 import type { OpenTaskAllowances } from "./yeses";
 
@@ -71,6 +72,16 @@ export type IntegrationsServiceOptions = {
    */
   deleteOutside?: () => Promise<unknown>;
   now?: () => number;
+  /**
+   * A request inside a job the captain allowed (INF-7339 piece 6,
+   * `insideJob.ts`): the decision models, read only once a crewmate's call
+   * would raise a card, and the task's timeline, which names each call a
+   * model placed inside a job. Absent, every such call raises its card.
+   */
+  jobs?: {
+    models: () => InsideJobModels;
+    note: (taskId: string, text: string) => void;
+  };
   /** Each open task's Allow for this task, for Settings' list (INF-7339 piece 2). */
   openAllowances?: () => readonly OpenTaskAllowances[];
   /** The whole view, after every change (`inf:integrations`). */

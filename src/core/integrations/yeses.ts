@@ -111,6 +111,19 @@ export class IntegrationYeses {
   }
 
   /**
+   * The task's yeses that still hold for this connection and action,
+   * whatever their scope: the job a decision model reads (INF-7339 piece 6).
+   */
+  taskYeses(taskId: string, ref: string, spec: IntegrationActionSpec): IntegrationAllowance[] {
+    return (this.asks?.allowances?.(taskId) ?? []).filter(
+      (allowance) =>
+        allowance.connection === ref &&
+        allowance.action === spec.name &&
+        this.live(ref, spec, allowance),
+    );
+  }
+
+  /**
    * Whether a saved place covers this call for any caller: the same action
    * and place, chosen under the action's current signature and rule mark.
    * Only a place Always allow here could save counts.
@@ -147,6 +160,7 @@ export class IntegrationYeses {
       mark: this.ruleMark(ref, spec),
       at: this.now(),
       card: `integration-ask-${ask.id}`,
+      ...(ask.reason ? { reason: ask.reason } : {}),
     };
     allow(taskId, allowance);
     return allowance;

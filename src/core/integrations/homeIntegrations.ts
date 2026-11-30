@@ -15,6 +15,7 @@ import type { StandIns } from "../standIns";
 import type { TaskService } from "../tasks/taskService";
 import { atUtilityQos } from "../utilityQos";
 import { INFINITARY_COMMAND } from "./commandWords";
+import type { InsideJobModels } from "./insideJob";
 import { OutsideReads } from "./outsideReads";
 import { PanelAsks } from "./panelAsks";
 import { forgeHostIntegration } from "./providers/forgeHosts";
@@ -62,7 +63,9 @@ export function startHomeIntegrations(options: {
   /** Secrets, where a sign-in keeps its key (docs/integrations.md, "Keys"). */
   keys: IntegrationKeys;
   gateway: GithubGatewayService;
-  tasks: Pick<TaskService, "delivery" | "get" | "listLive">;
+  tasks: Pick<TaskService, "delivery" | "get" | "listLive" | "note">;
+  /** The decision models, built after the integrations and read only once a call would ask (INF-7339 piece 6). */
+  decisions: () => InsideJobModels;
   /** A panel holds words from outside no longer than their kind does. */
   panelOutside: Pick<PanelOutsideData, "noted">;
   /** The crew, built after the integrations and read only once an ask comes. */
@@ -202,6 +205,11 @@ export function startHomeIntegrations(options: {
       holds: (taskId, what) => tasks.delivery.markReaderHolds(taskId, what),
     },
     deleteOutside: () => options.deleteOutside(),
+    // A decision model may place a call inside a job the captain allowed (INF-7339 piece 6).
+    jobs: {
+      models: () => options.decisions(),
+      note: (taskId, text) => tasks.note(taskId, text, { news: false, feed: true, actor: "host" }),
+    },
     // Settings lists each open task's yeses by task (INF-7339 piece 2).
     openAllowances: () =>
       tasks.listLive().flatMap((record) => {

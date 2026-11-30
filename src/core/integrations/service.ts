@@ -39,6 +39,7 @@ import {
   IntegrationOutcomeUnknown,
   type PanelCaller,
 } from "./binding";
+import { askInsideJob, INSIDE_JOB_USE, insideJobInput } from "./insideJob";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm } from "./keptAsks";
 import { FIRSTMATE_READER } from "./outsideReads";
 import {
@@ -321,7 +322,8 @@ export class IntegrationsService {
     if (
       this.isReader(caller)
         ? !this.runsForReader(row, spec)
-        : !this.covered(caller, row, spec, parsed)
+        : !this.covered(caller, row, spec, parsed) &&
+          !(await this.insideJob(caller, row, view.name, spec, parsed))
     )
       return keepAsk(
         {
@@ -362,6 +364,42 @@ export class IntegrationsService {
       this.yeses.placeAllows(row.ref, spec, input) ||
       (caller.kind === "task" && this.yeses.taskAllows(caller.taskId, row.ref, spec, input))
     );
+  }
+
+  /**
+   * Whether a decision model placed a crewmate's call inside a job its task
+   * already holds the captain's yes for (INF-7339 piece 6, `insideJob.ts`):
+   * asked only with the use on and only for an add or change inside a
+   * project. An `inside` answer runs the call once and keeps no yes; the
+   * task's timeline names the call and the yes it was placed under.
+   */
+  private async insideJob(
+    caller: IntegrationCaller,
+    row: Row,
+    name: string,
+    spec: IntegrationActionSpec,
+    input: unknown,
+  ): Promise<boolean> {
+    const jobs = this.options.jobs;
+    if (!jobs || caller.kind !== "task") return false;
+    const models = jobs.models();
+    if (!models.allowsUse(INSIDE_JOB_USE)) return false;
+    const scope = scopeOf(spec, input);
+    const method = (input as { method?: unknown }).method;
+    const asked = insideJobInput(
+      name,
+      spec.name,
+      scope,
+      typeof method === "string" ? method : undefined,
+      this.yeses.taskYeses(caller.taskId, row.ref, spec),
+    );
+    if (!asked || !(await askInsideJob(models, caller.taskId, asked))) return false;
+    jobs.note(
+      caller.taskId,
+      // i18n-exempt: a timeline line in the record's English, as the allowance's own line is
+      `A decision model placed ${spec.name} on ${name} (${asked.request.method} ${asked.request.project} ${asked.request.path}) inside the job the captain allowed for ${asked.job.map((yes) => yes.words).join("; ")}; it ran once without a card.`,
+    );
+    return true;
   }
 
   /** A panel's call is counted toward its reads that keep failing, by where it reached and how it ended. */
