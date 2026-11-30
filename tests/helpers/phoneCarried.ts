@@ -1,8 +1,6 @@
 import type { Core } from "@core/index";
 import { CARD_FILES_FIRST, PAST_CARD_WORDS_LEAD } from "@shared/cards";
 import { carriedWithChoiceWords } from "@shared/choiceCarried";
-import { formatList } from "@shared/i18n/format";
-import * as m from "@shared/i18n/messages.generated";
 
 /**
  * The phone cards-carried part's card (INF-5608's approved plan, piece 2, and
@@ -39,7 +37,8 @@ export function raiseCarriedCard(core: Core, cardId = "phone-carried") {
 /**
  * What reached the computer from the phone's one press: the first mate's turn
  * that read the choice (the mock provider's request), and what the card's
- * record kept with the choice, its notes and its pictures by name.
+ * record kept with the choice, its notes and its pictures by name: the first
+ * picture's name is the label its small picture on the past card reads.
  */
 export async function carriedHeard(core: Core, id: string, bodies: readonly string[]) {
   const past = await core.dispatch("inf:cards:past", [id]);
@@ -52,12 +51,7 @@ export async function carriedHeard(core: Core, id: string, bodies: readonly stri
     turnImage: turn.includes("image/jpeg"),
     chosen: past?.ending.actionId ?? null,
     carried: past?.carried ?? null,
-    pictureWords: past?.carried?.pictures?.length
-      ? m.cardPastPictures({
-          count: past.carried.pictures.length,
-          names: formatList(past.carried.pictures),
-        })
-      : null,
+    pictureName: past?.carried?.pictures?.[0] ?? null,
   };
 }
 

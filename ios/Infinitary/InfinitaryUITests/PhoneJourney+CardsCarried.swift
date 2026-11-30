@@ -9,7 +9,8 @@ extension PhoneJourney {
     /// paragraph and two choices, a note queued on that paragraph with a comment, and a library photo. Completion: the
     /// footer names what goes with the choice, one tap on a choice takes the card away, the first mate's turn reads the
     /// choice with the note's comment and the photo's attached line and carries the photo as an image, the card's record
-    /// keeps the note and the photo by name, and the card opened again as a past card names both above its buttons. A
+    /// keeps the note and the photo by name, and the card opened again as a past card shows both above its buttons, the
+    /// photo small and read from its kept copy (INF-7521's approved plan, part 3). A
     /// computer whose welcome leaves `choice-attachments` out holds every choice while a photo waits, with the Mac's words.
     func testCardChoiceCarries() async throws {
         try await launchJoined()
@@ -76,15 +77,16 @@ extension PhoneJourney {
         XCTAssertEqual(notes.count, 1)
         XCTAssertEqual(notes.first?["comment"] as? String, said)
         XCTAssertEqual((carried["pictures"] as? [String])?.count, 1)
-        // The card opened again as a past card names the note and the photo above its buttons.
+        // The card opened again as a past card names the note and shows the photo small above its buttons.
         _ = try await home("carried-past")
         XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10), app.debugDescription)
         let lead = app.staticTexts["past-sent-words"]
         XCTAssertTrue(lead.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(lead.label, try XCTUnwrap(fixture["sentLead"] as? String))
-        let pictures = app.staticTexts["past-sent-pictures"]
-        reveal(pictures)
-        XCTAssertEqual(pictures.label, try XCTUnwrap(heard["pictureWords"] as? String))
+        let photo = app.buttons["sent-picture-1"]
+        reveal(photo)
+        XCTAssertEqual(photo.label, try XCTUnwrap(heard["pictureName"] as? String))
+        waitUntilEnabled(photo)
         // The sent notes' own identifier may cover the note's button it draws, so either names the note.
         let sentNote = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["past-sent-notes", "thread-note"])).firstMatch
         XCTAssertTrue(sentNote.waitForPresence(timeout: 10), "The past card does not name the note\n\(app.debugDescription)")
