@@ -209,6 +209,67 @@ describe("several times a day", () => {
       timeZone: zone,
     });
   });
+
+  it("keeps a run waiting when the rule is saved with the same times", () => {
+    const db = openInMemoryDatabase();
+    let now = at(30, 10);
+    const scheduler = new Scheduler({
+      store: new ScheduleStore(db),
+      notify: () => {},
+      broadcastEvent: () => {},
+      now: () => now,
+    });
+    const rule = scheduler.create(intake, "Outside intake round.", true);
+    // 2:00 PM passed with no tick yet; Settings saves the rule as it reads it.
+    now = at(30, 15);
+    const saved = new ScheduleStore(db).get(rule.id);
+    scheduler.update(rule.id, {
+      spec: {
+        kind: "daily",
+        timeZone: zone,
+        alsoAt: [
+          { minute: 0, hour: 20 },
+          { minute: 0, hour: 14 },
+        ],
+        minute: 0,
+        hour: 9,
+      },
+    });
+    const after = new ScheduleStore(db).get(rule.id);
+    expect(after?.nextFire).toBe(at(30, 14));
+    expect(after?.revision).toBe(saved?.revision);
+  });
+
+  // A spring clock change skips 2:00 to 3:00 AM in Los Angeles on March 14,
+  // 2027, so a 2:15 and a 2:45 run both fall at 3:00 AM (10:00 UTC).
+  it("counts both times a clock change moves onto one instant", () => {
+    const night: ScheduleSpec = {
+      kind: "daily",
+      hour: 2,
+      minute: 15,
+      alsoAt: [{ hour: 2, minute: 45 }],
+      timeZone: zone,
+    };
+    const three = Date.UTC(2027, 2, 14, 10, 0);
+    expect(computeNextFire(night, three - 60_000)).toBe(three);
+    expect(missedOccurrences(night, three, three + 60_000)).toBe(1);
+  });
+
+  it("previews no dates for times it would refuse to save", () => {
+    const scheduler = new Scheduler({
+      store: new ScheduleStore(openInMemoryDatabase()),
+      notify: () => {},
+      broadcastEvent: () => {},
+      now: () => at(30, 10),
+    });
+    expect(scheduler.preview(intake)).toEqual([at(30, 14), at(30, 20), at(31, 9)]);
+    expect(scheduler.preview({ ...intake, alsoAt: [{ hour: 9, minute: 0 }] })).toEqual([]);
+    const everyMinute = Array.from({ length: 24 * 60 - 1 }, (_, i) => ({
+      hour: Math.floor((i + 1) / 60),
+      minute: (i + 1) % 60,
+    }));
+    expect(scheduler.preview({ ...intake, alsoAt: everyMinute })).toEqual([]);
+  });
 });
 
 describe("Scheduler (R3)", () => {

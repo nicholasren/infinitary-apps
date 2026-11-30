@@ -24,7 +24,7 @@ import {
   type ScheduleSpec,
   type ScheduleStore,
 } from "../storage/scheduleStore";
-import { isTimeZone, localTimeZone, nextZonedFire } from "./calendar";
+import { isTimeZone, localTimeZone, nextZonedFire, wallAt, zonedInstant } from "./calendar";
 import { HEARTBEAT_LINE, HEARTBEAT_MINUTES, type HeartbeatBeat } from "./heartbeat";
 import type { Ticker } from "./ticker";
 import type { TypedWake, WakeFacts } from "./wakes";
@@ -315,37 +315,7 @@ function validate(spec: ScheduleSpec, prompt: string, now: number): void {
   if (spec.kind === "every" && spec.minutes < MIN_INTERVAL_MINUTES) {
     throw new Error(`Recurring schedules run at most every ${MIN_INTERVAL_MINUTES} minutes.`);
   }
-  if (spec.kind === "daily" || spec.kind === "weekly") {
-    const times = automationTimes(spec);
-    if (
-      times.some(
-        (time) =>
-          !Number.isInteger(time.hour) ||
-          !Number.isInteger(time.minute) ||
-          time.hour < 0 ||
-          time.hour > 23 ||
-          time.minute < 0 ||
-          time.minute > 59,
-      )
-    ) {
-      throw new Error("daily_at needs a valid HH:MM time.");
-    }
-    const clocks = times.map((time) => clockText(time.hour, time.minute));
-    const repeated = clocks.find((clock, index) => clocks.indexOf(clock) !== index);
-    if (repeated) throw new Error(`${repeated} is in the schedule twice; give each time once.`);
-    // A day's times keep the floor a repeating rule has, the last one's gap to the next day's first included.
-    const minutes = times.map((time) => time.hour * 60 + time.minute).sort((a, b) => a - b);
-    const close = minutes.findIndex(
-      (at, index) =>
-        times.length > 1 &&
-        (minutes[index + 1] ?? (minutes[0] ?? 0) + 24 * 60) - at < MIN_INTERVAL_MINUTES,
-    );
-    if (close >= 0) {
-      throw new Error(
-        `A schedule's times are at least ${MIN_INTERVAL_MINUTES} minutes apart; ${clocks.sort()[close]} is closer to the next.`,
-      );
-    }
-  }
+  if (spec.kind === "daily" || spec.kind === "weekly") checkTimes(spec);
   if (
     spec.kind === "weekly" &&
     (spec.days.length === 0 ||
@@ -362,6 +332,44 @@ function validate(spec: ScheduleSpec, prompt: string, now: number): void {
   }
   if (spec.kind === "once" && spec.at <= now) {
     throw new Error("A one-shot schedule needs a future time.");
+  }
+}
+
+/** A calendar rule's times: each valid, each once, each the floor from the next. */
+function checkTimes(spec: Extract<ScheduleSpec, { kind: "daily" | "weekly" }>): void {
+  const times = automationTimes(spec);
+  // The floor below allows no more than this many; refusing a longer list
+  // first keeps the checks after it from working through a huge one.
+  if (times.length > (24 * 60) / MIN_INTERVAL_MINUTES) {
+    throw new Error(`A schedule's times are at least ${MIN_INTERVAL_MINUTES} minutes apart.`);
+  }
+  if (
+    times.some(
+      (time) =>
+        !Number.isInteger(time.hour) ||
+        !Number.isInteger(time.minute) ||
+        time.hour < 0 ||
+        time.hour > 23 ||
+        time.minute < 0 ||
+        time.minute > 59,
+    )
+  ) {
+    throw new Error("daily_at needs a valid HH:MM time.");
+  }
+  const clocks = times.map((time) => clockText(time.hour, time.minute));
+  const repeated = clocks.find((clock, index) => clocks.indexOf(clock) !== index);
+  if (repeated) throw new Error(`${repeated} is in the schedule twice; give each time once.`);
+  // A day's times keep the floor a repeating rule has, the last one's gap to the next day's first included.
+  const minutes = times.map((time) => time.hour * 60 + time.minute).sort((a, b) => a - b);
+  const close = minutes.findIndex(
+    (at, index) =>
+      times.length > 1 &&
+      (minutes[index + 1] ?? (minutes[0] ?? 0) + 24 * 60) - at < MIN_INTERVAL_MINUTES,
+  );
+  if (close >= 0) {
+    throw new Error(
+      `A schedule's times are at least ${MIN_INTERVAL_MINUTES} minutes apart; ${clocks.sort()[close]} is closer to the next.`,
+    );
   }
 }
 
@@ -383,12 +391,30 @@ function normalized(spec: ScheduleSpec): ScheduleSpec {
 export function missedOccurrences(spec: ScheduleSpec, due: number, now: number): number {
   if (spec.kind === "once" || spec.kind === "event") return 0;
   if (spec.kind === "every") return Math.max(0, Math.floor((now - due) / (spec.minutes * 60_000)));
-  // A calendar's days are not all the same length: count them one by one.
-  let missed = 0;
-  for (let at = computeNextFire(spec, due); at <= now && missed < MISSED_COUNT_CAP; missed++) {
-    at = computeNextFire(spec, at);
+  // A calendar's days are not all the same length: walk them one by one,
+  // resolving each day's times once. Times a spring clock change moves onto
+  // the same instant are each an occurrence, so beyond the one that fires at
+  // `due` they count as missed too.
+  const zone = timeZoneOf(spec);
+  const days = spec.kind === "weekly" ? spec.days : undefined;
+  const times = automationTimes(spec);
+  const first = wallAt(due, zone);
+  let missed = -1;
+  for (let ahead = 0; missed < MISSED_COUNT_CAP; ahead++) {
+    const date = new Date(Date.UTC(first.year, first.month - 1, first.day + ahead));
+    const day = {
+      year: date.getUTCFullYear(),
+      month: date.getUTCMonth() + 1,
+      day: date.getUTCDate(),
+    };
+    if (zonedInstant(day, 0, 0, zone) > now) break;
+    if (days && !days.includes(date.getUTCDay())) continue;
+    for (const time of times) {
+      const at = zonedInstant(day, time.hour, time.minute, zone);
+      if (at >= due && at <= now) missed++;
+    }
   }
-  return missed;
+  return Math.min(Math.max(0, missed), MISSED_COUNT_CAP);
 }
 
 /** The zone a rule's times are read in: its own, or this computer's for one that keeps none. */
@@ -1318,11 +1344,11 @@ export class Scheduler {
     // What the rule waits for is read like its prompt: a new revision that
     // keeps the rule's place, never a new schedule.
     const rescheduled =
-      JSON.stringify(unscreened(spec)) !== JSON.stringify(unscreened(record.spec)) ||
+      specKey(unscreened(spec)) !== specKey(unscreened(record.spec)) ||
       connection !== record.connection;
     const edited =
       rescheduled ||
-      JSON.stringify(spec) !== JSON.stringify(record.spec) ||
+      specKey(spec) !== specKey(record.spec) ||
       prompt !== record.prompt ||
       projectId !== record.projectId;
     const state: RuleState =
@@ -1433,6 +1459,13 @@ export class Scheduler {
     const now = this.now();
     if (spec.kind === "event") return [];
     if (spec.kind === "once") return spec.at > now ? [spec.at] : [];
+    if (spec.kind === "daily" || spec.kind === "weekly") {
+      try {
+        checkTimes(spec);
+      } catch {
+        return [];
+      }
+    }
     const dates: number[] = [];
     let from = now;
     for (let i = 0; i < count; i++) {
@@ -1700,6 +1733,18 @@ function wakeOf(
     ...(project ? { project } : {}),
   };
   return { facts };
+}
+
+/**
+ * A schedule as text that is the same for the same schedule whatever order
+ * its keys came in: a saved rule and an edit of it build theirs differently.
+ */
+function specKey(spec: ScheduleSpec): string {
+  return JSON.stringify(spec, (_key, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value,
+  );
 }
 
 /** A spec without what an event rule waits for: the schedule alone. */
