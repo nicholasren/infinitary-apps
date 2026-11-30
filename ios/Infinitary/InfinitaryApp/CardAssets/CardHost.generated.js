@@ -133379,6 +133379,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     /** The thread's app line, whole, so every view draws the same words. */
     line: string()
   });
+  const pastCarriedSchema = strictObject({
+    notes: cardNotesSchema.optional(),
+    pictures: array(string().max(120)).optional(),
+    /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
+    sent: sentPicturesSchema.optional(),
+    /** The text files it sent, by name and size, never their previews (docs/composer.md, "Files you sent"). */
+    files: sentFilesSchema.optional()
+  });
   const putOffUntilSchema = discriminatedUnion("kind", [
     object({ kind: literal("close"), task: string().min(1).max(64) }),
     object({ kind: literal("date"), at: number().int().nonnegative() }),
@@ -134128,19 +134136,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       by: _enum(["captain", "firstmate", "crewmate", "host", "frame"]).optional()
     }),
     answers: cardAnswersSchema,
-    /**
-     * What the card's field sent with the closing choice besides its words
-     * (`choice-attachments`): the notes as a sent reply draws them, and the
-     * pictures by name. Absent when it sent nothing else.
-     */
-    carried: strictObject({
-      notes: cardNotesSchema.optional(),
-      pictures: array(string().max(120)).optional(),
-      /** The same pictures, each read with `inf:pictures:sent`, when the captain made the choice. */
-      sent: sentPicturesSchema.optional(),
-      /** The text files it sent, by name and size, never their previews (docs/composer.md, "Files you sent"). */
-      files: sentFilesSchema.optional()
-    }).optional(),
+    /** What went with the closing choice besides its words; absent when it sent nothing else. */
+    carried: pastCarriedSchema.optional(),
     messages: array(cardMessageSchema)
   });
   strictObject({
@@ -134287,12 +134284,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     notes: cardNotesSchema.optional(),
     files: string().max(64 * 1024).optional(),
     pictures: array(attachmentRefSchema).max(TURN_IMAGES_MAX).optional(),
-    /**
-     * The text files in `files`, by name and size alone (docs/composer.md,
-     * "Files you sent"), which the past card and the conversation draw as
-     * rows; absent from a choice saved before.
-     */
-    sentFiles: sentFilesSchema.optional()
+    /** The text files in `files` by name and size alone, drawn as rows; absent from a choice saved before. */
+    sentFiles: sentLineFields.files
   });
   const cardActionPayloadSchema = strictObject({
     actionId: string(),
