@@ -660,6 +660,7 @@ An older build drops `pick` as an unknown field and reads the choice from the ca
 Always allow here's places live in their own file, `place-approvals.json`, beside `action-approvals.json` in the integrations folder (`docs/integrations.md`, "The rules"), so the older strict files keep their shape and no migration runs.
 An older build never reads that file: every call a place covers asks there again, and its Always allow keeps the whole action as it always did; back on this build, a place stands unless its rule, switch, connection or action changed meanwhile.
 An integration ask may carry an optional `always`, what its card's Always allow keeps, and a task's `integrationAllowances` and a place may carry `forge`, the place as typed facts for Settings' words; each rides the existing JSON.
+A task's `integrationAllowances` may also carry an optional `reason`, the crewmate's reason on the card the person said yes on, which only the inside-job question reads (`docs/integrations.md`, "Inside a job you allowed"); an allowance kept without it gives that question no reason, and an older build ignores the field.
 An ask kept before `always` keeps the whole action's Always allow its card showed; an older build ignores the field, so its card for a removal kept by this build offers Always allow for the whole action, as every card there does.
 
 ## Asking ahead

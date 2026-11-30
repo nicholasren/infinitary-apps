@@ -177,11 +177,11 @@ Each entry has a kind:
 
 - `always-on`: Infinitary needs it to work; its switch shows on and locked (task classification).
 - `default-on`: on until the person turns it off (reply checks, which Settings names Propose standing direction, the computer question, the reviewer question and the saved-reset question).
-- `needs-ok`: off until the person agrees to its own disclosure in the consent dialog, once (the event screen and the reader check, below).
+- `needs-ok`: off until the person agrees to its own disclosure in the consent dialog, once (the event screen, the reader check and requests inside a job, below).
 
 The person's switches are their own settings row, `decision-uses`, holding only the uses they switched.
 `DecisionModels.decide` refuses a use that is off, or that the answering Jev or provider approval predates, with the question's abstention and the reason `use-off`; the person's own models never answer in that model's place.
-Eight uses are listed:
+Nine uses are listed:
 
 - `kind`, task classification ("The first consumer").
 - `reply-checks`, "Optional reply checks" below.
@@ -197,6 +197,8 @@ Eight uses are listed:
   It is asked once per spent allowance and only for an account whose switch the person turned on, and its facts are allowance numbers, so it is on by default like the reviewer question.
 - `tags`, Tag tasks automatically: each new task in a project with tags is asked, one request per task, which of the project's tags fit it, reading its project, title, goal, the person's words and its parent's title, and Check existing tasks asks older tasks the same way (`docs/task-tags.md`, "Automatic tagging").
   It is on by default like task classification, whose facts it reads, and asks nothing while no project has a tag.
+- `inside-job`, Allow requests inside a job you allowed: when a crewmate's integration call would raise a card and its task already holds the person's Allow for this task on the same connection and action, the question reads that yes's lines and the reason on the card it was given on, and the new request's method, project and path, never its own reason, and answers `inside`, `outside` or `unsure`; only `inside` runs the call, once (`docs/integrations.md`, "Inside a job you allowed").
+  It needs the person's OK because a yes they gave then reaches a request they never saw.
 
 A program's `ask()` is not a use: it asks for JSON in a shape it chooses, which a decision model cannot be relied on to give, so `ProgramQuestions` asks the person's own models apart from this list (`docs/programs.md`).
 
@@ -218,6 +220,9 @@ A case may list other answers its directions fit as well (`accept`) and the comp
 With `--decision-model jev` it asks Jev with no threshold and applies the catalog's own, so each row also keeps the option Jev leaned to and its confidence.
 
 `pnpm score:reviewers --cases <cases.jsonl> --decision-model jev --provider <p> --model <m>` scores the reviewer question the same way, over labeled cases of a builder's task, how its review started, the usual pick, the standing directions and the placed models, each with whether it can review now; the expected answer is usual, a model to prefer or a model to wait for.
+
+`pnpm score:inside-job --cases <cases.jsonl> --decision-model jev --provider <p> --model <m>` scores the inside-job question the same way, over labeled cases of a job a task was allowed and a later request no yes covers, each labeled inside or outside; besides accuracy it reports how many labeled-inside requests the answers run (`takes_of_belonging`) and how many labeled-outside requests they would run without a card (`wrong_yes`), the number the switch must keep at zero.
+Cases drawn from a person's recorded asks stay outside the project.
 
 ## Optional reply checks
 

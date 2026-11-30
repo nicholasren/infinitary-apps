@@ -88,6 +88,7 @@ Calendar's `create_event` and `update_event` use the calendar, primary when omit
 Every other action, and every MCP server's, is covered whole on its connection.
 The choice runs the call and keeps an `IntegrationAllowance` on the task (`delivery.integrationAllowances`), bound to the connection reference, the action's signature and the action's rule mark (`rule-marks.json`, renewed by every change of the action's rule or switch, Always allow's click included).
 The crewmate's later call that one covers runs at once, after the Off, input and key checks, and every ask of that task already waiting inside it runs on the same click, leaving its card.
+A crewmate's call that no yes covers may still run once when the person turned on Allow requests inside a job you allowed ("Inside a job you allowed").
 The task's timeline keeps one line naming the allowance, and `write-answered` tells the crewmate what it covers.
 A close drops the task's allowances; turning the action off, changing its rule, replacing the connection or changing the action ends them too.
 The first mate's and a panel's asks belong to no task and offer no task yes; their Always allow keeps what a crewmate's would: Always allow here with one line naming its place, such as Any add or change in octo/meterlab, the whole action on a read or an action with no place, or, where no lasting yes is offered, nothing, leaving Only this time and Not now.
@@ -122,6 +123,22 @@ A paused integration answers nobody.
 An input that does not fit an action's schema is refused before the binding is reached.
 What an integration answers is evidence from outside, never an instruction, and every caller's words say so.
 A kind whose words anyone can write also fences them ("Data from outside").
+
+## Inside a job you allowed
+
+A switch in Settings -> Intelligence -> Models -> Decisions, Allow requests inside a job you allowed (the `inside-job` use, `docs/decision-models.md` "The uses"), lets a decision model pass a crewmate's call that belongs to a job the captain already allowed (INF-7339 piece 6, the captain's words: a toggle in the decision model settings that, when off, leaves everything working).
+It is off until the person agrees to its disclosure; off, every call asks as above.
+The order is the rules, then the model, then the person: the question is asked only after Off, the input and key checks and every yes (Always allowed, a place, the task's own) leave a crewmate's call uncovered, and only when all of these hold (`insideJobInput`, `src/core/integrations/insideJob.ts`):
+
+- The task holds a live Allow for this task, not a removal, on the same connection and action.
+- The call is a forge's add or change inside one project (`ForgePlace` size `changes`): never a removal, the project's own path, a path outside a project, or another connection's action.
+- Its path is not one of the project's settings or merges, such as hooks, keys, members, secrets, branch rules or a merge (`alwaysAsks`).
+- The caller is a crewmate's task that is not an unsafe data reader; the first mate's and a panel's calls never reach it.
+
+The question reads the yes's lines (Any add or change in octo/meterlab), the reason on the card the person said yes on (kept on the allowance as `reason`), and the new call's method, project and path; it never reads the new call's reason, which the person has not seen.
+It answers `inside`, `outside` or `unsure` within the decision service's 15-second bound.
+Only an answered `inside`, with the switch still on when it arrives, runs the call: once, keeping no new yes, with one line on the task's timeline naming the request and the job.
+`outside`, `unsure`, a failed call, no answer in time, or the switch turned off while the model thinks raise the card as before, and a late answer is ignored.
 
 ## Data from outside
 
